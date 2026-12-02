@@ -165,6 +165,9 @@ function PlayerState.mods(profile)
 	if Registry.CompanyService then
 		Registry.CompanyService.applyMods(profile, mods)
 	end
+	if Registry.ClickerService then
+		Registry.ClickerService.applyMods(profile, mods)
+	end
 	mods.unpaid = rt.unpaid == true
 	rt.modsCache = mods
 	rt.modsAt = now
@@ -324,7 +327,12 @@ local function applyOffline(profile)
 		end
 	end
 	local business = Formulas.totalBusinessIncome(data, mods) * seconds * eff
-	local total = math.floor(oilValue + business)
+	-- automatic extractors only earn offline once a manager is hired
+	local extractors = 0
+	if (data.staff.managers or 0) > 0 and Registry.ClickerService then
+		extractors = Registry.ClickerService.extractorBase(data) / 5 * seconds * eff
+	end
+	local total = math.floor(oilValue + business + extractors)
 	if total > 0 then
 		PlayerState.addCash(profile, total, "offline", false)
 	end

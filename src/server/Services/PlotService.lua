@@ -12,9 +12,9 @@ local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 
 local World = script.Parent.Parent.World
-local Kit = require(World.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 local PlotModels = require(World.PlotModels)
-local VehicleModels = require(World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 
 local Registry = require(script.Parent.Parent.Registry)
 
@@ -279,6 +279,29 @@ local function buildStaff(plot, profile)
 	end
 end
 
+local function buildExtractors(plot, profile)
+	local counts = profile.data.clicker and profile.data.clicker.extractors or {}
+	local list = {}
+	for _, id in ipairs({ "super", "mega", "industrial", "advanced", "basic" }) do
+		for _ = 1, counts[id] or 0 do
+			if #list < 10 then
+				table.insert(list, id)
+			end
+		end
+	end
+	local comp = component(plot, "Extractors")
+	local sig = table.concat(list, ",")
+	if comp.sig == sig then
+		return
+	end
+	comp.sig = sig
+	clearComponent(comp)
+	for i, id in ipairs(list) do
+		local x = -117 + (i - 1) * 26
+		PlotModels.extractor(comp.folder, plot.cf * CFrame.new(x, 0, 133) * CFrame.Angles(0, math.pi, 0), id)
+	end
+end
+
 local function buildDepot(plot, profile)
 	local land = Formulas.fleetCounts(profile.data)
 	local count = math.min(land, 3)
@@ -379,6 +402,7 @@ function PlotService.refresh(profile)
 	buildHQ(plot, profile)
 	buildStaff(plot, profile)
 	buildDepot(plot, profile)
+	buildExtractors(plot, profile)
 	updateBoards(plot, profile)
 	local title = string.upper(companyTitle(profile))
 	plot.outerSign.Text = title

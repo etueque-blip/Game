@@ -9,7 +9,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Locations = require(Shared.Locations)
 
-local Kit = require(script.Parent.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 
 local WorldBuilder = {}
 

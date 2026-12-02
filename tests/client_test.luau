@@ -64,8 +64,25 @@ local function main()
 		RunService.Heartbeat:Fire(1 / 60)
 	end
 
+	-- click the EXTRACT OIL button like a player
+	local hudGui = player.PlayerGui:WaitForChild("DSTHud")
+	local extract = hudGui:FindFirstChild("ExtractButton", true)
+	assert(extract, "EXTRACT OIL button missing")
+	local clicksBefore = profile.data.clicker.clicks
+	for _ = 1, 8 do
+		extract.Activated:Fire()
+		task.wait(0.1)
+	end
+	task.wait(0.3)
+	local got = profile.data.clicker.clicks - clicksBefore
+	assert(got == 8, "EXTRACT OIL clicks did not reach the server: " .. got .. " of 8, State.ready=" .. tostring(State.ready()))
+	print("EXTRACT OIL button: 8 clicks credited on the server")
+
 	-- effects
 	local Effect = remotes.Effect
+	Effect.OnClientEvent:Fire("pump", { amount = 500 })
+	Effect.OnClientEvent:Fire("achievement", { id = "earn_1m" })
+	Effect.OnClientEvent:Fire("boost", { id = "x5" })
 	Effect.OnClientEvent:Fire("cash", { amount = 12345, label = "Test sale" })
 	Effect.OnClientEvent:Fire("rankup", { rank = 3 })
 	Effect.OnClientEvent:Fire("discovery", { slot = 2, rarity = "legendary" })

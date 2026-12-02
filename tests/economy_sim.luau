@@ -11,6 +11,8 @@ local Economy = R(tree.shared.Config.Economy)
 local Businesses = R(tree.shared.Config.Businesses)
 local Ranks = R(tree.shared.Config.Ranks)
 local Formulas = R(tree.shared.Formulas)
+local Clicker = R(tree.shared.Config.Clicker)
+local CPS = 3 -- average clicks per second while actively playing
 local Format = R(tree.shared.Format)
 
 local PRICE = Economy.BASE_CRUDE_PRICE
@@ -33,6 +35,8 @@ local data = {
 	businesses = {},
 	properties = {},
 	vehicles = {},
+	clickLevel = 1,
+	extractors = { basic = 0, advanced = 0, industrial = 0, mega = 0, super = 0 },
 }
 for i = 1, Economy.RIG_SLOTS do
 	data.rigs[i] = { tier = 0, rarity = "", reserve = 0, reserveMax = 0, buffer = 0, pipeline = false, surveys = 0 }
@@ -52,7 +56,11 @@ local function incomePerSecond(d)
 	local crude = moved - refined
 	local revenue = (crude * PRICE + refined * PRICE * Economy.REFINED_RATIO) * (1 - Economy.FUEL_COST_RATE)
 	local costs = production * Economy.EXTRACTION_COST + refined * Economy.REFINING_COST + Formulas.salaryPerMinute(d) / 60
-	return revenue - costs + Formulas.totalBusinessIncome(d, mods), production
+	local clicker = Clicker.Levels[d.clickLevel].value * CPS
+	for _, e in ipairs(Clicker.Extractors) do
+		clicker += d.extractors[e.id] * e.income / Clicker.PAYOUT_INTERVAL
+	end
+	return revenue - costs + Formulas.totalBusinessIncome(d, mods) + clicker, production
 end
 
 local function deepCopy(t)
@@ -122,6 +130,20 @@ local function candidates(d)
 					x.staff[s.id] += 1
 				end, false)
 			end
+		end
+	end
+	local nextClick = Clicker.Levels[d.clickLevel + 1]
+	if nextClick then
+		add("click:L" .. (d.clickLevel + 1), nextClick.cost, function(x)
+			x.clickLevel += 1
+		end)
+	end
+	for _, e in ipairs(Clicker.Extractors) do
+		local owned = d.extractors[e.id]
+		if owned < e.max and d.rank >= e.rank then
+			add("pump:" .. e.id, Clicker.extractorCost(e.id, owned), function(x)
+				x.extractors[e.id] += 1
+			end)
 		end
 	end
 	for _, b in ipairs(Businesses.List) do

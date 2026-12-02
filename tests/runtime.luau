@@ -70,13 +70,22 @@ function Signal:Wait()
 end
 Runtime.Signal = Signal
 
--- per-instance storage for patched properties
-local store = setmetatable({}, { __mode = "k" })
+-- per-instance storage for patched properties. Lune may hand out different
+-- userdata wrappers for the same Instance, so state is keyed by a stable id
+-- stored as an attribute on the instance itself.
+local store = {}
+local nextMockId = 0
 local function slot(inst)
-	local s = store[inst]
+	local id = inst:GetAttribute("__mockId")
+	if not id then
+		nextMockId += 1
+		id = nextMockId
+		inst:SetAttribute("__mockId", id)
+	end
+	local s = store[id]
 	if not s then
 		s = {}
-		store[inst] = s
+		store[id] = s
 	end
 	return s
 end
@@ -133,6 +142,7 @@ for _, e in ipairs({ "Activated", "MouseEnter", "MouseLeave", "MouseButton1Click
 	event("GuiButton", e)
 end
 event("TextBox", "FocusLost")
+event("MarketplaceService", "PromptGamePassPurchaseFinished")
 event("UserInputService", "InputBegan")
 event("UserInputService", "InputEnded")
 
@@ -257,6 +267,9 @@ method("RemoteEvent", "FireAllClients", function(self, ...)
 		Runtime.clientBridge(self.Name, ...)
 	end
 end)
+method("RemoteEvent", "FireServer", function(self, ...)
+	Runtime.signalOf(self, "OnServerEvent"):Fire(Runtime.localPlayer, ...)
+end)
 method("RemoteFunction", "InvokeServer", function(self, ...)
 	local handler = Runtime.invokeHandlers[self.Name]
 	return handler(Runtime.localPlayer, ...)
@@ -273,6 +286,12 @@ Runtime.game = game
 local workspace = game:GetService("Workspace")
 Runtime.workspace = workspace
 game.JobId = "test-job"
+pcall(function()
+	local uis = game:GetService("UserInputService")
+	uis.TouchEnabled = false
+	uis.KeyboardEnabled = true
+	uis.GamepadEnabled = false
+end)
 game:GetService("Lighting").ClockTime = 14
 local camera = Instance.new("Camera")
 camera.Parent = workspace
@@ -448,6 +467,14 @@ method("ContextActionService", "UnbindAction", function() end)
 method("ContextActionService", "SetTitle", function() end)
 method("ContextActionService", "SetPosition", function() end)
 method("StarterGui", "SetCoreGuiEnabled", function() end)
+method("GuiService", "IsTenFootInterface", function()
+	return false
+end)
+method("MarketplaceService", "UserOwnsGamePassAsync", function()
+	return false
+end)
+method("MarketplaceService", "PromptGamePassPurchase", function() end)
+method("Player", "RequestStreamAroundAsync", function() end)
 prop("GuiService", "SelectedObject", nil)
 
 -- DataStores (in-memory)
@@ -572,14 +599,20 @@ local globals = {
 		return Vector3.zero
 	end,
 	__CS_AddTag = function(inst, tag)
-		tags[tag] = tags[tag] or setmetatable({}, { __mode = "k" })
-		tags[tag][inst] = true
+		tags[tag] = tags[tag] or {}
+		slot(inst)
+		tags[tag][inst:GetAttribute("__mockId")] = inst
 	end,
 	__CS_GetTagged = function(tag)
 		local list = {}
-		for inst in pairs(tags[tag] or {}) do
-			if inst.Parent then
+		for id, inst in pairs(tags[tag] or {}) do
+			local ok, parent = pcall(function()
+				return inst.Parent
+			end)
+			if ok and parent then
 				table.insert(list, inst)
+			elseif not ok then
+				tags[tag][id] = nil -- destroyed
 			end
 		end
 		return list

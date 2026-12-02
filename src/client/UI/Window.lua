@@ -187,12 +187,16 @@ function Window.init()
 	Kit.corner(frame, 16)
 	Kit.stroke(frame, Theme.gold, 2, 0.3)
 	Scale.attach(frame)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	Kit.new("UIGradient", { Rotation = 90, Color = Theme.panelSequence, Parent = frame })
+	-- thin gold rule under the title
+	local rule = Kit.frame(frame, { Position = UDim2.fromOffset(18, 52), Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1) })
 	Kit.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(30, 34, 52), Color3.fromRGB(14, 16, 26)),
-		Parent = frame,
+		Color = Theme.goldSequence,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.9) }),
+		Parent = rule,
 	})
-	titleLabel = Kit.text(frame, "", 26, Theme.gold, Theme.black, {
+	titleLabel = Kit.text(frame, "", 28, Theme.gold, Theme.luxury, {
 		Position = UDim2.fromOffset(18, 10),
 		Size = UDim2.new(1, -90, 0, 40),
 	})

@@ -8,7 +8,7 @@ local Paints = require(Shared.Config.Paints)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 
-local VehicleModels = require(script.Parent.Parent.World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 local Registry = require(script.Parent.Parent.Registry)
 
 local ShopService = {}

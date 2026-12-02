@@ -138,6 +138,9 @@ local function registerActions()
 		if reward.crate then
 			table.insert(parts, "Royal Crate: " .. grantCrate(profile))
 		end
+		if reward.boosts then
+			table.insert(parts, Registry.ClickerService.grantBoosts(profile, reward.boosts))
+		end
 		return true, "Day " .. reward.day .. " reward: " .. table.concat(parts, ", ")
 	end)
 

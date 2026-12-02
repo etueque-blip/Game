@@ -9,9 +9,9 @@ local Vehicles = require(Shared.Config.Vehicles)
 local Locations = require(Shared.Locations)
 
 local World = script.Parent.Parent.World
-local Kit = require(World.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 local PropertyModels = require(World.PropertyModels)
-local VehicleModels = require(World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 
 local Registry = require(script.Parent.Parent.Registry)
 

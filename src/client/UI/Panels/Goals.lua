@@ -212,49 +212,6 @@ local function buildCalendar(container)
 	end
 end
 
-local function buildSettings(container)
-	local scroll = Kit.scroll(container)
-	local sfx = Kit.item(scroll, {
-		order = 1,
-		icon = "🔊",
-		title = "Sound effects",
-		desc = "UI clicks, cash and notification sounds.",
-		button = "Toggle",
-		onClick = function()
-			State.act("SetSetting", { key = "sfx", value = not State.data.settings.sfx }, true)
-		end,
-	})
-	local spawn = Kit.item(scroll, {
-		order = 2,
-		icon = "📍",
-		title = "Spawn location",
-		desc = "Where you appear when you join or respawn.",
-		button = "Change",
-		onClick = function()
-			local order = { "plot", "mansion", "city" }
-			local current = State.data.settings.spawnAt
-			local i = table.find(order, current) or 1
-			State.act("SetSetting", { key = "spawnAt", value = order[(i % #order) + 1] }, true)
-		end,
-	})
-	Kit.header(scroll, "🎮 Controls", 3)
-	Kit.text(scroll, table.concat({
-		"<b>PC</b>: WASD to walk/drive · E interact · 1-9 open menus · E/Q climb & descend in aircraft · Space to exit vehicles",
-		"<b>Mobile & tablet</b>: thumbstick to move/drive · tap prompts · on-screen ▲▼ buttons for aircraft",
-		"<b>Console</b>: left stick to move · RT/LT throttle · Y focus the menu · B close windows · R1/L1 climb/descend",
-	}, "\n"), 14, Theme.text, Theme.font, { LayoutOrder = 4, AutomaticSize = Enum.AutomaticSize.Y })
-	return function()
-		local data = State.data
-		if not data then
-			return
-		end
-		sfx.info.Text = data.settings.sfx and "On" or "Off"
-		Kit.setButton(sfx.button, data.settings.sfx and "Turn off" or "Turn on", true)
-		local names = { plot = "My oil field", mansion = "My mansion (if owned)", city = "Downtown Dubai" }
-		spawn.info.Text = names[data.settings.spawnAt] or data.settings.spawnAt
-	end
-end
-
 return {
 	id = "goals",
 	title = "Goals & Rewards",
@@ -264,6 +221,5 @@ return {
 		{ id = "missions", label = "Missions", build = buildMissions },
 		{ id = "ranks", label = "Ranks", build = buildRanks },
 		{ id = "events", label = "Events", build = buildCalendar },
-		{ id = "settings", label = "Settings", build = buildSettings },
 	},
 }

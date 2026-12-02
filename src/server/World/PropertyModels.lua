@@ -2,7 +2,8 @@
 -- penthouse interiors (2 tiers) and garage display bays.
 -- Every builder takes the lot CFrame at ground level; LookVector = entrance.
 
-local Kit = require(script.Parent.ModelKit)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Kit = require(Shared.Models.ModelKit)
 
 local PropertyModels = {}
 

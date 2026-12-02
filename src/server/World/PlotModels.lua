@@ -4,7 +4,8 @@
 
 local CollectionService = game:GetService("CollectionService")
 
-local Kit = require(script.Parent.ModelKit)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Kit = require(Shared.Models.ModelKit)
 
 local PlotModels = {}
 
@@ -254,6 +255,35 @@ function PlotModels.hq(parent: Instance, cf: CFrame, floors: number, title: stri
 	local door = Kit.box(m, Vector3.new(10, 7, 1), rel(cf, 0, 4.5, -w / 2 - 0.6), GOLD, Enum.Material.Glass, { Transparency = 0.2 })
 	door.Name = "HQDoor"
 	return m, door
+end
+
+-- Compact automatic extractor models (Oil Rush), placed along the back fence
+local EXTRACTOR_COLORS = {
+	basic = Color3.fromRGB(230, 170, 40),
+	advanced = Color3.fromRGB(40, 120, 200),
+	industrial = Color3.fromRGB(200, 60, 50),
+	mega = Color3.fromRGB(60, 60, 70),
+	super = GOLD,
+}
+function PlotModels.extractor(parent: Instance, cf: CFrame, id: string): Model
+	local m = Kit.model("Extractor_" .. id, parent)
+	local color = EXTRACTOR_COLORS[id] or STEEL
+	Kit.box(m, Vector3.new(9, 0.6, 9), rel(cf, 0, 0.3, 0), Color3.fromRGB(150, 145, 140), Enum.Material.Concrete)
+	if id == "basic" or id == "advanced" then
+		pumpjack(m, cf, id == "basic" and 0.45 or 0.6, color, id == "basic" and 2 or 2.4)
+	elseif id == "industrial" then
+		derrick(m, rel(cf, 0, 0.6, 0), 20, 6, color)
+	elseif id == "mega" then
+		derrick(m, rel(cf, 0, 0.6, 0), 28, 7, color)
+		flare(m, rel(cf, 4, 0, 4), 14)
+	else
+		for i = 0, 2 do
+			Kit.vcyl(m, 14 + i * 4, 3, rel(cf, -2.5 + i * 2.5, 7 + i * 2, 0), Color3.fromRGB(230, 230, 235), Enum.Material.Metal, { Reflectance = 0.25 })
+		end
+		local glow = Kit.ball(m, 2.4, rel(cf, 0, 22, 0), GOLD, Enum.Material.Neon, { CanCollide = false })
+		Kit.light(glow, GOLD, 18, 1.5)
+	end
+	return m
 end
 
 -- Simple blocky staff figure. kind: "worker" | "engineer" | "security"

@@ -118,6 +118,8 @@ local function registerActions()
 			settings[key] = value == true
 		elseif key == "spawnAt" and (value == "plot" or value == "mansion" or value == "city") then
 			settings.spawnAt = value
+		elseif key == "graphics" and table.find({ "auto", "low", "medium", "high", "ultra" }, value) then
+			settings.graphics = value
 		else
 			return false, "Invalid setting"
 		end

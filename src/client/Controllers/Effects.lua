@@ -11,6 +11,8 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Achievements = require(Shared.Config.Achievements)
+local Clicker = require(Shared.Config.Clicker)
 local Economy = require(Shared.Config.Economy)
 local Ranks = require(Shared.Config.Ranks)
 local Locations = require(Shared.Locations)
@@ -22,6 +24,7 @@ local Theme = require(UI.Theme)
 local Kit = require(UI.Kit)
 local Scale = require(UI.Scale)
 local HUD = require(UI.HUD)
+local ClickButton = require(UI.ClickButton)
 local State = require(script.Parent.Parent.State)
 
 local Effects = {}
@@ -282,6 +285,18 @@ local function onEffect(kind: string, info)
 		surveyPulse(info)
 	elseif kind == "cash" then
 		cashPopup(info)
+	elseif kind == "pump" then
+		ClickButton.pumpPayout(info.amount)
+	elseif kind == "achievement" then
+		local a = Achievements.ById[info.id]
+		if a then
+			banner(a.icon .. " ACHIEVEMENT!", a.name, Theme.gold)
+		end
+	elseif kind == "boost" then
+		local b = Clicker.BoostById[info.id]
+		if b then
+			banner("⚡ " .. string.upper(b.name), "Click & pump income multiplied for " .. Format.time(b.duration), b.color)
+		end
 	elseif kind == "rankup" then
 		local rank = Ranks.get(info.rank)
 		banner(rank.icon .. " RANK UP!", "You are now " .. rank.name, rank.color)
@@ -330,23 +345,6 @@ local function firework()
 	task.delay(3, function()
 		p:Destroy()
 	end)
-end
-
-local atmosphereBase = nil
-local function weather()
-	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-	if not atmosphere then
-		return
-	end
-	if not atmosphereBase then
-		atmosphereBase = { density = atmosphere.Density, haze = atmosphere.Haze, color = atmosphere.Color }
-	end
-	local market = State.global.market
-	local sandstorm = market and market.event and market.event.id == "sandstorm"
-	local target = sandstorm and { density = 0.62, haze = 3, color = Color3.fromRGB(210, 160, 100) } or atmosphereBase
-	atmosphere.Density += (target.density - atmosphere.Density) * 0.05
-	atmosphere.Haze += (target.haze - atmosphere.Haze) * 0.05
-	atmosphere.Color = atmosphere.Color:Lerp(target.color, 0.05)
 end
 
 function Effects.init()
@@ -402,12 +400,6 @@ function Effects.init()
 			if (events and events.season and events.season.fireworks and night) or weekendNight then
 				firework()
 			end
-		end
-	end)
-	task.spawn(function()
-		while true do
-			task.wait(0.2)
-			weather()
 		end
 	end)
 end

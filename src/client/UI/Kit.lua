@@ -112,6 +112,45 @@ local function getSelectionImage()
 	return selectionImage
 end
 
+-- Applies the visual state of a button (gold sheen, dark lacquer or disabled)
+local function styleButton(b: TextButton)
+	local color = b:GetAttribute("BaseColor") :: Color3
+	local enabled = b:GetAttribute("Enabled")
+	local sheen = b:FindFirstChild("Sheen") :: UIGradient?
+	local edge = b:FindFirstChild("Edge") :: UIStroke?
+	if not enabled then
+		b.BackgroundColor3 = Theme.disabled
+		b.TextColor3 = Theme.muted
+		if sheen then
+			sheen.Enabled = false
+		end
+		if edge then
+			edge.Color = Theme.stroke
+			edge.Transparency = 0.5
+		end
+	elseif color == Theme.gold then
+		b.BackgroundColor3 = Color3.new(1, 1, 1)
+		b.TextColor3 = Color3.fromRGB(30, 22, 6)
+		if sheen then
+			sheen.Enabled = true
+		end
+		if edge then
+			edge.Color = Theme.goldBright
+			edge.Transparency = 0.2
+		end
+	else
+		b.BackgroundColor3 = color
+		b.TextColor3 = Theme.text
+		if sheen then
+			sheen.Enabled = false
+		end
+		if edge then
+			edge.Color = Theme.gold
+			edge.Transparency = 0.65
+		end
+	end
+end
+
 -- Button with hover/press feedback. opts: color, textColor, size, textSize,
 -- font, onClick, layoutOrder, name
 function Kit.button(parent: Instance?, text: string, opts)
@@ -122,7 +161,7 @@ function Kit.button(parent: Instance?, text: string, opts)
 		Text = text,
 		AutoButtonColor = false,
 		BackgroundColor3 = color,
-		TextColor3 = opts.textColor or (color == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text),
+		TextColor3 = opts.textColor or Theme.text,
 		Font = opts.font or Theme.bold,
 		TextSize = opts.textSize or 16,
 		TextWrapped = true,
@@ -133,17 +172,24 @@ function Kit.button(parent: Instance?, text: string, opts)
 		SelectionImageObject = getSelectionImage(),
 	})
 	Kit.corner(b, 8)
+	local sheen = Kit.new("UIGradient", { Name = "Sheen", Color = Theme.goldSequence, Rotation = 90, Parent = b })
+	sheen.Enabled = false
+	local edge = Kit.stroke(b, Theme.gold, 1, 0.6)
+	edge.Name = "Edge"
 	b:SetAttribute("BaseColor", color)
 	b:SetAttribute("Enabled", true)
+	styleButton(b)
+	if opts.textColor then
+		b.TextColor3 = opts.textColor
+	end
+	local scale = Kit.new("UIScale", { Parent = b })
 	b.MouseEnter:Connect(function()
 		if b:GetAttribute("Enabled") then
-			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = (b:GetAttribute("BaseColor") :: Color3):Lerp(Color3.new(1, 1, 1), 0.15) }):Play()
+			TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.04 }):Play()
 		end
 	end)
 	b.MouseLeave:Connect(function()
-		if b:GetAttribute("Enabled") then
-			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = b:GetAttribute("BaseColor") }):Play()
-		end
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 	end)
 	local busy = false
 	b.Activated:Connect(function()
@@ -151,9 +197,8 @@ function Kit.button(parent: Instance?, text: string, opts)
 			return
 		end
 		busy = true
-		local scale = b:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = b })
-		scale.Scale = 0.94
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		scale.Scale = 0.93
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		if Kit.clickSound then
 			Kit.clickSound()
 		end
@@ -173,19 +218,11 @@ function Kit.setButton(b: TextButton, text: string?, enabled: boolean?, color: C
 	end
 	if color then
 		b:SetAttribute("BaseColor", color)
-		b.TextColor3 = color == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text
 	end
 	if enabled ~= nil then
 		b:SetAttribute("Enabled", enabled)
 	end
-	local on = b:GetAttribute("Enabled")
-	b.BackgroundColor3 = on and (b:GetAttribute("BaseColor") :: Color3) or Theme.disabled
-	if not on then
-		b.TextColor3 = Theme.muted
-	elseif not color then
-		local base = b:GetAttribute("BaseColor") :: Color3
-		b.TextColor3 = base == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text
-	end
+	styleButton(b)
 end
 
 function Kit.card(parent: Instance?, height: number?, props)
@@ -199,7 +236,9 @@ function Kit.card(parent: Instance?, height: number?, props)
 		end
 	end
 	Kit.corner(c)
-	Kit.stroke(c, Theme.stroke, 1, 0.4)
+	Kit.stroke(c, Theme.stroke, 1, 0.35)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = c })
+	c.BackgroundColor3 = Color3.new(1, 1, 1)
 	return c
 end
 

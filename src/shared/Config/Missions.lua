@@ -6,11 +6,11 @@ local Missions = {}
 Missions.DailyRewards = {
 	{ day = 1, minutes = 5, minCash = 5_000, label = "Cash" },
 	{ day = 2, minutes = 8, minCash = 8_000, label = "Cash" },
-	{ day = 3, minutes = 10, minCash = 12_000, crudeMinutes = 10, label = "Cash + Crude" },
+	{ day = 3, minutes = 10, minCash = 12_000, crudeMinutes = 10, boosts = { x2 = 1 }, label = "Cash + Crude + 2x" },
 	{ day = 4, minutes = 15, minCash = 20_000, label = "Cash" },
-	{ day = 5, minutes = 20, minCash = 30_000, crudeMinutes = 20, label = "Cash + Crude" },
+	{ day = 5, minutes = 20, minCash = 30_000, crudeMinutes = 20, boosts = { x5 = 1 }, label = "Cash + Crude + 5x" },
 	{ day = 6, minutes = 30, minCash = 45_000, label = "Big Cash" },
-	{ day = 7, minutes = 45, minCash = 100_000, crate = true, label = "Royal Crate" },
+	{ day = 7, minutes = 45, minCash = 100_000, crate = true, boosts = { x10 = 1 }, label = "Royal Crate + 10x" },
 }
 
 -- Nice rounding for mission targets
@@ -77,6 +77,15 @@ Missions.Templates = {
 		reward = 8,
 		target = function(ctx)
 			return ctx.rank >= 3 and 3 or 2
+		end,
+	},
+	{
+		id = "clicks",
+		stat = "clicks",
+		text = "Click EXTRACT OIL %s times",
+		reward = 4,
+		target = function(ctx)
+			return ctx.rank >= 4 and 500 or 300
 		end,
 	},
 	{

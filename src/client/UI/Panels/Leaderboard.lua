@@ -63,7 +63,7 @@ local function buildBoard(kind: string)
 				end
 				r.name.Text = rankText .. e.name .. ((e.company and e.company ~= "") and (" [" .. e.company .. "]") or "")
 				r.worth.Text = Format.money(e.netWorth)
-				r.frame.BackgroundColor3 = e.userId == me and Theme.cardHover or Theme.card
+				r.frame.BackgroundColor3 = e.userId == me and Color3.fromRGB(255, 205, 110) or Color3.new(1, 1, 1)
 			end
 			for i = #list + 1, #rows do
 				rows[i].frame.Visible = false

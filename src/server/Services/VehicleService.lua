@@ -8,7 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Vehicles = require(Shared.Config.Vehicles)
 local Locations = require(Shared.Locations)
 
-local VehicleModels = require(script.Parent.Parent.World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 local Registry = require(script.Parent.Parent.Registry)
 
 local VehicleService = {}

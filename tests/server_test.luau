@@ -121,6 +121,35 @@ local function main()
 	act(p1, "BuildRig", { slot = 2 }, true)
 	check(profile.data.stats.oilsold > 0 or profile.data.stats.extracted > 0, "oil flowing")
 
+	print("== EXTRACT OIL clicker ==")
+	local clickRemote = game:GetService("ReplicatedStorage").Remotes.Click
+	local before = profile.data.cash
+	local clicksBefore = profile.data.clicker.clicks
+	for _ = 1, 40 do
+		clickRemote.OnServerEvent:Fire(p1)
+	end
+	task.wait(0.3)
+	local credited = profile.data.clicker.clicks - clicksBefore
+	check(credited >= 10 and credited <= 16, "click burst rate-limited (" .. credited .. " of 40 credited)")
+	check(profile.data.cash > before, "clicks earned money")
+	profile.data.cash += 5_000_000
+	act(p1, "ClickUpgrade", {}, true)
+	check(profile.data.clicker.level == 2, "click level 2 ($25 per click)")
+	act(p1, "BuyExtractor", { id = "basic" }, true)
+	act(p1, "BuyExtractor", { id = "advanced" }, true)
+	act(p1, "BuyExtractor", { id = "mega" }, false) -- rank locked
+	act(p1, "BuyBoost", { id = "x2" }, true)
+	act(p1, "ActivateBoost", { id = "x2" }, true)
+	local Clicker = Runtime.requireModule(tree.shared.Config.Clicker)
+	local mult = Registry.ClickerService.multiplier(profile)
+	check(mult >= 2, "2x boost active (multiplier " .. mult .. ")")
+	act(p1, "ActivateBoost", { id = "x10" }, false) -- none in inventory
+	local cashBeforePayout = profile.data.cash
+	task.wait(Clicker.PAYOUT_INTERVAL + 1)
+	check(profile.data.cash > cashBeforePayout, "auto extractors paid out")
+	check(profile.data.achievements.first_click == true, "achievement: First Drop")
+	check(profile.data.achievements.earn_1k == true, "achievement: First $1,000")
+
 	print("== Rich player: rank-ups and every purchase ==")
 	profile.data.cash = 5e14
 	task.wait(3)

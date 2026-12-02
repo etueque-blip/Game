@@ -12,10 +12,13 @@ local Requests = require(Client.UI.Requests)
 local VehicleController = require(Client.Controllers.VehicleController)
 local Effects = require(Client.Controllers.Effects)
 local Guide = require(Client.Controllers.Guide)
+local Graphics = require(Client.Controllers.Graphics)
+local AmbientLife = require(Client.Controllers.AmbientLife)
 local ChatTags = require(Client.Controllers.ChatTags)
 
 State.init()
 Scale.init()
+Graphics.init()
 Window.init()
 for _, panel in ipairs(Client.UI.Panels:GetChildren()) do
 	if panel:IsA("ModuleScript") then
@@ -32,6 +35,7 @@ Requests.init()
 VehicleController.init()
 Effects.init()
 Guide.init()
+AmbientLife.init()
 pcall(ChatTags.init)
 
 -- World prompts that open menus (shops, exchange, HQ ...)

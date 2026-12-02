@@ -18,6 +18,8 @@ local season = nil
 local weekend = false
 local rng = Random.new()
 local rare = nil -- { id, model, endsAt, pos }
+local moneyRush = nil -- { endsAt }
+local nextRushAt = os.time() + rng:NextInteger(480, 900)
 local nextRareAt = os.time() + rng:NextInteger(300, 600)
 
 -- Possible rare vehicle drop spots (in the city & around)
@@ -38,6 +40,10 @@ end
 
 function EventService.isWeekend(): boolean
 	return weekend
+end
+
+function EventService.moneyRushActive(): boolean
+	return moneyRush ~= nil and moneyRush.endsAt > os.time()
 end
 
 function EventService.applyMods(mods)
@@ -99,6 +105,8 @@ local function publish()
 		limited = { items = limited, endsAt = endsAt },
 		rare = rare and { id = rare.id, pos = rare.pos, endsAt = rare.endsAt } or false,
 		nextRareAt = nextRareAt,
+		moneyRush = moneyRush and { endsAt = moneyRush.endsAt } or false,
+		nextRushAt = nextRushAt,
 	})
 end
 
@@ -229,6 +237,16 @@ function EventService.Start()
 				publish()
 			end
 			local now = os.time()
+			if moneyRush and now >= moneyRush.endsAt then
+				moneyRush = nil
+				nextRushAt = now + rng:NextInteger(Events.MONEY_RUSH_GAP[1], Events.MONEY_RUSH_GAP[2])
+				Registry.PlayerState.notifyAll("💸 The Double Money Rush is over.", "event")
+				publish()
+			elseif not moneyRush and now >= nextRushAt then
+				moneyRush = { endsAt = now + Events.MONEY_RUSH_DURATION }
+				Registry.PlayerState.notifyAll("💸 DOUBLE MONEY RUSH! x2 click & pump income for " .. Format.time(Events.MONEY_RUSH_DURATION) .. " - start clicking!", "rare")
+				publish()
+			end
 			if rare and now >= rare.endsAt then
 				clearRare("The rare vehicle drove away unclaimed...")
 			elseif not rare and now >= nextRareAt then

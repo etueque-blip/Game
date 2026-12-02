@@ -189,7 +189,12 @@ Events.Challenges = {
 	{ id = "earned", name = "Money Maker", desc = "Earn the most money (any source).", unit = "$" },
 	{ id = "upgrades", name = "Expansion Blitz", desc = "Make the most purchases & upgrades.", unit = "upgrades" },
 	{ id = "distance", name = "Desert Cruise", desc = "Drive, sail or fly the furthest.", unit = "studs" },
+	{ id = "clicks", name = "Click Frenzy", desc = "Click EXTRACT OIL the most times.", unit = "clicks" },
 }
+
+-- Double Money Rush: server-wide x2 click & extractor income
+Events.MONEY_RUSH_GAP = { 1500, 2400 }
+Events.MONEY_RUSH_DURATION = 180
 
 -- Car meets & yacht parties
 Events.SOCIAL_EVENT_DURATION = 240

@@ -42,6 +42,191 @@
         </Properties>
         <Item class="ModuleScript" referent="5">
           <Properties>
+            <string name="Name">Achievements</string>
+            <string name="Source"><![CDATA[-- Achievements. `check(data, calc)` decides completion on the server;
+-- rewards are cash (minutes of income) and/or money boosts.
+
+local Achievements = {}
+
+local function activeRigs(data): number
+	local n = 0
+	for _, rig in ipairs(data.rigs) do
+		if rig.tier > 0 and rig.reserve > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function owns(data, ids)
+	for _, id in ipairs(ids) do
+		if data.properties[id] then
+			return true
+		end
+	end
+	return false
+end
+
+local function businessCount(data): number
+	local n = 0
+	for _, level in pairs(data.businesses) do
+		if level > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+Achievements.List = {
+	{
+		id = "first_click",
+		name = "First Drop",
+		icon = "💧",
+		desc = "Extract oil with your first click.",
+		reward = { cash = 500 },
+		check = function(data)
+			return (data.clicker.clicks or 0) >= 1
+		end,
+	},
+	{
+		id = "earn_1k",
+		name = "First $1,000",
+		icon = "💵",
+		desc = "Earn your first $1,000.",
+		reward = { cash = 1_000 },
+		check = function(data)
+			return data.stats.earned >= 1_000
+		end,
+	},
+	{
+		id = "clicks_1000",
+		name = "Oil Tapper",
+		icon = "👆",
+		desc = "Click EXTRACT OIL 1,000 times.",
+		reward = { boosts = { x2 = 1 } },
+		check = function(data)
+			return (data.clicker.clicks or 0) >= 1_000
+		end,
+	},
+	{
+		id = "earn_100k",
+		name = "First $100,000",
+		icon = "💰",
+		desc = "Earn $100,000 in total.",
+		reward = { boosts = { x2 = 2 } },
+		check = function(data)
+			return data.stats.earned >= 100_000
+		end,
+	},
+	{
+		id = "refiner",
+		name = "Black Gold Refiner",
+		icon = "🏭",
+		desc = "Build your first refinery.",
+		reward = { minutes = 5, minCash = 20_000 },
+		check = function(data)
+			return data.refineries > 0
+		end,
+	},
+	{
+		id = "earn_1m",
+		name = "First $1 Million",
+		icon = "🤑",
+		desc = "Earn $1,000,000 in total.",
+		reward = { boosts = { x5 = 1 } },
+		check = function(data)
+			return data.stats.earned >= 1_000_000
+		end,
+	},
+	{
+		id = "oil_empire",
+		name = "First Oil Empire",
+		icon = "🛢️",
+		desc = "Run all 6 oil sites with working rigs at the same time.",
+		reward = { boosts = { x10 = 1 }, minutes = 15, minCash = 250_000 },
+		check = function(data)
+			return activeRigs(data) >= 6
+		end,
+	},
+	{
+		id = "black_gold",
+		name = "Black Gold Strike",
+		icon = "🌟",
+		desc = "Discover a Legendary or Mythic oil reserve.",
+		reward = { boosts = { x5 = 1 } },
+		check = function(data)
+			for _, rig in ipairs(data.rigs) do
+				if rig.rarity == "legendary" or rig.rarity == "mythic" then
+					return true
+				end
+			end
+			return false
+		end,
+	},
+	{
+		id = "palm_resident",
+		name = "Palm Resident",
+		icon = "🏰",
+		desc = "Own a mansion on the Palm.",
+		reward = { minutes = 10, minCash = 50_000 },
+		check = function(data)
+			return owns(data, { "villa", "hills", "palmsig", "palace" })
+		end,
+	},
+	{
+		id = "diversified",
+		name = "Diversified Tycoon",
+		icon = "🏢",
+		desc = "Own 4 different businesses.",
+		reward = { boosts = { x5 = 1 }, minutes = 10, minCash = 1_000_000 },
+		check = function(data)
+			return businessCount(data) >= 4
+		end,
+	},
+	{
+		id = "earn_1b",
+		name = "First $1 Billion",
+		icon = "💎",
+		desc = "Earn $1,000,000,000 in total.",
+		reward = { boosts = { x10 = 2 } },
+		check = function(data)
+			return data.stats.earned >= 1_000_000_000
+		end,
+	},
+	{
+		id = "supertanker",
+		name = "Fleet Admiral",
+		icon = "🚢",
+		desc = "Own a VLCC Supertanker.",
+		reward = { minutes = 20, minCash = 10_000_000 },
+		check = function(data)
+			return (data.fleet.vlcc or 0) > 0
+		end,
+	},
+	{
+		id = "royalty",
+		name = "Crowned",
+		icon = "👑",
+		desc = "Become Dubai Royalty.",
+		reward = { boosts = { x10 = 3 }, minutes = 60, minCash = 1_000_000_000 },
+		check = function(data)
+			return data.rank >= 7
+		end,
+	},
+}
+
+Achievements.ById = {}
+for i, a in ipairs(Achievements.List) do
+	a.order = i
+	Achievements.ById[a.id] = a
+end
+
+return Achievements
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="6">
+          <Properties>
             <string name="Name">Businesses</string>
             <string name="Source"><![CDATA[-- Business empire. Every business is bought once, then upgraded level by
 -- level. Income = baseIncome * level * 2^(milestones reached).
@@ -154,7 +339,132 @@ return Businesses
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="6">
+        <Item class="ModuleScript" referent="7">
+          <Properties>
+            <string name="Name">Clicker</string>
+            <string name="Source"><![CDATA[-- "EXTRACT OIL" click-to-earn system: click levels, automatic extractors,
+-- money boosts and the rules for stacking multipliers.
+
+local Clicker = {}
+
+-- Money per click at each level. cost = price to upgrade INTO that level.
+Clicker.Levels = {
+	{ value = 10, cost = 0 },
+	{ value = 25, cost = 2_500 },
+	{ value = 50, cost = 12_000 },
+	{ value = 100, cost = 60_000 },
+	{ value = 250, cost = 300_000 },
+	{ value = 500, cost = 1_500_000 },
+	{ value = 1_000, cost = 6_000_000 },
+}
+
+-- Anti-exploit: the server credits at most this many clicks per second.
+Clicker.MAX_CPS = 12
+Clicker.BURST = 15
+
+-- Automatic extractors pay `income` every PAYOUT_INTERVAL seconds each.
+Clicker.PAYOUT_INTERVAL = 5
+Clicker.Extractors = {
+	{
+		id = "basic",
+		name = "Basic Oil Pump",
+		icon = "⛽",
+		income = 100,
+		cost = 15_000,
+		growth = 1.15,
+		max = 25,
+		rank = 1,
+	},
+	{
+		id = "advanced",
+		name = "Advanced Oil Pump",
+		icon = "🛢️",
+		income = 500,
+		cost = 90_000,
+		growth = 1.15,
+		max = 25,
+		rank = 1,
+	},
+	{
+		id = "industrial",
+		name = "Industrial Oil Rig",
+		icon = "🏗️",
+		income = 5_000,
+		cost = 1_500_000,
+		growth = 1.16,
+		max = 25,
+		rank = 2,
+	},
+	{
+		id = "mega",
+		name = "Mega Oil Rig",
+		icon = "🗼",
+		income = 25_000,
+		cost = 10_000_000,
+		growth = 1.17,
+		max = 25,
+		rank = 3,
+	},
+	{
+		id = "super",
+		name = "Dubai Super Refinery",
+		icon = "🏭",
+		income = 100_000,
+		cost = 60_000_000,
+		growth = 1.18,
+		max = 25,
+		rank = 4,
+	},
+}
+Clicker.ExtractorById = {}
+for i, e in ipairs(Clicker.Extractors) do
+	e.order = i
+	Clicker.ExtractorById[e.id] = e
+end
+
+-- Timed money boosts (click + extractor income). Bought with cash or won
+-- from achievements, daily rewards and challenges.
+-- priceMinutes = price in minutes of your current click+extractor income.
+Clicker.Boosts = {
+	{ id = "x2", name = "2x Money", mult = 2, duration = 600, priceMinutes = 6, minPrice = 5_000, color = Color3.fromRGB(90, 220, 120) },
+	{ id = "x5", name = "5x Money", mult = 5, duration = 300, priceMinutes = 14, minPrice = 25_000, color = Color3.fromRGB(80, 170, 255) },
+	{ id = "x10", name = "10x Money", mult = 10, duration = 120, priceMinutes = 14, minPrice = 75_000, color = Color3.fromRGB(255, 170, 40) },
+}
+Clicker.BoostById = {}
+for i, b in ipairs(Clicker.Boosts) do
+	b.order = i
+	Clicker.BoostById[b.id] = b
+end
+Clicker.MAX_BOOST_TIME = 3600 -- a boost can be extended up to 1 hour
+
+-- Multiplier rules (shown to players):
+--   * only ONE money boost is active at a time (the strongest wins; the
+--     same boost extends its timer)
+--   * VIP adds x1.5 to click & extractor income (and +10% to all income)
+--   * the Double Money Rush event adds x2
+--   * the total click/extractor multiplier is capped at x20
+Clicker.VIP_MULT = 1.5
+Clicker.VIP_INCOME_BONUS = 0.10
+Clicker.EVENT_MULT = 2
+Clicker.MAX_MULT = 20
+
+-- Average clicks per second used to price boosts
+Clicker.PRICE_CPS = 6
+
+-- Optional Robux VIP pass. Leave 0 to unlock VIP through the in-game
+-- Personal Security purchase only (no Robux button is shown).
+Clicker.VIP_GAMEPASS_ID = 0
+
+function Clicker.extractorCost(id: string, owned: number): number
+	local e = Clicker.ExtractorById[id]
+	return math.floor(e.cost * e.growth ^ owned)
+end
+
+return Clicker
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="8">
           <Properties>
             <string name="Name">Contracts</string>
             <string name="Source"><![CDATA[-- Oil supply contracts. Offers are generated per player and scaled to their
@@ -226,7 +536,7 @@ return Contracts
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="7">
+        <Item class="ModuleScript" referent="9">
           <Properties>
             <string name="Name">Economy</string>
             <string name="Source"><![CDATA[-- Core oil economy tuning. Every number the oil business uses lives here.
@@ -541,7 +851,7 @@ return Economy
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="8">
+        <Item class="ModuleScript" referent="10">
           <Properties>
             <string name="Name">Events</string>
             <string name="Source"><![CDATA[-- Time-based events: seasonal Dubai festivals, weekend events, global
@@ -735,7 +1045,12 @@ Events.Challenges = {
 	{ id = "earned", name = "Money Maker", desc = "Earn the most money (any source).", unit = "$" },
 	{ id = "upgrades", name = "Expansion Blitz", desc = "Make the most purchases & upgrades.", unit = "upgrades" },
 	{ id = "distance", name = "Desert Cruise", desc = "Drive, sail or fly the furthest.", unit = "studs" },
+	{ id = "clicks", name = "Click Frenzy", desc = "Click EXTRACT OIL the most times.", unit = "clicks" },
 }
+
+-- Double Money Rush: server-wide x2 click & extractor income
+Events.MONEY_RUSH_GAP = { 1500, 2400 }
+Events.MONEY_RUSH_DURATION = 180
 
 -- Car meets & yacht parties
 Events.SOCIAL_EVENT_DURATION = 240
@@ -788,7 +1103,7 @@ return Events
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="9">
+        <Item class="ModuleScript" referent="11">
           <Properties>
             <string name="Name">Missions</string>
             <string name="Source"><![CDATA[-- Daily login rewards, daily business missions and weekly oil contracts.
@@ -799,11 +1114,11 @@ local Missions = {}
 Missions.DailyRewards = {
 	{ day = 1, minutes = 5, minCash = 5_000, label = "Cash" },
 	{ day = 2, minutes = 8, minCash = 8_000, label = "Cash" },
-	{ day = 3, minutes = 10, minCash = 12_000, crudeMinutes = 10, label = "Cash + Crude" },
+	{ day = 3, minutes = 10, minCash = 12_000, crudeMinutes = 10, boosts = { x2 = 1 }, label = "Cash + Crude + 2x" },
 	{ day = 4, minutes = 15, minCash = 20_000, label = "Cash" },
-	{ day = 5, minutes = 20, minCash = 30_000, crudeMinutes = 20, label = "Cash + Crude" },
+	{ day = 5, minutes = 20, minCash = 30_000, crudeMinutes = 20, boosts = { x5 = 1 }, label = "Cash + Crude + 5x" },
 	{ day = 6, minutes = 30, minCash = 45_000, label = "Big Cash" },
-	{ day = 7, minutes = 45, minCash = 100_000, crate = true, label = "Royal Crate" },
+	{ day = 7, minutes = 45, minCash = 100_000, crate = true, boosts = { x10 = 1 }, label = "Royal Crate + 10x" },
 }
 
 -- Nice rounding for mission targets
@@ -870,6 +1185,15 @@ Missions.Templates = {
 		reward = 8,
 		target = function(ctx)
 			return ctx.rank >= 3 and 3 or 2
+		end,
+	},
+	{
+		id = "clicks",
+		stat = "clicks",
+		text = "Click EXTRACT OIL %s times",
+		reward = 4,
+		target = function(ctx)
+			return ctx.rank >= 4 and 500 or 300
 		end,
 	},
 	{
@@ -940,7 +1264,7 @@ return Missions
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="10">
+        <Item class="ModuleScript" referent="12">
           <Properties>
             <string name="Name">Paints</string>
             <string name="Source"><![CDATA[-- Vehicle paint finishes. "free" paints are available to everyone; the rest
@@ -979,7 +1303,7 @@ return Paints
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="11">
+        <Item class="ModuleScript" referent="13">
           <Properties>
             <string name="Name">Properties</string>
             <string name="Source"><![CDATA[-- Luxury properties & lifestyle services.
@@ -1164,7 +1488,7 @@ return Properties
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="12">
+        <Item class="ModuleScript" referent="14">
           <Properties>
             <string name="Name">Ranks</string>
             <string name="Source"><![CDATA[-- Rank ladder. A player's rank is the highest rank whose net worth threshold
@@ -1300,7 +1624,7 @@ return Ranks
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="13">
+        <Item class="ModuleScript" referent="15">
           <Properties>
             <string name="Name">Social</string>
             <string name="Source"><![CDATA[-- Partnerships, trading and player-founded companies.
@@ -1366,7 +1690,7 @@ return Social
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="14">
+        <Item class="ModuleScript" referent="16">
           <Properties>
             <string name="Name">Vehicles</string>
             <string name="Source"><![CDATA[-- Luxury vehicles. All names are original; the style notes describe the
@@ -1945,7 +2269,7 @@ return Vehicles
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Format</string>
           <string name="Source"><![CDATA[--!strict
@@ -2055,7 +2379,7 @@ return Format
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Formulas</string>
           <string name="Source"><![CDATA[-- Pure economy formulas shared by the server (authoritative) and the client
@@ -2389,7 +2713,7 @@ return Formulas
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Locations</string>
           <string name="Source"><![CDATA[-- World layout shared by the world builder (server), gameplay services and
@@ -2558,7 +2882,749 @@ return Locations
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="Folder" referent="20">
+        <Properties>
+          <string name="Name">Models</string>
+        </Properties>
+        <Item class="ModuleScript" referent="21">
+          <Properties>
+            <string name="Name">ModelKit</string>
+            <string name="Source"><![CDATA[-- Helpers for building models out of parts from code.
+
+local ModelKit = {}
+
+local DEFAULTS = {
+	Anchored = true,
+	CanCollide = true,
+	CanTouch = false,
+	TopSurface = Enum.SurfaceType.Smooth,
+	BottomSurface = Enum.SurfaceType.Smooth,
+	Material = Enum.Material.SmoothPlastic,
+}
+
+function ModelKit.model(name: string, parent: Instance?): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent
+	return m
+end
+
+function ModelKit.folder(name: string, parent: Instance?): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+-- Generic part constructor. props may contain any Part property plus:
+--   shape = "Ball" | "Cylinder" | "Block" ; className = "WedgePart" | "CornerWedgePart"
+function ModelKit.part(parent: Instance?, props)
+	local className = props.className or "Part"
+	local p = Instance.new(className)
+	for k, v in pairs(DEFAULTS) do
+		(p :: any)[k] = v
+	end
+	if props.shape and className == "Part" then
+		(p :: Part).Shape = Enum.PartType[props.shape]
+	end
+	for k, v in pairs(props) do
+		if k ~= "className" and k ~= "shape" and k ~= "parent" then
+			(p :: any)[k] = v
+		end
+	end
+	if props.Size and props.Size.Magnitude < 8 and props.CastShadow == nil then
+		p.CastShadow = false
+	end
+	p.Parent = parent
+	return p
+end
+
+function ModelKit.box(parent, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, extra)
+	local props = { Size = size, CFrame = cf, Color = color, Material = material or Enum.Material.SmoothPlastic }
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return ModelKit.part(parent, props)
+end
+
+-- Horizontal cylinder (axis along the CFrame's X axis)
+function ModelKit.cyl(parent, length: number, diameter: number, cf: CFrame, color: Color3, material: Enum.Material?, extra)
+	local props = {
+		shape = "Cylinder",
+		Size = Vector3.new(length, diameter, diameter),
+		CFrame = cf,
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+	}
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return ModelKit.part(parent, props)
+end
+
+-- Vertical cylinder centred at `center`
+function ModelKit.vcyl(parent, height: number, diameter: number, center: CFrame, color: Color3, material: Enum.Material?, extra)
+	return ModelKit.cyl(parent, height, diameter, center * CFrame.Angles(0, 0, math.pi / 2), color, material, extra)
+end
+
+function ModelKit.ball(parent, diameter: number, cf: CFrame, color: Color3, material: Enum.Material?, extra)
+	local props = {
+		shape = "Ball",
+		Size = Vector3.new(diameter, diameter, diameter),
+		CFrame = cf,
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+	}
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return ModelKit.part(parent, props)
+end
+
+function ModelKit.wedge(parent, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, extra)
+	local props = {
+		className = "WedgePart",
+		Size = size,
+		CFrame = cf,
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+	}
+	if extra then
+		for k, v in pairs(extra) do
+			props[k] = v
+		end
+	end
+	return ModelKit.part(parent, props)
+end
+
+-- Text on a part face
+function ModelKit.sign(part: BasePart, face: Enum.NormalId, text: string, opts)
+	opts = opts or {}
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = opts.name or "Sign"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = opts.pps or 20
+	gui.LightInfluence = opts.lightInfluence or 0
+	gui.Brightness = opts.brightness or 1.5
+	gui.MaxDistance = opts.maxDistance or 600
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = opts.bg and 0 or 1
+	label.BackgroundColor3 = opts.bg or Color3.new(0, 0, 0)
+	label.TextColor3 = opts.color or Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = opts.stroke == false and 1 or 0.6
+	label.Font = opts.font or Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.Text = text
+	label.RichText = true
+	label.Parent = gui
+	return gui, label
+end
+
+function ModelKit.billboard(adornee: Instance, text: string, opts)
+	opts = opts or {}
+	local gui = Instance.new("BillboardGui")
+	gui.Name = opts.name or "Billboard"
+	gui.Size = opts.size or UDim2.fromOffset(220, 60)
+	gui.StudsOffset = opts.offset or Vector3.new(0, 6, 0)
+	gui.AlwaysOnTop = opts.alwaysOnTop == true
+	gui.MaxDistance = opts.maxDistance or 140
+	gui.LightInfluence = 0
+	gui.Adornee = adornee :: any
+	gui.Parent = adornee
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = opts.color or Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Font = opts.font or Enum.Font.GothamBold
+	label.TextScaled = true
+	label.RichText = true
+	label.Text = text
+	label.Parent = gui
+	return gui, label
+end
+
+function ModelKit.light(part: BasePart, color: Color3, range: number, brightness: number?)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness or 1
+	l.Shadows = false
+	l.Parent = part
+	return l
+end
+
+-- Simple date palm
+function ModelKit.palm(parent, base: Vector3, height: number, rng: Random?)
+	local r = rng or Random.new()
+	local m = ModelKit.model("Palm", parent)
+	local trunkColor = Color3.fromRGB(120, 90, 60)
+	local lean = CFrame.Angles(r:NextNumber(-0.08, 0.08), 0, r:NextNumber(-0.08, 0.08))
+	local trunkCF = CFrame.new(base) * lean * CFrame.new(0, height / 2, 0)
+	ModelKit.vcyl(m, height, 2.2, trunkCF, trunkColor, Enum.Material.Wood, { CanCollide = true })
+	local top = (trunkCF * CFrame.new(0, height / 2, 0)).Position
+	local leafColor = Color3.fromRGB(60, 140, 60)
+	for i = 1, 7 do
+		local angle = (i / 7) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
+		local cf = CFrame.new(top)
+			* CFrame.Angles(0, angle, 0)
+			* CFrame.Angles(math.rad(-25), 0, 0)
+			* CFrame.new(0, 0, -6)
+		ModelKit.box(m, Vector3.new(2.4, 0.4, 12), cf, leafColor, Enum.Material.Grass, { CanCollide = false })
+	end
+	ModelKit.ball(m, 2.6, CFrame.new(top), Color3.fromRGB(90, 70, 40), Enum.Material.Wood, { CanCollide = false })
+	return m
+end
+
+-- Street lamp; returns the lamp head part
+function ModelKit.lamp(parent, base: Vector3, height: number, facing: Vector3?)
+	local m = ModelKit.model("Lamp", parent)
+	local poleColor = Color3.fromRGB(60, 60, 65)
+	ModelKit.vcyl(m, height, 0.8, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
+	local dir = facing or Vector3.new(1, 0, 0)
+	local headPos = base + Vector3.new(0, height, 0) + dir * 3
+	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.5
+	ModelKit.box(m, Vector3.new(0.6, 0.6, 3), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
+	local head = ModelKit.box(m, Vector3.new(2.2, 0.6, 2.2), CFrame.new(headPos), Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+	head.Name = "LampHead"
+	ModelKit.light(head, Color3.fromRGB(255, 220, 170), 40, 1.2)
+	return head
+end
+
+-- Welds every BasePart in `model` to `root` (for unanchored assemblies)
+function ModelKit.weldAll(model: Instance, root: BasePart)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= root then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = root
+			w.Part1 = d
+			w.Parent = d
+		end
+	end
+end
+
+function ModelKit.prompt(parent: Instance, action: string, object: string, opts)
+	opts = opts or {}
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = object
+	p.HoldDuration = opts.hold or 0
+	p.MaxActivationDistance = opts.distance or 14
+	p.RequiresLineOfSight = false
+	p.KeyboardKeyCode = opts.key or Enum.KeyCode.E
+	p.Style = Enum.ProximityPromptStyle.Default
+	if opts.attributes then
+		for k, v in pairs(opts.attributes) do
+			p:SetAttribute(k, v)
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+return ModelKit
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="22">
+          <Properties>
+            <string name="Name">VehicleModels</string>
+            <string name="Source"><![CDATA[-- Builds vehicle models from parts. Drivable models are unanchored and
+-- welded to a "Chassis" root; display models are anchored statues.
+-- Local frame: forward = -Z, ground = y 0.
+
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Vehicles = require(Shared.Config.Vehicles)
+local Paints = require(Shared.Config.Paints)
+
+local Kit = require(script.Parent.ModelKit)
+
+local VehicleModels = {}
+
+local BLACK = Color3.fromRGB(20, 20, 22)
+local RIM = Color3.fromRGB(200, 200, 205)
+local GLASS = Color3.fromRGB(30, 40, 52)
+local WHITE = Color3.fromRGB(245, 245, 245)
+local CHROME = Color3.fromRGB(220, 220, 225)
+
+local CAR_STYLES = {
+	pickup = { L = 18, W = 8, D = 3.6, bodyH = 3.0, cabinH = 3.0, cabinLen = 0.34, cabinZ = -0.12, bed = true },
+	buggy = { L = 13, W = 7.6, D = 3.8, bodyH = 1.6, cage = true },
+	coupe = { L = 17, W = 7.6, D = 3.0, bodyH = 2.2, cabinH = 2.0, cabinLen = 0.4, cabinZ = 0.05, nose = true },
+	suv = { L = 17, W = 8.2, D = 3.6, bodyH = 3.4, cabinH = 3.6, cabinLen = 0.6, cabinZ = 0.1, spare = true },
+	gt = { L = 17, W = 8, D = 3.0, bodyH = 2.0, cabinH = 1.8, cabinLen = 0.34, cabinZ = 0.02, nose = true, lip = true },
+	supercar = { L = 17.5, W = 8.4, D = 3.0, bodyH = 1.8, cabinH = 1.7, cabinLen = 0.3, cabinZ = -0.02, nose = true, wing = true },
+	sedan = { L = 20, W = 8.4, D = 3.4, bodyH = 3.0, cabinH = 2.8, cabinLen = 0.45, cabinZ = 0.1, grille = true },
+	hyper = { L = 17.5, W = 8.4, D = 3.1, bodyH = 1.9, cabinH = 1.7, cabinLen = 0.32, cabinZ = 0, nose = true, wing = true, twoTone = true },
+	limo = { L = 30, W = 8.6, D = 3.4, bodyH = 3.0, cabinH = 2.8, cabinLen = 0.62, cabinZ = 0.05, grille = true },
+}
+
+VehicleModels.CAR_STYLES = CAR_STYLES
+
+local function paintPart(part: BasePart)
+	part:SetAttribute("Paint", true)
+	return part
+end
+
+local function seat(parent, isDriver: boolean, cf: CFrame, anchored: boolean)
+	if anchored then
+		return nil
+	end
+	local s = Instance.new(isDriver and "VehicleSeat" or "Seat")
+	s.Name = isDriver and "DriveSeat" or "Passenger"
+	s.Size = Vector3.new(2, 0.4, 2)
+	s.CFrame = cf
+	s.Transparency = 1
+	s.CanCollide = false
+	s.Anchored = false
+	s.Massless = true
+	if isDriver then
+		local vs = s :: VehicleSeat
+		vs.MaxSpeed = 0
+		vs.Torque = 0
+		vs.TurnSpeed = 0
+		vs.HeadsUpDisplay = false
+	end
+	s.Parent = parent
+	return s
+end
+
+-- Cars ------------------------------------------------------------------------------
+local function buildCar(m: Model, def, color: Color3, anchored: boolean)
+	local s = CAR_STYLES[def.style] or CAR_STYLES.coupe
+	local L, W, D = s.L, s.W, s.D
+	local frontZ = -(L / 2 - D * 0.95)
+	local rearZ = L / 2 - D * 0.95
+
+	local root = Kit.box(m, Vector3.new(W - 1.2, 1, L - 4), CFrame.new(0, D / 2 + 0.6, 0), color, nil, {
+		Transparency = 1,
+		CanCollide = false,
+		Name = "Chassis",
+	})
+	for _, z in ipairs({ frontZ, rearZ }) do
+		local col = Kit.cyl(m, W - 0.8, D, CFrame.new(0, D / 2, z), BLACK, nil, { Transparency = 1, Name = "Collider" })
+		col.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
+	end
+
+	local bottom = D * 0.38
+	local top = bottom + s.bodyH
+	paintPart(Kit.box(m, Vector3.new(W, s.bodyH, L), CFrame.new(0, (bottom + top) / 2, 0), color, nil, {
+		Reflectance = 0.12,
+		CanCollide = false,
+		Name = "Body",
+	}))
+	-- bumpers
+	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, -L / 2 - 0.3), BLACK, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, L / 2 + 0.3), BLACK, nil, { CanCollide = false })
+
+	if s.nose then
+		-- sloped hood (wedge high at the back, low at the front)
+		local noseLen = L * 0.32
+		paintPart(Kit.wedge(m, Vector3.new(W - 0.2, s.bodyH * 0.55, noseLen), CFrame.new(0, top + s.bodyH * 0.275, -L / 2 + noseLen / 2 + 0.4), color, nil, {
+			CanCollide = false,
+			Reflectance = 0.12,
+		}))
+	end
+	if s.twoTone then
+		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.45, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.25, L * 0.12), BLACK, nil, {
+			CanCollide = false,
+			Reflectance = 0.2,
+		})
+	end
+	if s.lip then
+		Kit.box(m, Vector3.new(W, 0.25, 1), CFrame.new(0, top + 0.1, L / 2 - 0.5), BLACK, nil, { CanCollide = false })
+	end
+
+	-- cabin
+	local cabinZ = L * (s.cabinZ or 0)
+	local cabinLen = L * (s.cabinLen or 0.4)
+	if not s.cage then
+		Kit.box(m, Vector3.new(W * 0.8, s.cabinH, cabinLen), CFrame.new(0, top + s.cabinH / 2, cabinZ), GLASS, Enum.Material.Glass, {
+			Transparency = 0.15,
+			Reflectance = 0.2,
+			CanCollide = false,
+		})
+		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, {
+			CanCollide = false,
+		}))
+		if s.nose then
+			Kit.wedge(m, Vector3.new(W * 0.8, s.cabinH, s.cabinH * 1.3), CFrame.new(0, top + s.cabinH / 2, cabinZ - cabinLen / 2 - s.cabinH * 0.65), GLASS, Enum.Material.Glass, {
+				Transparency = 0.15,
+				CanCollide = false,
+			})
+		end
+	else
+		-- roll cage
+		for _, x in ipairs({ -W * 0.4, W * 0.4 }) do
+			for _, z in ipairs({ -L * 0.12, L * 0.22 }) do
+				Kit.box(m, Vector3.new(0.4, 3.4, 0.4), CFrame.new(x, top + 1.7, z), BLACK, Enum.Material.Metal, { CanCollide = false })
+			end
+			Kit.box(m, Vector3.new(0.4, 0.4, L * 0.34 + 0.4), CFrame.new(x, top + 3.4, L * 0.05), BLACK, Enum.Material.Metal, { CanCollide = false })
+		end
+		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, -L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
+		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, L * 0.22), BLACK, Enum.Material.Metal, { CanCollide = false })
+	end
+	if s.bed then
+		for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
+			paintPart(Kit.box(m, Vector3.new(0.6, 1.2, L * 0.4), CFrame.new(x, top + 0.6, L * 0.27), color, nil, { CanCollide = false }))
+		end
+	end
+	if s.spare then
+		Kit.cyl(m, 1, 3.2, CFrame.new(0, top - 0.8, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), BLACK, nil, { CanCollide = false })
+	end
+	if s.grille then
+		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.1), CHROME, Enum.Material.Metal, {
+			CanCollide = false,
+			Reflectance = 0.5,
+		})
+		Kit.box(m, Vector3.new(0.3, 0.8, 0.6), CFrame.new(0, top + 0.4, -L / 2 + 0.6), CHROME, Enum.Material.Metal, { CanCollide = false })
+	end
+	if s.wing then
+		for _, x in ipairs({ -W * 0.3, W * 0.3 }) do
+			Kit.box(m, Vector3.new(0.3, 1.2, 0.5), CFrame.new(x, top + 0.6, L / 2 - 1.2), BLACK, nil, { CanCollide = false })
+		end
+		paintPart(Kit.box(m, Vector3.new(W, 0.25, 1.6), CFrame.new(0, top + 1.3, L / 2 - 1.2), color, nil, { CanCollide = false }))
+	end
+
+	-- wheels
+	for _, z in ipairs({ frontZ, rearZ }) do
+		for _, x in ipairs({ -W / 2 + 0.6, W / 2 - 0.6 }) do
+			Kit.cyl(m, 1.3, D, CFrame.new(x, D / 2, z), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false })
+			Kit.cyl(m, 1.4, D * 0.6, CFrame.new(x, D / 2, z), RIM, Enum.Material.Metal, { CanCollide = false, Reflectance = 0.4 })
+		end
+	end
+	-- lights
+	for _, x in ipairs({ -W * 0.35, W * 0.35 }) do
+		local head = Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, -L / 2 - 0.05), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, { CanCollide = false })
+		head.Name = "Headlight"
+		Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, L / 2 + 0.05), Color3.fromRGB(255, 30, 30), Enum.Material.Neon, { CanCollide = false })
+	end
+
+	-- seats (left-hand drive)
+	local seatY = math.max(bottom + 0.9, top - 1.4)
+	seat(m, true, CFrame.new(-W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
+	seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
+	if def.style == "limo" or def.style == "sedan" or def.style == "suv" then
+		seat(m, false, CFrame.new(-W * 0.2, seatY, cabinZ + cabinLen * 0.35), anchored)
+		seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + cabinLen * 0.35), anchored)
+	end
+	return root
+end
+
+-- Helicopters -------------------------------------------------------------------------
+local function buildHeli(m: Model, def, color: Color3, anchored: boolean)
+	local k = def.style == "heli_large" and 1.35 or 1
+	local root = Kit.box(m, Vector3.new(5 * k, 3 * k, 10 * k), CFrame.new(0, 4.5 * k, 0), color, nil, {
+		Transparency = 1,
+		CanCollide = false,
+		Name = "Chassis",
+	})
+	for _, x in ipairs({ -3 * k, 3 * k }) do
+		Kit.box(m, Vector3.new(0.7, 0.7, 13 * k), CFrame.new(x, 0.35, 0), BLACK, Enum.Material.Metal, { Name = "Collider" })
+		for _, z in ipairs({ -3 * k, 3 * k }) do
+			Kit.box(m, Vector3.new(0.4, 2.2 * k, 0.4), CFrame.new(x * 0.8, 1.4 * k, z), BLACK, Enum.Material.Metal, { CanCollide = false })
+		end
+	end
+	paintPart(Kit.box(m, Vector3.new(6.4 * k, 5 * k, 10 * k), CFrame.new(0, 5 * k, 1 * k), color, nil, { CanCollide = false, Reflectance = 0.1 }))
+	Kit.ball(m, 6.6 * k, CFrame.new(0, 5 * k, -4.5 * k), GLASS, Enum.Material.Glass, { CanCollide = false, Transparency = 0.2 })
+	paintPart(Kit.cyl(m, 14 * k, 1.8 * k, CFrame.new(0, 5.8 * k, 12 * k) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
+	paintPart(Kit.box(m, Vector3.new(0.5, 4 * k, 2.4 * k), CFrame.new(0, 7.5 * k, 18.5 * k), color, nil, { CanCollide = false }))
+	Kit.box(m, Vector3.new(1.2 * k, 1 * k, 1.2 * k), CFrame.new(0, 8.1 * k, 0), BLACK, Enum.Material.Metal, { CanCollide = false, Name = "RotorHub" })
+	local hub = m:FindFirstChild("RotorHub") :: BasePart
+
+	-- visual rotors spun on clients
+	local function rotor(size: Vector3, offset: CFrame, axis: string)
+		local r = Kit.box(m, size, CFrame.new(0, 8.8 * k, 0) * offset, Color3.fromRGB(40, 40, 45), Enum.Material.Metal, {
+			CanCollide = false,
+			CanQuery = false,
+			Name = "Rotor",
+			Anchored = true,
+		})
+		r:SetAttribute("Axis", axis)
+		local hubRef = Instance.new("ObjectValue")
+		hubRef.Name = "Hub"
+		hubRef.Value = hub
+		hubRef.Parent = r
+		r:SetAttribute("Offset", hub.CFrame:ToObjectSpace(r.CFrame))
+		CollectionService:AddTag(r, "Rotor")
+		return r
+	end
+	rotor(Vector3.new(34 * k, 0.25, 1.4), CFrame.new(), "Y")
+	rotor(Vector3.new(1.4, 0.25, 34 * k), CFrame.new(), "Y")
+
+	seat(m, true, CFrame.new(-1.3 * k, 3.6 * k, -2 * k), anchored)
+	seat(m, false, CFrame.new(1.3 * k, 3.6 * k, -2 * k), anchored)
+	seat(m, false, CFrame.new(-1.3 * k, 3.6 * k, 1.5 * k), anchored)
+	seat(m, false, CFrame.new(1.3 * k, 3.6 * k, 1.5 * k), anchored)
+	return root
+end
+
+-- Jets ----------------------------------------------------------------------------------
+local function buildJet(m: Model, def, color: Color3, anchored: boolean)
+	local k = def.style == "jumbo" and 1.8 or 1
+	local length = 52 * k
+	local dia = 7 * k
+	local y = 4 + dia / 2
+	local root = Kit.box(m, Vector3.new(dia * 0.7, dia * 0.6, length * 0.6), CFrame.new(0, y, 0), color, nil, {
+		Transparency = 1,
+		CanCollide = false,
+		Name = "Chassis",
+	})
+	-- landing gear colliders
+	Kit.box(m, Vector3.new(1.2, 4, 1.2), CFrame.new(0, 2, -length * 0.36), BLACK, Enum.Material.Metal, { Name = "Collider" })
+	for _, x in ipairs({ -dia * 0.6, dia * 0.6 }) do
+		Kit.box(m, Vector3.new(1.6, 4, 2.4), CFrame.new(x, 2, length * 0.08), BLACK, Enum.Material.Metal, { Name = "Collider" })
+	end
+	paintPart(Kit.cyl(m, length, dia, CFrame.new(0, y, 0) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false, Reflectance = 0.1 }))
+	paintPart(Kit.ball(m, dia, CFrame.new(0, y, -length / 2), color, nil, { CanCollide = false }))
+	Kit.cyl(m, dia * 0.9, dia * 0.6, CFrame.new(0, y + dia * 0.12, -length / 2 - dia * 0.1) * CFrame.Angles(0, math.pi / 2, 0), GLASS, Enum.Material.Glass, { CanCollide = false })
+	paintPart(Kit.cyl(m, dia * 1.4, dia * 0.7, CFrame.new(0, y + dia * 0.1, length / 2 + dia * 0.5) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
+	if def.style == "jumbo" then
+		paintPart(Kit.cyl(m, length * 0.35, dia * 0.8, CFrame.new(0, y + dia * 0.35, -length * 0.25) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
+	end
+	-- window strip
+	for _, x in ipairs({ -dia / 2 + 0.05, dia / 2 - 0.05 }) do
+		Kit.box(m, Vector3.new(0.3, 0.8 * k, length * 0.7), CFrame.new(x, y + dia * 0.15, -length * 0.05), Color3.fromRGB(255, 230, 170), Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
+	end
+	-- wings (swept)
+	local span = 24 * k
+	for _, side in ipairs({ -1, 1 }) do
+		local cf = CFrame.new(side * span / 2, y - dia * 0.2, length * 0.06) * CFrame.Angles(0, side * math.rad(-22), 0)
+		Kit.box(m, Vector3.new(span, 0.7 * k, 10 * k), cf, WHITE, nil, { CanCollide = false })
+		-- engines
+		local enginePos = CFrame.new(side * span * 0.42, y - dia * 0.55, length * 0.02)
+		Kit.cyl(m, 9 * k, 3.4 * k, enginePos * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })
+		if def.style == "jumbo" then
+			Kit.cyl(m, 9 * k, 3.4 * k, CFrame.new(side * span * 0.8, y - dia * 0.45, length * 0.12) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })
+		end
+		-- stabilisers
+		Kit.box(m, Vector3.new(10 * k, 0.5, 5 * k), CFrame.new(side * 5 * k, y + dia * 0.2, length / 2 + dia * 0.4) * CFrame.Angles(0, side * math.rad(-20), 0), WHITE, nil, { CanCollide = false })
+	end
+	paintPart(Kit.box(m, Vector3.new(0.6, 10 * k, 7 * k), CFrame.new(0, y + dia / 2 + 5 * k, length / 2 + dia * 0.2), color, nil, { CanCollide = false }))
+
+	seat(m, true, CFrame.new(-1.2 * k, y - dia * 0.25, -length * 0.4), anchored)
+	seat(m, false, CFrame.new(1.2 * k, y - dia * 0.25, -length * 0.4), anchored)
+	for i = 0, 2 do
+		seat(m, false, CFrame.new(-1.5 * k, y - dia * 0.25, -length * 0.2 + i * 5), anchored)
+		seat(m, false, CFrame.new(1.5 * k, y - dia * 0.25, -length * 0.2 + i * 5), anchored)
+	end
+	return root
+end
+
+-- Yachts -------------------------------------------------------------------------------
+local YACHT_SIZES = {
+	yacht_small = { L = 40, W = 12, decks = 1 },
+	yacht = { L = 80, W = 20, decks = 2 },
+	yacht_mega = { L = 140, W = 30, decks = 3 },
+}
+
+local function buildYacht(m: Model, def, color: Color3, anchored: boolean)
+	local s = YACHT_SIZES[def.style] or YACHT_SIZES.yacht
+	local L, W = s.L, s.W
+	local hullH = 7 + s.decks
+	local deckY = 3 + s.decks -- top of the hull above the water plane
+	-- collider resting on the boat water plane (local y 0..1)
+	local root = Kit.box(m, Vector3.new(W - 2, 1, L * 0.8), CFrame.new(0, 0.5, 0), color, nil, {
+		Transparency = 1,
+		Name = "Chassis",
+	})
+	root.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
+	-- hull (extends below the water line)
+	local hullBottom = deckY - hullH
+	local mainLen = L * 0.72
+	paintPart(Kit.box(m, Vector3.new(W, hullH, mainLen), CFrame.new(0, (deckY + hullBottom) / 2, L * 0.14), color, nil, { CanCollide = false, Reflectance = 0.1 }))
+	paintPart(Kit.wedge(m, Vector3.new(W, hullH, L * 0.28), CFrame.new(0, (deckY + hullBottom) / 2, -L * 0.36) * CFrame.Angles(0, 0, math.pi), color, nil, {
+		CanCollide = false,
+	}))
+	-- walkable deck
+	Kit.box(m, Vector3.new(W - 1, 0.6, mainLen), CFrame.new(0, deckY + 0.3, L * 0.14), Color3.fromRGB(190, 150, 100), Enum.Material.WoodPlanks, { Name = "Deck" })
+	Kit.wedge(m, Vector3.new(W - 1, 0.6, L * 0.26), CFrame.new(0, deckY + 0.3, -L * 0.35) * CFrame.Angles(0, 0, math.pi), Color3.fromRGB(190, 150, 100), Enum.Material.WoodPlanks, { CanCollide = false })
+	-- waterline stripe
+	Kit.box(m, Vector3.new(W + 0.1, 0.8, mainLen), CFrame.new(0, deckY - hullH * 0.45, L * 0.14), Color3.fromRGB(20, 60, 120), nil, { CanCollide = false })
+	-- superstructure
+	local y = deckY + 0.6
+	local levelLen = L * 0.45
+	for d = 1, s.decks do
+		local h = 6
+		local w = W * (0.8 - d * 0.08)
+		local len = levelLen * (1 - (d - 1) * 0.22)
+		local z = L * 0.05 + (d - 1) * L * 0.03
+		Kit.box(m, Vector3.new(w, h, len), CFrame.new(0, y + h / 2, z), WHITE, nil, { Name = "Cabin" })
+		Kit.box(m, Vector3.new(w + 0.1, 1.8, len * 0.9), CFrame.new(0, y + h * 0.55, z), GLASS, Enum.Material.Glass, { CanCollide = false, Reflectance = 0.3 })
+		y += h
+		Kit.box(m, Vector3.new(w + 1, 0.4, len + 1), CFrame.new(0, y + 0.2, z), WHITE, nil, {})
+		y += 0.4
+	end
+	-- mast & radar
+	Kit.box(m, Vector3.new(0.8, 8, 0.8), CFrame.new(0, y + 4, L * 0.12), WHITE, Enum.Material.Metal, { CanCollide = false })
+	Kit.box(m, Vector3.new(5, 0.4, 0.8), CFrame.new(0, y + 7, L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
+	-- rails
+	for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
+		Kit.box(m, Vector3.new(0.2, 1.4, mainLen), CFrame.new(x, deckY + 1.3, L * 0.14), CHROME, Enum.Material.Metal, { Transparency = 0.2 })
+	end
+	if def.style == "yacht_mega" then
+		Kit.vcyl(m, 0.4, W * 0.7, CFrame.new(0, deckY + 0.8, L * 0.4), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+		Kit.vcyl(m, 1.2, 8, CFrame.new(W * 0.25, deckY + 1.2, -L * 0.15), Color3.fromRGB(80, 200, 255), Enum.Material.Glass, { CanCollide = false })
+	end
+
+	local helmY = deckY + 0.6 + 6 * s.decks + 0.4 * s.decks + 0.5
+	seat(m, true, CFrame.new(0, helmY, L * 0.05 - levelLen * 0.3), anchored)
+	seat(m, false, CFrame.new(-W * 0.25, deckY + 1.2, L * 0.38), anchored)
+	seat(m, false, CFrame.new(W * 0.25, deckY + 1.2, L * 0.38), anchored)
+	seat(m, false, CFrame.new(-W * 0.25, deckY + 1.2, -L * 0.2), anchored)
+	seat(m, false, CFrame.new(W * 0.25, deckY + 1.2, -L * 0.2), anchored)
+
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = "Boats"
+		end
+	end
+	return root
+end
+
+-- Public -------------------------------------------------------------------------------
+function VehicleModels.colorFor(def, paintId: string?)
+	local paint = paintId and Paints.ById[paintId]
+	if paint and paint.color then
+		return paint.color, paint
+	end
+	return def.color, nil
+end
+
+function VehicleModels.applyPaint(model: Model, def, paintId: string?)
+	local color, paint = VehicleModels.colorFor(def, paintId)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("Paint") then
+			d.Color = color
+			if paint and paint.material then
+				d.Material = Enum.Material[paint.material]
+			else
+				d.Material = Enum.Material.SmoothPlastic
+			end
+			d.Reflectance = (paint and paint.reflect) or 0.12
+		end
+	end
+end
+
+-- Builds a vehicle. anchored = true gives a static display model.
+function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean): Model
+	local def = Vehicles.ById[vehicleId]
+	assert(def, "unknown vehicle " .. tostring(vehicleId))
+	local m = Instance.new("Model")
+	m.Name = def.name
+	local color = def.color
+	local root
+	if def.class == "car" then
+		root = buildCar(m, def, color, anchored)
+	elseif def.class == "heli" then
+		root = buildHeli(m, def, color, anchored)
+	elseif def.class == "jet" then
+		root = buildJet(m, def, color, anchored)
+	else
+		root = buildYacht(m, def, color, anchored)
+	end
+	m.PrimaryPart = root
+	VehicleModels.applyPaint(m, def, paintId)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Name ~= "Rotor" then
+				d.Anchored = anchored
+			end
+			if d ~= root and not anchored then
+				d.Massless = true
+			end
+		end
+	end
+	if not anchored then
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and d ~= root and d.Name ~= "Rotor" then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = root
+				w.Part1 = d
+				w.Parent = d
+			end
+		end
+		root.CustomPhysicalProperties = PhysicalProperties.new(2, 0, 0, 100, 100)
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name == "Collider" then
+				d.Massless = false
+				d.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0, 0, 100, 100)
+			end
+		end
+	end
+	m:SetAttribute("VehicleId", vehicleId)
+	m:SetAttribute("Class", def.class)
+	return m
+end
+
+-- Height of the root above the lowest collidable point (call right after
+-- build, while the model is still axis-aligned at the origin).
+function VehicleModels.bottomOffset(model: Model): number
+	local root = model.PrimaryPart :: BasePart
+	local minY = math.huge
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.CanCollide and not d:IsA("Seat") and not d:IsA("VehicleSeat") then
+			minY = math.min(minY, d.Position.Y - d.Size.Y / 2)
+		end
+	end
+	if minY == math.huge then
+		return 0
+	end
+	return root.Position.Y - minY
+end
+
+-- Places a freshly built model so its lowest collider rests on groundCF.
+function VehicleModels.placeOn(model: Model, groundCF: CFrame)
+	local offset = VehicleModels.bottomOffset(model)
+	model:PivotTo(groundCF * CFrame.new(0, offset, 0))
+	return offset
+end
+
+-- Oil tanker truck used for fleet animations (anchored)
+function VehicleModels.truck(color: Color3): Model
+	local m = Instance.new("Model")
+	m.Name = "FleetTruck"
+	local root = Kit.box(m, Vector3.new(7, 1, 26), CFrame.new(0, 2.2, 0), BLACK, Enum.Material.Metal, { CanCollide = false })
+	Kit.box(m, Vector3.new(7.4, 6, 6), CFrame.new(0, 5, -10), color, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(6.6, 2, 0.3), CFrame.new(0, 6.5, -13.05), GLASS, Enum.Material.Glass, { CanCollide = false })
+	Kit.cyl(m, 18, 7, CFrame.new(0, 6.3, 3) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(225, 225, 230), Enum.Material.Metal, {
+		CanCollide = false,
+		Reflectance = 0.3,
+	})
+	for _, z in ipairs({ -10, 4, 10 }) do
+		for _, x in ipairs({ -3.3, 3.3 }) do
+			Kit.cyl(m, 1.2, 3.4, CFrame.new(x, 1.7, z), BLACK, nil, { CanCollide = false })
+		end
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanQuery = false
+			d.CastShadow = false
+		end
+	end
+	m.PrimaryPart = root
+	return m
+end
+
+return VehicleModels
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[-- Creates (server) or fetches (client) the game's remote objects.
@@ -2576,6 +3642,9 @@ local EVENTS = {
 	"OpenPanel", -- server -> client: open a UI panel
 	"Effect", -- server -> client: visual effects (cash popups, discoveries)
 }
+local CLIENT_EVENTS = {
+	"Click", -- client -> server: one EXTRACT OIL click (rate limited on the server)
+}
 local FUNCTIONS = {
 	"Action", -- client -> server: every gameplay action
 }
@@ -2592,6 +3661,13 @@ if RunService:IsServer() then
 		folder.Parent = ReplicatedStorage
 	end
 	for _, name in ipairs(EVENTS) do
+		if not folder:FindFirstChild(name) then
+			local e = Instance.new("RemoteEvent")
+			e.Name = name
+			e.Parent = folder
+		end
+	end
+	for _, name in ipairs(CLIENT_EVENTS) do
 		if not folder:FindFirstChild(name) then
 			local e = Instance.new("RemoteEvent")
 			e.Name = name
@@ -2621,7 +3697,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Util</string>
           <string name="Source"><![CDATA[-- Small generic helpers.
@@ -2724,15 +3800,15 @@ return Util
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="20">
+  <Item class="ServerScriptService" referent="25">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="21">
+    <Item class="Folder" referent="26">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="Script" referent="22">
+      <Item class="Script" referent="27">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -2758,6 +3834,7 @@ local ORDER = {
 	"OilService",
 	"ContractService",
 	"BusinessService",
+	"ClickerService",
 	"RankService",
 	"DailyService",
 	"SocialService",
@@ -2799,7 +3876,7 @@ print("[DubaiSheikhTycoon] Server ready - " .. #ORDER .. " services running.")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">Registry</string>
           <string name="Source"><![CDATA[-- Shared table of all server services (filled by Main.server.lua).
@@ -2808,11 +3885,11 @@ return {}
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="24">
+      <Item class="Folder" referent="29">
         <Properties>
           <string name="Name">Services</string>
         </Properties>
-        <Item class="ModuleScript" referent="25">
+        <Item class="ModuleScript" referent="30">
           <Properties>
             <string name="Name">Actions</string>
             <string name="Source"><![CDATA[-- Single entry point for every client action. Handlers are registered by
@@ -2929,7 +4006,7 @@ return Actions
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">BodyguardService</string>
             <string name="Source"><![CDATA[-- Personal security: bodyguard NPCs that escort their employer.
@@ -3110,7 +4187,7 @@ return BodyguardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="27">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">BusinessService</string>
             <string name="Source"><![CDATA[-- Business empire: buy and upgrade businesses that pay passive income.
@@ -3229,7 +4306,7 @@ return BusinessService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="28">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">ChallengeService</string>
             <string name="Source"><![CDATA[-- Server-wide business challenges: timed competitions with live standings
@@ -3375,7 +4452,320 @@ return ChallengeService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="29">
+        <Item class="ModuleScript" referent="34">
+          <Properties>
+            <string name="Name">ClickerService</string>
+            <string name="Source"><![CDATA[-- EXTRACT OIL click-to-earn system (server-authoritative): rate-limited
+-- clicks, click upgrades, automatic extractors, money boosts, VIP and
+-- achievements.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clicker = require(Shared.Config.Clicker)
+local Achievements = require(Shared.Config.Achievements)
+local Properties = require(Shared.Config.Properties)
+local Format = require(Shared.Format)
+local Remotes = require(Shared.Remotes)
+
+local Registry = require(script.Parent.Parent.Registry)
+
+local ClickerService = {}
+
+local EffectEvent = Remotes.event("Effect")
+
+local function ps()
+	return Registry.PlayerState
+end
+
+-- VIP & multipliers ------------------------------------------------------------------
+function ClickerService.isVip(profile): boolean
+	if profile.rt.vipPass then
+		return true
+	end
+	return Properties.best(profile.data.properties, "security") ~= nil
+end
+
+function ClickerService.activeBoost(profile)
+	local active = profile.data.clicker.active
+	if active.id ~= "" and active.endsAt > os.time() then
+		return Clicker.BoostById[active.id]
+	end
+	return nil
+end
+
+-- Returns total multiplier for click & extractor income and its parts
+function ClickerService.multiplier(profile)
+	local boost = ClickerService.activeBoost(profile)
+	local boostMult = boost and boost.mult or 1
+	local vip = ClickerService.isVip(profile)
+	local event = Registry.EventService and Registry.EventService.moneyRushActive() or false
+	local total = boostMult * (vip and Clicker.VIP_MULT or 1) * (event and Clicker.EVENT_MULT or 1)
+	return math.min(total, Clicker.MAX_MULT), boostMult, vip, event
+end
+
+function ClickerService.applyMods(profile, mods)
+	if ClickerService.isVip(profile) then
+		mods.income += Clicker.VIP_INCOME_BONUS
+	end
+end
+
+function ClickerService.clickValue(profile): number
+	local level = Clicker.Levels[profile.data.clicker.level] or Clicker.Levels[1]
+	return level.value * (ClickerService.multiplier(profile))
+end
+
+-- base extractor income per payout (before multipliers)
+local function extractorBase(data): number
+	local total = 0
+	for _, e in ipairs(Clicker.Extractors) do
+		total += (data.clicker.extractors[e.id] or 0) * e.income
+	end
+	return total
+end
+ClickerService.extractorBase = extractorBase
+
+-- click + extractor income per second used to price boosts
+local function clickerIncome(profile): number
+	local data = profile.data
+	local level = Clicker.Levels[data.clicker.level] or Clicker.Levels[1]
+	return level.value * Clicker.PRICE_CPS + extractorBase(data) / Clicker.PAYOUT_INTERVAL
+end
+
+local function boostPrice(profile, boostId: string): number
+	local b = Clicker.BoostById[boostId]
+	return math.floor(math.max(b.minPrice, clickerIncome(profile) * 60 * b.priceMinutes))
+end
+
+-- Clicks -----------------------------------------------------------------------------------
+local function onClick(player: Player)
+	local profile = ps().get(player)
+	if not profile then
+		return
+	end
+	local rt = profile.rt
+	local now = os.clock()
+	rt.clickTokens = math.min(Clicker.BURST, (rt.clickTokens or Clicker.BURST) + (now - (rt.clickAt or now)) * Clicker.MAX_CPS)
+	rt.clickAt = now
+	if rt.clickTokens < 1 then
+		return -- faster than humanly possible: ignored
+	end
+	rt.clickTokens -= 1
+	local data = profile.data
+	data.clicker.clicks += 1
+	ps().addCash(profile, ClickerService.clickValue(profile), "clicking")
+	ps().progress(profile, "clicks", 1)
+end
+
+-- Achievements -------------------------------------------------------------------------------
+local function grantReward(profile, reward): string
+	local parts = {}
+	if reward.cash then
+		ps().addCash(profile, reward.cash, "achievements", false)
+		table.insert(parts, Format.money(reward.cash))
+	end
+	if reward.minutes then
+		local cash = ps().incomeReward(profile, reward.minutes, reward.minCash)
+		ps().addCash(profile, cash, "achievements", false)
+		table.insert(parts, Format.money(cash))
+	end
+	for id, count in pairs(reward.boosts or {}) do
+		local boosts = profile.data.clicker.boosts
+		boosts[id] = (boosts[id] or 0) + count
+		table.insert(parts, count .. "x " .. Clicker.BoostById[id].name .. " boost")
+	end
+	return table.concat(parts, " + ")
+end
+
+function ClickerService.grantBoosts(profile, boosts)
+	return grantReward(profile, { boosts = boosts })
+end
+
+local function checkAchievements(profile)
+	local data = profile.data
+	for _, a in ipairs(Achievements.List) do
+		if not data.achievements[a.id] then
+			local ok, done = pcall(a.check, data)
+			if ok and done then
+				data.achievements[a.id] = true
+				local rewardText = grantReward(profile, a.reward)
+				ps().notify(profile.player, "🏆 Achievement unlocked: " .. a.name .. "! Reward: " .. rewardText, "rank")
+				EffectEvent:FireClient(profile.player, "achievement", { id = a.id })
+				ps().markDirty(profile)
+			end
+		end
+	end
+end
+
+-- Actions --------------------------------------------------------------------------------------
+local function registerActions()
+	local Actions = Registry.Actions
+
+	Actions.register("ClickUpgrade", function(_player, profile)
+		local c = profile.data.clicker
+		local nextLevel = Clicker.Levels[c.level + 1]
+		if not nextLevel then
+			return false, "EXTRACT OIL is fully upgraded"
+		end
+		if not ps().spend(profile, nextLevel.cost, "click upgrades", true) then
+			return false, "Not enough cash (" .. Format.money(nextLevel.cost) .. ")"
+		end
+		c.level += 1
+		ps().progress(profile, "upgrades", 1)
+		return true, "Click power upgraded to " .. Format.money(nextLevel.value) .. " per click!"
+	end)
+
+	Actions.register("BuyExtractor", function(_player, profile, payload)
+		local id = Actions.str(payload.id, 20)
+		local def = id and Clicker.ExtractorById[id]
+		if not def then
+			return false, "Unknown extractor"
+		end
+		local data = profile.data
+		if data.rank < def.rank then
+			return false, "Requires rank " .. def.rank
+		end
+		local owned = data.clicker.extractors[id] or 0
+		if owned >= def.max then
+			return false, "Maximum " .. def.name .. "s owned"
+		end
+		local cost = Clicker.extractorCost(id, owned)
+		if not ps().spend(profile, cost, "auto extractors", true) then
+			return false, "Not enough cash (" .. Format.money(cost) .. ")"
+		end
+		data.clicker.extractors[id] = owned + 1
+		ps().progress(profile, "upgrades", 1)
+		Registry.PlotService.refresh(profile)
+		return true, def.name .. " installed! +" .. Format.money(def.income) .. " every " .. Clicker.PAYOUT_INTERVAL .. "s"
+	end)
+
+	Actions.register("BuyBoost", function(_player, profile, payload)
+		local id = Actions.str(payload.id, 8)
+		if not id or not Clicker.BoostById[id] then
+			return false, "Unknown boost"
+		end
+		local price = boostPrice(profile, id)
+		if not ps().spend(profile, price, "money boosts", false) then
+			return false, "Not enough cash (" .. Format.money(price) .. ")"
+		end
+		local boosts = profile.data.clicker.boosts
+		boosts[id] = (boosts[id] or 0) + 1
+		return true, Clicker.BoostById[id].name .. " boost added to your inventory"
+	end)
+
+	Actions.register("ActivateBoost", function(_player, profile, payload)
+		local id = Actions.str(payload.id, 8)
+		local def = id and Clicker.BoostById[id]
+		local c = profile.data.clicker
+		if not def or (c.boosts[id] or 0) <= 0 then
+			return false, "You don't have that boost"
+		end
+		local now = os.time()
+		local current = ClickerService.activeBoost(profile)
+		if current and current.mult > def.mult then
+			return false, "A stronger boost (" .. current.name .. ") is already running"
+		end
+		c.boosts[id] -= 1
+		if current and current.id == def.id then
+			c.active.endsAt = math.min(now + Clicker.MAX_BOOST_TIME, c.active.endsAt + def.duration)
+		else
+			c.active.id = def.id
+			c.active.endsAt = now + def.duration
+		end
+		EffectEvent:FireClient(profile.player, "boost", { id = def.id })
+		return true, def.name .. " active for " .. Format.time(c.active.endsAt - now) .. "!"
+	end)
+end
+
+local function snapshotHook(profile, snap)
+	local data = profile.data
+	local total, boostMult, vip, event = ClickerService.multiplier(profile)
+	local level = Clicker.Levels[data.clicker.level] or Clicker.Levels[1]
+	local nextLevel = Clicker.Levels[data.clicker.level + 1]
+	local prices = {}
+	for _, b in ipairs(Clicker.Boosts) do
+		prices[b.id] = boostPrice(profile, b.id)
+	end
+	snap.calc.clicker = {
+		value = level.value * total,
+		baseValue = level.value,
+		mult = total,
+		boostMult = boostMult,
+		vip = vip,
+		event = event,
+		nextCost = nextLevel and nextLevel.cost or false,
+		nextValue = nextLevel and nextLevel.value or false,
+		extractorIncome = extractorBase(data) * total,
+		boostPrices = prices,
+		vipPass = Clicker.VIP_GAMEPASS_ID,
+		vipOwnedPass = profile.rt.vipPass == true,
+	}
+end
+
+local function checkPass(player: Player, profile)
+	if Clicker.VIP_GAMEPASS_ID <= 0 then
+		return
+	end
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, Clicker.VIP_GAMEPASS_ID)
+	end)
+	if ok and owns then
+		profile.rt.vipPass = true
+		ps().invalidateMods(profile)
+	end
+end
+
+function ClickerService.Start()
+	registerActions()
+	Registry.PlayerState.addSnapshotHook(snapshotHook)
+	Remotes.event("Click").OnServerEvent:Connect(onClick)
+	Registry.PlayerState.ProfileLoaded:Connect(function(player, profile)
+		task.spawn(checkPass, player, profile)
+	end)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		if purchased and passId == Clicker.VIP_GAMEPASS_ID then
+			local profile = ps().get(player)
+			if profile then
+				profile.rt.vipPass = true
+				ps().invalidateMods(profile)
+				ps().notify(player, "👑 VIP unlocked! x1.5 click & pump income and +10% all income.", "success")
+			end
+		end
+	end)
+
+	-- extractor payouts & achievements
+	task.spawn(function()
+		local elapsed = 0
+		while true do
+			task.wait(1)
+			elapsed += 1
+			for _, profile in ipairs(ps().all()) do
+				local ok, err = pcall(function()
+					if elapsed % Clicker.PAYOUT_INTERVAL == 0 then
+						local base = extractorBase(profile.data)
+						if base > 0 then
+							local amount = base * (ClickerService.multiplier(profile))
+							ps().addCash(profile, amount, "auto extractors")
+							EffectEvent:FireClient(profile.player, "pump", { amount = amount })
+						end
+					end
+					if elapsed % 2 == 0 then
+						checkAchievements(profile)
+					end
+				end)
+				if not ok then
+					warn("[ClickerService] tick error:", err)
+				end
+			end
+		end
+	end)
+end
+
+return ClickerService
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">CompanyService</string>
             <string name="Source"><![CDATA[-- Player-founded companies: members, roles, a shared treasury funded by
@@ -3997,7 +5387,7 @@ return CompanyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="30">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">ContractService</string>
             <string name="Source"><![CDATA[-- Oil supply contracts (local, regional, international) delivered by the
@@ -4339,7 +5729,7 @@ return ContractService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">DailyService</string>
             <string name="Source"><![CDATA[-- Daily login rewards (7-day streak), daily business missions.
@@ -4482,6 +5872,9 @@ local function registerActions()
 		if reward.crate then
 			table.insert(parts, "Royal Crate: " .. grantCrate(profile))
 		end
+		if reward.boosts then
+			table.insert(parts, Registry.ClickerService.grantBoosts(profile, reward.boosts))
+		end
 		return true, "Day " .. reward.day .. " reward: " .. table.concat(parts, ", ")
 	end)
 
@@ -4584,7 +5977,7 @@ return DailyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">DataService</string>
             <string name="Source"><![CDATA[-- Player data persistence with session locking, autosave and safe shutdown.
@@ -4676,14 +6069,23 @@ local function buildDefault()
 			surveys = 0,
 			distance = 0,
 			upgrades = 0,
+			clicks = 0,
 			bizincome = 0,
 			collect = 0,
 			social = 0,
 			playtime = 0,
 		},
 		rewardsClaimed = {},
+		clicker = {
+			level = 1,
+			clicks = 0,
+			extractors = { basic = 0, advanced = 0, industrial = 0, mega = 0, super = 0 },
+			boosts = { x2 = 0, x5 = 0, x10 = 0 },
+			active = { id = "", endsAt = 0 },
+		},
+		achievements = {},
 		tutorial = 1,
-		settings = { sfx = true, music = true, spawnAt = "plot" },
+		settings = { sfx = true, music = true, spawnAt = "plot", graphics = "auto" },
 		lastOnline = 0,
 		joins = 0,
 		createdAt = 0,
@@ -4888,7 +6290,7 @@ return DataService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">EventService</string>
             <string name="Source"><![CDATA[-- Seasonal Dubai events, weekend events, day/night cycle, limited-time shop
@@ -4911,6 +6313,8 @@ local season = nil
 local weekend = false
 local rng = Random.new()
 local rare = nil -- { id, model, endsAt, pos }
+local moneyRush = nil -- { endsAt }
+local nextRushAt = os.time() + rng:NextInteger(480, 900)
 local nextRareAt = os.time() + rng:NextInteger(300, 600)
 
 -- Possible rare vehicle drop spots (in the city & around)
@@ -4931,6 +6335,10 @@ end
 
 function EventService.isWeekend(): boolean
 	return weekend
+end
+
+function EventService.moneyRushActive(): boolean
+	return moneyRush ~= nil and moneyRush.endsAt > os.time()
 end
 
 function EventService.applyMods(mods)
@@ -4992,6 +6400,8 @@ local function publish()
 		limited = { items = limited, endsAt = endsAt },
 		rare = rare and { id = rare.id, pos = rare.pos, endsAt = rare.endsAt } or false,
 		nextRareAt = nextRareAt,
+		moneyRush = moneyRush and { endsAt = moneyRush.endsAt } or false,
+		nextRushAt = nextRushAt,
 	})
 end
 
@@ -5122,6 +6532,16 @@ function EventService.Start()
 				publish()
 			end
 			local now = os.time()
+			if moneyRush and now >= moneyRush.endsAt then
+				moneyRush = nil
+				nextRushAt = now + rng:NextInteger(Events.MONEY_RUSH_GAP[1], Events.MONEY_RUSH_GAP[2])
+				Registry.PlayerState.notifyAll("💸 The Double Money Rush is over.", "event")
+				publish()
+			elseif not moneyRush and now >= nextRushAt then
+				moneyRush = { endsAt = now + Events.MONEY_RUSH_DURATION }
+				Registry.PlayerState.notifyAll("💸 DOUBLE MONEY RUSH! x2 click & pump income for " .. Format.time(Events.MONEY_RUSH_DURATION) .. " - start clicking!", "rare")
+				publish()
+			end
 			if rare and now >= rare.endsAt then
 				clearRare("The rare vehicle drove away unclaimed...")
 			elseif not rare and now >= nextRareAt then
@@ -5139,7 +6559,7 @@ return EventService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">GlobalState</string>
             <string name="Source"><![CDATA[-- Server-wide state shared with every client (market, events, challenge,
@@ -5192,7 +6612,7 @@ return GlobalState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">LeaderboardService</string>
             <string name="Source"><![CDATA[-- Global richest-player leaderboard (OrderedDataStore, across all servers)
@@ -5358,7 +6778,7 @@ return LeaderboardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">MarketService</string>
             <string name="Source"><![CDATA[-- Dynamic global oil prices with random market events.
@@ -5507,7 +6927,7 @@ return MarketService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">OilService</string>
             <string name="Source"><![CDATA[-- The oil business: surveying, extraction, pipelines, storage, refining,
@@ -6314,7 +7734,7 @@ return OilService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">PlayerState</string>
             <string name="Source"><![CDATA[-- Owns loaded player profiles: money operations, ledger (profit & loss),
@@ -6484,6 +7904,9 @@ function PlayerState.mods(profile)
 	if Registry.CompanyService then
 		Registry.CompanyService.applyMods(profile, mods)
 	end
+	if Registry.ClickerService then
+		Registry.ClickerService.applyMods(profile, mods)
+	end
 	mods.unpaid = rt.unpaid == true
 	rt.modsCache = mods
 	rt.modsAt = now
@@ -6643,7 +8066,12 @@ local function applyOffline(profile)
 		end
 	end
 	local business = Formulas.totalBusinessIncome(data, mods) * seconds * eff
-	local total = math.floor(oilValue + business)
+	-- automatic extractors only earn offline once a manager is hired
+	local extractors = 0
+	if (data.staff.managers or 0) > 0 and Registry.ClickerService then
+		extractors = Registry.ClickerService.extractorBase(data) / 5 * seconds * eff
+	end
+	local total = math.floor(oilValue + business + extractors)
 	if total > 0 then
 		PlayerState.addCash(profile, total, "offline", false)
 	end
@@ -6759,7 +8187,7 @@ return PlayerState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">PlotService</string>
             <string name="Source"><![CDATA[-- Assigns oil field plots to players and keeps the physical plot (rigs,
@@ -6776,9 +8204,9 @@ local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 
 local World = script.Parent.Parent.World
-local Kit = require(World.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 local PlotModels = require(World.PlotModels)
-local VehicleModels = require(World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 
 local Registry = require(script.Parent.Parent.Registry)
 
@@ -7043,6 +8471,29 @@ local function buildStaff(plot, profile)
 	end
 end
 
+local function buildExtractors(plot, profile)
+	local counts = profile.data.clicker and profile.data.clicker.extractors or {}
+	local list = {}
+	for _, id in ipairs({ "super", "mega", "industrial", "advanced", "basic" }) do
+		for _ = 1, counts[id] or 0 do
+			if #list < 10 then
+				table.insert(list, id)
+			end
+		end
+	end
+	local comp = component(plot, "Extractors")
+	local sig = table.concat(list, ",")
+	if comp.sig == sig then
+		return
+	end
+	comp.sig = sig
+	clearComponent(comp)
+	for i, id in ipairs(list) do
+		local x = -117 + (i - 1) * 26
+		PlotModels.extractor(comp.folder, plot.cf * CFrame.new(x, 0, 133) * CFrame.Angles(0, math.pi, 0), id)
+	end
+end
+
 local function buildDepot(plot, profile)
 	local land = Formulas.fleetCounts(profile.data)
 	local count = math.min(land, 3)
@@ -7143,6 +8594,7 @@ function PlotService.refresh(profile)
 	buildHQ(plot, profile)
 	buildStaff(plot, profile)
 	buildDepot(plot, profile)
+	buildExtractors(plot, profile)
 	updateBoards(plot, profile)
 	local title = string.upper(companyTitle(profile))
 	plot.outerSign.Text = title
@@ -7293,7 +8745,7 @@ return PlotService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">PropertyService</string>
             <string name="Source"><![CDATA[-- Builds each player's mansion (Palm lot), private island estate and
@@ -7307,9 +8759,9 @@ local Vehicles = require(Shared.Config.Vehicles)
 local Locations = require(Shared.Locations)
 
 local World = script.Parent.Parent.World
-local Kit = require(World.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 local PropertyModels = require(World.PropertyModels)
-local VehicleModels = require(World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 
 local Registry = require(script.Parent.Parent.Registry)
 
@@ -7505,7 +8957,7 @@ return PropertyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">RankService</string>
             <string name="Source"><![CDATA[-- Rank progression (Oil Worker -> Dubai Royalty), rank rewards and the
@@ -7705,7 +9157,7 @@ return RankService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">ShopService</string>
             <string name="Source"><![CDATA[-- Luxury Shop: vehicles, properties, garages, personal security, seasonal
@@ -7718,7 +9170,7 @@ local Paints = require(Shared.Config.Paints)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 
-local VehicleModels = require(script.Parent.Parent.World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 local Registry = require(script.Parent.Parent.Registry)
 
 local ShopService = {}
@@ -7930,7 +9382,7 @@ return ShopService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">SocialService</string>
             <string name="Source"><![CDATA[-- Multiplayer social systems: business partnerships, resource trading,
@@ -8445,7 +9897,7 @@ return SocialService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">TravelService</string>
             <string name="Source"><![CDATA[-- Fast travel, visiting other players' properties, elevator teleports,
@@ -8568,6 +10020,8 @@ local function registerActions()
 			settings[key] = value == true
 		elseif key == "spawnAt" and (value == "plot" or value == "mansion" or value == "city") then
 			settings.spawnAt = value
+		elseif key == "graphics" and table.find({ "auto", "low", "medium", "high", "ultra" }, value) then
+			settings.graphics = value
 		else
 			return false, "Invalid setting"
 		end
@@ -8677,7 +10131,7 @@ return TravelService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">VehicleService</string>
             <string name="Source"><![CDATA[-- Spawns the player's owned vehicles (cars, helicopters, jets, yachts),
@@ -8690,7 +10144,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Vehicles = require(Shared.Config.Vehicles)
 local Locations = require(Shared.Locations)
 
-local VehicleModels = require(script.Parent.Parent.World.VehicleModels)
+local VehicleModels = require(Shared.Models.VehicleModels)
 local Registry = require(script.Parent.Parent.Registry)
 
 local VehicleService = {}
@@ -8988,7 +10442,7 @@ return VehicleService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">WorldService</string>
             <string name="Source"><![CDATA[-- Builds the world at server start and keeps live world displays updated
@@ -9059,262 +10513,11 @@ return WorldService
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="47">
+      <Item class="Folder" referent="53">
         <Properties>
           <string name="Name">World</string>
         </Properties>
-        <Item class="ModuleScript" referent="48">
-          <Properties>
-            <string name="Name">ModelKit</string>
-            <string name="Source"><![CDATA[-- Helpers for building models out of parts from code.
-
-local ModelKit = {}
-
-local DEFAULTS = {
-	Anchored = true,
-	CanCollide = true,
-	CanTouch = false,
-	TopSurface = Enum.SurfaceType.Smooth,
-	BottomSurface = Enum.SurfaceType.Smooth,
-	Material = Enum.Material.SmoothPlastic,
-}
-
-function ModelKit.model(name: string, parent: Instance?): Model
-	local m = Instance.new("Model")
-	m.Name = name
-	m.Parent = parent
-	return m
-end
-
-function ModelKit.folder(name: string, parent: Instance?): Folder
-	local f = Instance.new("Folder")
-	f.Name = name
-	f.Parent = parent
-	return f
-end
-
--- Generic part constructor. props may contain any Part property plus:
---   shape = "Ball" | "Cylinder" | "Block" ; className = "WedgePart" | "CornerWedgePart"
-function ModelKit.part(parent: Instance?, props)
-	local className = props.className or "Part"
-	local p = Instance.new(className)
-	for k, v in pairs(DEFAULTS) do
-		(p :: any)[k] = v
-	end
-	if props.shape and className == "Part" then
-		(p :: Part).Shape = Enum.PartType[props.shape]
-	end
-	for k, v in pairs(props) do
-		if k ~= "className" and k ~= "shape" and k ~= "parent" then
-			(p :: any)[k] = v
-		end
-	end
-	if props.Size and props.Size.Magnitude < 8 and props.CastShadow == nil then
-		p.CastShadow = false
-	end
-	p.Parent = parent
-	return p
-end
-
-function ModelKit.box(parent, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, extra)
-	local props = { Size = size, CFrame = cf, Color = color, Material = material or Enum.Material.SmoothPlastic }
-	if extra then
-		for k, v in pairs(extra) do
-			props[k] = v
-		end
-	end
-	return ModelKit.part(parent, props)
-end
-
--- Horizontal cylinder (axis along the CFrame's X axis)
-function ModelKit.cyl(parent, length: number, diameter: number, cf: CFrame, color: Color3, material: Enum.Material?, extra)
-	local props = {
-		shape = "Cylinder",
-		Size = Vector3.new(length, diameter, diameter),
-		CFrame = cf,
-		Color = color,
-		Material = material or Enum.Material.SmoothPlastic,
-	}
-	if extra then
-		for k, v in pairs(extra) do
-			props[k] = v
-		end
-	end
-	return ModelKit.part(parent, props)
-end
-
--- Vertical cylinder centred at `center`
-function ModelKit.vcyl(parent, height: number, diameter: number, center: CFrame, color: Color3, material: Enum.Material?, extra)
-	return ModelKit.cyl(parent, height, diameter, center * CFrame.Angles(0, 0, math.pi / 2), color, material, extra)
-end
-
-function ModelKit.ball(parent, diameter: number, cf: CFrame, color: Color3, material: Enum.Material?, extra)
-	local props = {
-		shape = "Ball",
-		Size = Vector3.new(diameter, diameter, diameter),
-		CFrame = cf,
-		Color = color,
-		Material = material or Enum.Material.SmoothPlastic,
-	}
-	if extra then
-		for k, v in pairs(extra) do
-			props[k] = v
-		end
-	end
-	return ModelKit.part(parent, props)
-end
-
-function ModelKit.wedge(parent, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, extra)
-	local props = {
-		className = "WedgePart",
-		Size = size,
-		CFrame = cf,
-		Color = color,
-		Material = material or Enum.Material.SmoothPlastic,
-	}
-	if extra then
-		for k, v in pairs(extra) do
-			props[k] = v
-		end
-	end
-	return ModelKit.part(parent, props)
-end
-
--- Text on a part face
-function ModelKit.sign(part: BasePart, face: Enum.NormalId, text: string, opts)
-	opts = opts or {}
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = opts.name or "Sign"
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = opts.pps or 20
-	gui.LightInfluence = opts.lightInfluence or 0
-	gui.Brightness = opts.brightness or 1.5
-	gui.MaxDistance = opts.maxDistance or 600
-	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.Name = "Label"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = opts.bg and 0 or 1
-	label.BackgroundColor3 = opts.bg or Color3.new(0, 0, 0)
-	label.TextColor3 = opts.color or Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = opts.stroke == false and 1 or 0.6
-	label.Font = opts.font or Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.Text = text
-	label.RichText = true
-	label.Parent = gui
-	return gui, label
-end
-
-function ModelKit.billboard(adornee: Instance, text: string, opts)
-	opts = opts or {}
-	local gui = Instance.new("BillboardGui")
-	gui.Name = opts.name or "Billboard"
-	gui.Size = opts.size or UDim2.fromOffset(220, 60)
-	gui.StudsOffset = opts.offset or Vector3.new(0, 6, 0)
-	gui.AlwaysOnTop = opts.alwaysOnTop == true
-	gui.MaxDistance = opts.maxDistance or 140
-	gui.LightInfluence = 0
-	gui.Adornee = adornee :: any
-	gui.Parent = adornee
-	local label = Instance.new("TextLabel")
-	label.Name = "Label"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = opts.color or Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Font = opts.font or Enum.Font.GothamBold
-	label.TextScaled = true
-	label.RichText = true
-	label.Text = text
-	label.Parent = gui
-	return gui, label
-end
-
-function ModelKit.light(part: BasePart, color: Color3, range: number, brightness: number?)
-	local l = Instance.new("PointLight")
-	l.Color = color
-	l.Range = range
-	l.Brightness = brightness or 1
-	l.Shadows = false
-	l.Parent = part
-	return l
-end
-
--- Simple date palm
-function ModelKit.palm(parent, base: Vector3, height: number, rng: Random?)
-	local r = rng or Random.new()
-	local m = ModelKit.model("Palm", parent)
-	local trunkColor = Color3.fromRGB(120, 90, 60)
-	local lean = CFrame.Angles(r:NextNumber(-0.08, 0.08), 0, r:NextNumber(-0.08, 0.08))
-	local trunkCF = CFrame.new(base) * lean * CFrame.new(0, height / 2, 0)
-	ModelKit.vcyl(m, height, 2.2, trunkCF, trunkColor, Enum.Material.Wood, { CanCollide = true })
-	local top = (trunkCF * CFrame.new(0, height / 2, 0)).Position
-	local leafColor = Color3.fromRGB(60, 140, 60)
-	for i = 1, 7 do
-		local angle = (i / 7) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
-		local cf = CFrame.new(top)
-			* CFrame.Angles(0, angle, 0)
-			* CFrame.Angles(math.rad(-25), 0, 0)
-			* CFrame.new(0, 0, -6)
-		ModelKit.box(m, Vector3.new(2.4, 0.4, 12), cf, leafColor, Enum.Material.Grass, { CanCollide = false })
-	end
-	ModelKit.ball(m, 2.6, CFrame.new(top), Color3.fromRGB(90, 70, 40), Enum.Material.Wood, { CanCollide = false })
-	return m
-end
-
--- Street lamp; returns the lamp head part
-function ModelKit.lamp(parent, base: Vector3, height: number, facing: Vector3?)
-	local m = ModelKit.model("Lamp", parent)
-	local poleColor = Color3.fromRGB(60, 60, 65)
-	ModelKit.vcyl(m, height, 0.8, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
-	local dir = facing or Vector3.new(1, 0, 0)
-	local headPos = base + Vector3.new(0, height, 0) + dir * 3
-	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.5
-	ModelKit.box(m, Vector3.new(0.6, 0.6, 3), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
-	local head = ModelKit.box(m, Vector3.new(2.2, 0.6, 2.2), CFrame.new(headPos), Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
-	head.Name = "LampHead"
-	ModelKit.light(head, Color3.fromRGB(255, 220, 170), 40, 1.2)
-	return head
-end
-
--- Welds every BasePart in `model` to `root` (for unanchored assemblies)
-function ModelKit.weldAll(model: Instance, root: BasePart)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d ~= root then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = root
-			w.Part1 = d
-			w.Parent = d
-		end
-	end
-end
-
-function ModelKit.prompt(parent: Instance, action: string, object: string, opts)
-	opts = opts or {}
-	local p = Instance.new("ProximityPrompt")
-	p.ActionText = action
-	p.ObjectText = object
-	p.HoldDuration = opts.hold or 0
-	p.MaxActivationDistance = opts.distance or 14
-	p.RequiresLineOfSight = false
-	p.KeyboardKeyCode = opts.key or Enum.KeyCode.E
-	p.Style = Enum.ProximityPromptStyle.Default
-	if opts.attributes then
-		for k, v in pairs(opts.attributes) do
-			p:SetAttribute(k, v)
-		end
-	end
-	p.Parent = parent
-	return p
-end
-
-return ModelKit
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">PlotModels</string>
             <string name="Source"><![CDATA[-- Models for oil field plots: rigs of every tier, survey markers, storage
@@ -9323,7 +10526,8 @@ return ModelKit
 
 local CollectionService = game:GetService("CollectionService")
 
-local Kit = require(script.Parent.ModelKit)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Kit = require(Shared.Models.ModelKit)
 
 local PlotModels = {}
 
@@ -9575,6 +10779,35 @@ function PlotModels.hq(parent: Instance, cf: CFrame, floors: number, title: stri
 	return m, door
 end
 
+-- Compact automatic extractor models (Oil Rush), placed along the back fence
+local EXTRACTOR_COLORS = {
+	basic = Color3.fromRGB(230, 170, 40),
+	advanced = Color3.fromRGB(40, 120, 200),
+	industrial = Color3.fromRGB(200, 60, 50),
+	mega = Color3.fromRGB(60, 60, 70),
+	super = GOLD,
+}
+function PlotModels.extractor(parent: Instance, cf: CFrame, id: string): Model
+	local m = Kit.model("Extractor_" .. id, parent)
+	local color = EXTRACTOR_COLORS[id] or STEEL
+	Kit.box(m, Vector3.new(9, 0.6, 9), rel(cf, 0, 0.3, 0), Color3.fromRGB(150, 145, 140), Enum.Material.Concrete)
+	if id == "basic" or id == "advanced" then
+		pumpjack(m, cf, id == "basic" and 0.45 or 0.6, color, id == "basic" and 2 or 2.4)
+	elseif id == "industrial" then
+		derrick(m, rel(cf, 0, 0.6, 0), 20, 6, color)
+	elseif id == "mega" then
+		derrick(m, rel(cf, 0, 0.6, 0), 28, 7, color)
+		flare(m, rel(cf, 4, 0, 4), 14)
+	else
+		for i = 0, 2 do
+			Kit.vcyl(m, 14 + i * 4, 3, rel(cf, -2.5 + i * 2.5, 7 + i * 2, 0), Color3.fromRGB(230, 230, 235), Enum.Material.Metal, { Reflectance = 0.25 })
+		end
+		local glow = Kit.ball(m, 2.4, rel(cf, 0, 22, 0), GOLD, Enum.Material.Neon, { CanCollide = false })
+		Kit.light(glow, GOLD, 18, 1.5)
+	end
+	return m
+end
+
 -- Simple blocky staff figure. kind: "worker" | "engineer" | "security"
 function PlotModels.figure(parent: Instance, cf: CFrame, kind: string): Model
 	local m = Kit.model("Staff", parent)
@@ -9607,14 +10840,15 @@ return PlotModels
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">PropertyModels</string>
             <string name="Source"><![CDATA[-- Luxury property models: Palm mansions (4 tiers), island estates (2 tiers),
 -- penthouse interiors (2 tiers) and garage display bays.
 -- Every builder takes the lot CFrame at ground level; LookVector = entrance.
 
-local Kit = require(script.Parent.ModelKit)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Kit = require(Shared.Models.ModelKit)
 
 local PropertyModels = {}
 
@@ -9819,493 +11053,7 @@ return PropertyModels
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
-          <Properties>
-            <string name="Name">VehicleModels</string>
-            <string name="Source"><![CDATA[-- Builds vehicle models from parts. Drivable models are unanchored and
--- welded to a "Chassis" root; display models are anchored statues.
--- Local frame: forward = -Z, ground = y 0.
-
-local CollectionService = game:GetService("CollectionService")
-
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Vehicles = require(Shared.Config.Vehicles)
-local Paints = require(Shared.Config.Paints)
-
-local Kit = require(script.Parent.ModelKit)
-
-local VehicleModels = {}
-
-local BLACK = Color3.fromRGB(20, 20, 22)
-local RIM = Color3.fromRGB(200, 200, 205)
-local GLASS = Color3.fromRGB(30, 40, 52)
-local WHITE = Color3.fromRGB(245, 245, 245)
-local CHROME = Color3.fromRGB(220, 220, 225)
-
-local CAR_STYLES = {
-	pickup = { L = 18, W = 8, D = 3.6, bodyH = 3.0, cabinH = 3.0, cabinLen = 0.34, cabinZ = -0.12, bed = true },
-	buggy = { L = 13, W = 7.6, D = 3.8, bodyH = 1.6, cage = true },
-	coupe = { L = 17, W = 7.6, D = 3.0, bodyH = 2.2, cabinH = 2.0, cabinLen = 0.4, cabinZ = 0.05, nose = true },
-	suv = { L = 17, W = 8.2, D = 3.6, bodyH = 3.4, cabinH = 3.6, cabinLen = 0.6, cabinZ = 0.1, spare = true },
-	gt = { L = 17, W = 8, D = 3.0, bodyH = 2.0, cabinH = 1.8, cabinLen = 0.34, cabinZ = 0.02, nose = true, lip = true },
-	supercar = { L = 17.5, W = 8.4, D = 3.0, bodyH = 1.8, cabinH = 1.7, cabinLen = 0.3, cabinZ = -0.02, nose = true, wing = true },
-	sedan = { L = 20, W = 8.4, D = 3.4, bodyH = 3.0, cabinH = 2.8, cabinLen = 0.45, cabinZ = 0.1, grille = true },
-	hyper = { L = 17.5, W = 8.4, D = 3.1, bodyH = 1.9, cabinH = 1.7, cabinLen = 0.32, cabinZ = 0, nose = true, wing = true, twoTone = true },
-	limo = { L = 30, W = 8.6, D = 3.4, bodyH = 3.0, cabinH = 2.8, cabinLen = 0.62, cabinZ = 0.05, grille = true },
-}
-
-VehicleModels.CAR_STYLES = CAR_STYLES
-
-local function paintPart(part: BasePart)
-	part:SetAttribute("Paint", true)
-	return part
-end
-
-local function seat(parent, isDriver: boolean, cf: CFrame, anchored: boolean)
-	if anchored then
-		return nil
-	end
-	local s = Instance.new(isDriver and "VehicleSeat" or "Seat")
-	s.Name = isDriver and "DriveSeat" or "Passenger"
-	s.Size = Vector3.new(2, 0.4, 2)
-	s.CFrame = cf
-	s.Transparency = 1
-	s.CanCollide = false
-	s.Anchored = false
-	s.Massless = true
-	if isDriver then
-		local vs = s :: VehicleSeat
-		vs.MaxSpeed = 0
-		vs.Torque = 0
-		vs.TurnSpeed = 0
-		vs.HeadsUpDisplay = false
-	end
-	s.Parent = parent
-	return s
-end
-
--- Cars ------------------------------------------------------------------------------
-local function buildCar(m: Model, def, color: Color3, anchored: boolean)
-	local s = CAR_STYLES[def.style] or CAR_STYLES.coupe
-	local L, W, D = s.L, s.W, s.D
-	local frontZ = -(L / 2 - D * 0.95)
-	local rearZ = L / 2 - D * 0.95
-
-	local root = Kit.box(m, Vector3.new(W - 1.2, 1, L - 4), CFrame.new(0, D / 2 + 0.6, 0), color, nil, {
-		Transparency = 1,
-		CanCollide = false,
-		Name = "Chassis",
-	})
-	for _, z in ipairs({ frontZ, rearZ }) do
-		local col = Kit.cyl(m, W - 0.8, D, CFrame.new(0, D / 2, z), BLACK, nil, { Transparency = 1, Name = "Collider" })
-		col.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
-	end
-
-	local bottom = D * 0.38
-	local top = bottom + s.bodyH
-	paintPart(Kit.box(m, Vector3.new(W, s.bodyH, L), CFrame.new(0, (bottom + top) / 2, 0), color, nil, {
-		Reflectance = 0.12,
-		CanCollide = false,
-		Name = "Body",
-	}))
-	-- bumpers
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, -L / 2 - 0.3), BLACK, nil, { CanCollide = false })
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, L / 2 + 0.3), BLACK, nil, { CanCollide = false })
-
-	if s.nose then
-		-- sloped hood (wedge high at the back, low at the front)
-		local noseLen = L * 0.32
-		paintPart(Kit.wedge(m, Vector3.new(W - 0.2, s.bodyH * 0.55, noseLen), CFrame.new(0, top + s.bodyH * 0.275, -L / 2 + noseLen / 2 + 0.4), color, nil, {
-			CanCollide = false,
-			Reflectance = 0.12,
-		}))
-	end
-	if s.twoTone then
-		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.45, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.25, L * 0.12), BLACK, nil, {
-			CanCollide = false,
-			Reflectance = 0.2,
-		})
-	end
-	if s.lip then
-		Kit.box(m, Vector3.new(W, 0.25, 1), CFrame.new(0, top + 0.1, L / 2 - 0.5), BLACK, nil, { CanCollide = false })
-	end
-
-	-- cabin
-	local cabinZ = L * (s.cabinZ or 0)
-	local cabinLen = L * (s.cabinLen or 0.4)
-	if not s.cage then
-		Kit.box(m, Vector3.new(W * 0.8, s.cabinH, cabinLen), CFrame.new(0, top + s.cabinH / 2, cabinZ), GLASS, Enum.Material.Glass, {
-			Transparency = 0.15,
-			Reflectance = 0.2,
-			CanCollide = false,
-		})
-		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, {
-			CanCollide = false,
-		}))
-		if s.nose then
-			Kit.wedge(m, Vector3.new(W * 0.8, s.cabinH, s.cabinH * 1.3), CFrame.new(0, top + s.cabinH / 2, cabinZ - cabinLen / 2 - s.cabinH * 0.65), GLASS, Enum.Material.Glass, {
-				Transparency = 0.15,
-				CanCollide = false,
-			})
-		end
-	else
-		-- roll cage
-		for _, x in ipairs({ -W * 0.4, W * 0.4 }) do
-			for _, z in ipairs({ -L * 0.12, L * 0.22 }) do
-				Kit.box(m, Vector3.new(0.4, 3.4, 0.4), CFrame.new(x, top + 1.7, z), BLACK, Enum.Material.Metal, { CanCollide = false })
-			end
-			Kit.box(m, Vector3.new(0.4, 0.4, L * 0.34 + 0.4), CFrame.new(x, top + 3.4, L * 0.05), BLACK, Enum.Material.Metal, { CanCollide = false })
-		end
-		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, -L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
-		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, L * 0.22), BLACK, Enum.Material.Metal, { CanCollide = false })
-	end
-	if s.bed then
-		for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
-			paintPart(Kit.box(m, Vector3.new(0.6, 1.2, L * 0.4), CFrame.new(x, top + 0.6, L * 0.27), color, nil, { CanCollide = false }))
-		end
-	end
-	if s.spare then
-		Kit.cyl(m, 1, 3.2, CFrame.new(0, top - 0.8, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), BLACK, nil, { CanCollide = false })
-	end
-	if s.grille then
-		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.1), CHROME, Enum.Material.Metal, {
-			CanCollide = false,
-			Reflectance = 0.5,
-		})
-		Kit.box(m, Vector3.new(0.3, 0.8, 0.6), CFrame.new(0, top + 0.4, -L / 2 + 0.6), CHROME, Enum.Material.Metal, { CanCollide = false })
-	end
-	if s.wing then
-		for _, x in ipairs({ -W * 0.3, W * 0.3 }) do
-			Kit.box(m, Vector3.new(0.3, 1.2, 0.5), CFrame.new(x, top + 0.6, L / 2 - 1.2), BLACK, nil, { CanCollide = false })
-		end
-		paintPart(Kit.box(m, Vector3.new(W, 0.25, 1.6), CFrame.new(0, top + 1.3, L / 2 - 1.2), color, nil, { CanCollide = false }))
-	end
-
-	-- wheels
-	for _, z in ipairs({ frontZ, rearZ }) do
-		for _, x in ipairs({ -W / 2 + 0.6, W / 2 - 0.6 }) do
-			Kit.cyl(m, 1.3, D, CFrame.new(x, D / 2, z), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false })
-			Kit.cyl(m, 1.4, D * 0.6, CFrame.new(x, D / 2, z), RIM, Enum.Material.Metal, { CanCollide = false, Reflectance = 0.4 })
-		end
-	end
-	-- lights
-	for _, x in ipairs({ -W * 0.35, W * 0.35 }) do
-		local head = Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, -L / 2 - 0.05), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, { CanCollide = false })
-		head.Name = "Headlight"
-		Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, L / 2 + 0.05), Color3.fromRGB(255, 30, 30), Enum.Material.Neon, { CanCollide = false })
-	end
-
-	-- seats (left-hand drive)
-	local seatY = math.max(bottom + 0.9, top - 1.4)
-	seat(m, true, CFrame.new(-W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
-	seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
-	if def.style == "limo" or def.style == "sedan" or def.style == "suv" then
-		seat(m, false, CFrame.new(-W * 0.2, seatY, cabinZ + cabinLen * 0.35), anchored)
-		seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + cabinLen * 0.35), anchored)
-	end
-	return root
-end
-
--- Helicopters -------------------------------------------------------------------------
-local function buildHeli(m: Model, def, color: Color3, anchored: boolean)
-	local k = def.style == "heli_large" and 1.35 or 1
-	local root = Kit.box(m, Vector3.new(5 * k, 3 * k, 10 * k), CFrame.new(0, 4.5 * k, 0), color, nil, {
-		Transparency = 1,
-		CanCollide = false,
-		Name = "Chassis",
-	})
-	for _, x in ipairs({ -3 * k, 3 * k }) do
-		Kit.box(m, Vector3.new(0.7, 0.7, 13 * k), CFrame.new(x, 0.35, 0), BLACK, Enum.Material.Metal, { Name = "Collider" })
-		for _, z in ipairs({ -3 * k, 3 * k }) do
-			Kit.box(m, Vector3.new(0.4, 2.2 * k, 0.4), CFrame.new(x * 0.8, 1.4 * k, z), BLACK, Enum.Material.Metal, { CanCollide = false })
-		end
-	end
-	paintPart(Kit.box(m, Vector3.new(6.4 * k, 5 * k, 10 * k), CFrame.new(0, 5 * k, 1 * k), color, nil, { CanCollide = false, Reflectance = 0.1 }))
-	Kit.ball(m, 6.6 * k, CFrame.new(0, 5 * k, -4.5 * k), GLASS, Enum.Material.Glass, { CanCollide = false, Transparency = 0.2 })
-	paintPart(Kit.cyl(m, 14 * k, 1.8 * k, CFrame.new(0, 5.8 * k, 12 * k) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
-	paintPart(Kit.box(m, Vector3.new(0.5, 4 * k, 2.4 * k), CFrame.new(0, 7.5 * k, 18.5 * k), color, nil, { CanCollide = false }))
-	Kit.box(m, Vector3.new(1.2 * k, 1 * k, 1.2 * k), CFrame.new(0, 8.1 * k, 0), BLACK, Enum.Material.Metal, { CanCollide = false, Name = "RotorHub" })
-	local hub = m:FindFirstChild("RotorHub") :: BasePart
-
-	-- visual rotors spun on clients
-	local function rotor(size: Vector3, offset: CFrame, axis: string)
-		local r = Kit.box(m, size, CFrame.new(0, 8.8 * k, 0) * offset, Color3.fromRGB(40, 40, 45), Enum.Material.Metal, {
-			CanCollide = false,
-			CanQuery = false,
-			Name = "Rotor",
-			Anchored = true,
-		})
-		r:SetAttribute("Axis", axis)
-		local hubRef = Instance.new("ObjectValue")
-		hubRef.Name = "Hub"
-		hubRef.Value = hub
-		hubRef.Parent = r
-		r:SetAttribute("Offset", hub.CFrame:ToObjectSpace(r.CFrame))
-		CollectionService:AddTag(r, "Rotor")
-		return r
-	end
-	rotor(Vector3.new(34 * k, 0.25, 1.4), CFrame.new(), "Y")
-	rotor(Vector3.new(1.4, 0.25, 34 * k), CFrame.new(), "Y")
-
-	seat(m, true, CFrame.new(-1.3 * k, 3.6 * k, -2 * k), anchored)
-	seat(m, false, CFrame.new(1.3 * k, 3.6 * k, -2 * k), anchored)
-	seat(m, false, CFrame.new(-1.3 * k, 3.6 * k, 1.5 * k), anchored)
-	seat(m, false, CFrame.new(1.3 * k, 3.6 * k, 1.5 * k), anchored)
-	return root
-end
-
--- Jets ----------------------------------------------------------------------------------
-local function buildJet(m: Model, def, color: Color3, anchored: boolean)
-	local k = def.style == "jumbo" and 1.8 or 1
-	local length = 52 * k
-	local dia = 7 * k
-	local y = 4 + dia / 2
-	local root = Kit.box(m, Vector3.new(dia * 0.7, dia * 0.6, length * 0.6), CFrame.new(0, y, 0), color, nil, {
-		Transparency = 1,
-		CanCollide = false,
-		Name = "Chassis",
-	})
-	-- landing gear colliders
-	Kit.box(m, Vector3.new(1.2, 4, 1.2), CFrame.new(0, 2, -length * 0.36), BLACK, Enum.Material.Metal, { Name = "Collider" })
-	for _, x in ipairs({ -dia * 0.6, dia * 0.6 }) do
-		Kit.box(m, Vector3.new(1.6, 4, 2.4), CFrame.new(x, 2, length * 0.08), BLACK, Enum.Material.Metal, { Name = "Collider" })
-	end
-	paintPart(Kit.cyl(m, length, dia, CFrame.new(0, y, 0) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false, Reflectance = 0.1 }))
-	paintPart(Kit.ball(m, dia, CFrame.new(0, y, -length / 2), color, nil, { CanCollide = false }))
-	Kit.cyl(m, dia * 0.9, dia * 0.6, CFrame.new(0, y + dia * 0.12, -length / 2 - dia * 0.1) * CFrame.Angles(0, math.pi / 2, 0), GLASS, Enum.Material.Glass, { CanCollide = false })
-	paintPart(Kit.cyl(m, dia * 1.4, dia * 0.7, CFrame.new(0, y + dia * 0.1, length / 2 + dia * 0.5) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
-	if def.style == "jumbo" then
-		paintPart(Kit.cyl(m, length * 0.35, dia * 0.8, CFrame.new(0, y + dia * 0.35, -length * 0.25) * CFrame.Angles(0, math.pi / 2, 0), color, nil, { CanCollide = false }))
-	end
-	-- window strip
-	for _, x in ipairs({ -dia / 2 + 0.05, dia / 2 - 0.05 }) do
-		Kit.box(m, Vector3.new(0.3, 0.8 * k, length * 0.7), CFrame.new(x, y + dia * 0.15, -length * 0.05), Color3.fromRGB(255, 230, 170), Enum.Material.Neon, { CanCollide = false, Transparency = 0.2 })
-	end
-	-- wings (swept)
-	local span = 24 * k
-	for _, side in ipairs({ -1, 1 }) do
-		local cf = CFrame.new(side * span / 2, y - dia * 0.2, length * 0.06) * CFrame.Angles(0, side * math.rad(-22), 0)
-		Kit.box(m, Vector3.new(span, 0.7 * k, 10 * k), cf, WHITE, nil, { CanCollide = false })
-		-- engines
-		local enginePos = CFrame.new(side * span * 0.42, y - dia * 0.55, length * 0.02)
-		Kit.cyl(m, 9 * k, 3.4 * k, enginePos * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })
-		if def.style == "jumbo" then
-			Kit.cyl(m, 9 * k, 3.4 * k, CFrame.new(side * span * 0.8, y - dia * 0.45, length * 0.12) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })
-		end
-		-- stabilisers
-		Kit.box(m, Vector3.new(10 * k, 0.5, 5 * k), CFrame.new(side * 5 * k, y + dia * 0.2, length / 2 + dia * 0.4) * CFrame.Angles(0, side * math.rad(-20), 0), WHITE, nil, { CanCollide = false })
-	end
-	paintPart(Kit.box(m, Vector3.new(0.6, 10 * k, 7 * k), CFrame.new(0, y + dia / 2 + 5 * k, length / 2 + dia * 0.2), color, nil, { CanCollide = false }))
-
-	seat(m, true, CFrame.new(-1.2 * k, y - dia * 0.25, -length * 0.4), anchored)
-	seat(m, false, CFrame.new(1.2 * k, y - dia * 0.25, -length * 0.4), anchored)
-	for i = 0, 2 do
-		seat(m, false, CFrame.new(-1.5 * k, y - dia * 0.25, -length * 0.2 + i * 5), anchored)
-		seat(m, false, CFrame.new(1.5 * k, y - dia * 0.25, -length * 0.2 + i * 5), anchored)
-	end
-	return root
-end
-
--- Yachts -------------------------------------------------------------------------------
-local YACHT_SIZES = {
-	yacht_small = { L = 40, W = 12, decks = 1 },
-	yacht = { L = 80, W = 20, decks = 2 },
-	yacht_mega = { L = 140, W = 30, decks = 3 },
-}
-
-local function buildYacht(m: Model, def, color: Color3, anchored: boolean)
-	local s = YACHT_SIZES[def.style] or YACHT_SIZES.yacht
-	local L, W = s.L, s.W
-	local hullH = 7 + s.decks
-	local deckY = 3 + s.decks -- top of the hull above the water plane
-	-- collider resting on the boat water plane (local y 0..1)
-	local root = Kit.box(m, Vector3.new(W - 2, 1, L * 0.8), CFrame.new(0, 0.5, 0), color, nil, {
-		Transparency = 1,
-		Name = "Chassis",
-	})
-	root.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
-	-- hull (extends below the water line)
-	local hullBottom = deckY - hullH
-	local mainLen = L * 0.72
-	paintPart(Kit.box(m, Vector3.new(W, hullH, mainLen), CFrame.new(0, (deckY + hullBottom) / 2, L * 0.14), color, nil, { CanCollide = false, Reflectance = 0.1 }))
-	paintPart(Kit.wedge(m, Vector3.new(W, hullH, L * 0.28), CFrame.new(0, (deckY + hullBottom) / 2, -L * 0.36) * CFrame.Angles(0, 0, math.pi), color, nil, {
-		CanCollide = false,
-	}))
-	-- walkable deck
-	Kit.box(m, Vector3.new(W - 1, 0.6, mainLen), CFrame.new(0, deckY + 0.3, L * 0.14), Color3.fromRGB(190, 150, 100), Enum.Material.WoodPlanks, { Name = "Deck" })
-	Kit.wedge(m, Vector3.new(W - 1, 0.6, L * 0.26), CFrame.new(0, deckY + 0.3, -L * 0.35) * CFrame.Angles(0, 0, math.pi), Color3.fromRGB(190, 150, 100), Enum.Material.WoodPlanks, { CanCollide = false })
-	-- waterline stripe
-	Kit.box(m, Vector3.new(W + 0.1, 0.8, mainLen), CFrame.new(0, deckY - hullH * 0.45, L * 0.14), Color3.fromRGB(20, 60, 120), nil, { CanCollide = false })
-	-- superstructure
-	local y = deckY + 0.6
-	local levelLen = L * 0.45
-	for d = 1, s.decks do
-		local h = 6
-		local w = W * (0.8 - d * 0.08)
-		local len = levelLen * (1 - (d - 1) * 0.22)
-		local z = L * 0.05 + (d - 1) * L * 0.03
-		Kit.box(m, Vector3.new(w, h, len), CFrame.new(0, y + h / 2, z), WHITE, nil, { Name = "Cabin" })
-		Kit.box(m, Vector3.new(w + 0.1, 1.8, len * 0.9), CFrame.new(0, y + h * 0.55, z), GLASS, Enum.Material.Glass, { CanCollide = false, Reflectance = 0.3 })
-		y += h
-		Kit.box(m, Vector3.new(w + 1, 0.4, len + 1), CFrame.new(0, y + 0.2, z), WHITE, nil, {})
-		y += 0.4
-	end
-	-- mast & radar
-	Kit.box(m, Vector3.new(0.8, 8, 0.8), CFrame.new(0, y + 4, L * 0.12), WHITE, Enum.Material.Metal, { CanCollide = false })
-	Kit.box(m, Vector3.new(5, 0.4, 0.8), CFrame.new(0, y + 7, L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
-	-- rails
-	for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
-		Kit.box(m, Vector3.new(0.2, 1.4, mainLen), CFrame.new(x, deckY + 1.3, L * 0.14), CHROME, Enum.Material.Metal, { Transparency = 0.2 })
-	end
-	if def.style == "yacht_mega" then
-		Kit.vcyl(m, 0.4, W * 0.7, CFrame.new(0, deckY + 0.8, L * 0.4), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-		Kit.vcyl(m, 1.2, 8, CFrame.new(W * 0.25, deckY + 1.2, -L * 0.15), Color3.fromRGB(80, 200, 255), Enum.Material.Glass, { CanCollide = false })
-	end
-
-	local helmY = deckY + 0.6 + 6 * s.decks + 0.4 * s.decks + 0.5
-	seat(m, true, CFrame.new(0, helmY, L * 0.05 - levelLen * 0.3), anchored)
-	seat(m, false, CFrame.new(-W * 0.25, deckY + 1.2, L * 0.38), anchored)
-	seat(m, false, CFrame.new(W * 0.25, deckY + 1.2, L * 0.38), anchored)
-	seat(m, false, CFrame.new(-W * 0.25, deckY + 1.2, -L * 0.2), anchored)
-	seat(m, false, CFrame.new(W * 0.25, deckY + 1.2, -L * 0.2), anchored)
-
-	for _, d in ipairs(m:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.CollisionGroup = "Boats"
-		end
-	end
-	return root
-end
-
--- Public -------------------------------------------------------------------------------
-function VehicleModels.colorFor(def, paintId: string?)
-	local paint = paintId and Paints.ById[paintId]
-	if paint and paint.color then
-		return paint.color, paint
-	end
-	return def.color, nil
-end
-
-function VehicleModels.applyPaint(model: Model, def, paintId: string?)
-	local color, paint = VehicleModels.colorFor(def, paintId)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d:GetAttribute("Paint") then
-			d.Color = color
-			if paint and paint.material then
-				d.Material = Enum.Material[paint.material]
-			else
-				d.Material = Enum.Material.SmoothPlastic
-			end
-			d.Reflectance = (paint and paint.reflect) or 0.12
-		end
-	end
-end
-
--- Builds a vehicle. anchored = true gives a static display model.
-function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean): Model
-	local def = Vehicles.ById[vehicleId]
-	assert(def, "unknown vehicle " .. tostring(vehicleId))
-	local m = Instance.new("Model")
-	m.Name = def.name
-	local color = def.color
-	local root
-	if def.class == "car" then
-		root = buildCar(m, def, color, anchored)
-	elseif def.class == "heli" then
-		root = buildHeli(m, def, color, anchored)
-	elseif def.class == "jet" then
-		root = buildJet(m, def, color, anchored)
-	else
-		root = buildYacht(m, def, color, anchored)
-	end
-	m.PrimaryPart = root
-	VehicleModels.applyPaint(m, def, paintId)
-	for _, d in ipairs(m:GetDescendants()) do
-		if d:IsA("BasePart") then
-			if d.Name ~= "Rotor" then
-				d.Anchored = anchored
-			end
-			if d ~= root and not anchored then
-				d.Massless = true
-			end
-		end
-	end
-	if not anchored then
-		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("BasePart") and d ~= root and d.Name ~= "Rotor" then
-				local w = Instance.new("WeldConstraint")
-				w.Part0 = root
-				w.Part1 = d
-				w.Parent = d
-			end
-		end
-		root.CustomPhysicalProperties = PhysicalProperties.new(2, 0, 0, 100, 100)
-		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("BasePart") and d.Name == "Collider" then
-				d.Massless = false
-				d.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0, 0, 100, 100)
-			end
-		end
-	end
-	m:SetAttribute("VehicleId", vehicleId)
-	m:SetAttribute("Class", def.class)
-	return m
-end
-
--- Height of the root above the lowest collidable point (call right after
--- build, while the model is still axis-aligned at the origin).
-function VehicleModels.bottomOffset(model: Model): number
-	local root = model.PrimaryPart :: BasePart
-	local minY = math.huge
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") and d.CanCollide and not d:IsA("Seat") and not d:IsA("VehicleSeat") then
-			minY = math.min(minY, d.Position.Y - d.Size.Y / 2)
-		end
-	end
-	if minY == math.huge then
-		return 0
-	end
-	return root.Position.Y - minY
-end
-
--- Places a freshly built model so its lowest collider rests on groundCF.
-function VehicleModels.placeOn(model: Model, groundCF: CFrame)
-	local offset = VehicleModels.bottomOffset(model)
-	model:PivotTo(groundCF * CFrame.new(0, offset, 0))
-	return offset
-end
-
--- Oil tanker truck used for fleet animations (anchored)
-function VehicleModels.truck(color: Color3): Model
-	local m = Instance.new("Model")
-	m.Name = "FleetTruck"
-	local root = Kit.box(m, Vector3.new(7, 1, 26), CFrame.new(0, 2.2, 0), BLACK, Enum.Material.Metal, { CanCollide = false })
-	Kit.box(m, Vector3.new(7.4, 6, 6), CFrame.new(0, 5, -10), color, nil, { CanCollide = false })
-	Kit.box(m, Vector3.new(6.6, 2, 0.3), CFrame.new(0, 6.5, -13.05), GLASS, Enum.Material.Glass, { CanCollide = false })
-	Kit.cyl(m, 18, 7, CFrame.new(0, 6.3, 3) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(225, 225, 230), Enum.Material.Metal, {
-		CanCollide = false,
-		Reflectance = 0.3,
-	})
-	for _, z in ipairs({ -10, 4, 10 }) do
-		for _, x in ipairs({ -3.3, 3.3 }) do
-			Kit.cyl(m, 1.2, 3.4, CFrame.new(x, 1.7, z), BLACK, nil, { CanCollide = false })
-		end
-	end
-	for _, d in ipairs(m:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.CanQuery = false
-			d.CastShadow = false
-		end
-	end
-	m.PrimaryPart = root
-	return m
-end
-
-return VehicleModels
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">WorldBuilder</string>
             <string name="Source"><![CDATA[-- Procedurally builds the Dubai map: desert terrain, sea, Downtown with the
@@ -10319,7 +11067,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Locations = require(Shared.Locations)
 
-local Kit = require(script.Parent.ModelKit)
+local Kit = require(Shared.Models.ModelKit)
 
 local WorldBuilder = {}
 
@@ -11234,32 +11982,331 @@ return WorldBuilder
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="53">
+  <Item class="SoundService" referent="57">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="54">
+  <Item class="StarterPlayer" referent="58">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <float name="CameraMaxZoomDistance">400</float>
       <float name="CharacterWalkSpeed">20</float>
       <bool name="LoadCharacterAppearance">true</bool>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="55">
+    <Item class="StarterPlayerScripts" referent="59">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="56">
+      <Item class="Folder" referent="60">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="Folder" referent="57">
+        <Item class="Folder" referent="61">
           <Properties>
             <string name="Name">Controllers</string>
           </Properties>
-          <Item class="ModuleScript" referent="58">
+          <Item class="ModuleScript" referent="62">
+            <Properties>
+              <string name="Name">AmbientLife</string>
+              <string name="Source"><![CDATA[-- Client-side ambient life: road traffic, an airliner landing and taking off,
+-- a helicopter circling the Sky Tower and boats cruising past the Palm.
+-- Purely visual (non-collidable), distance-culled and scaled by quality.
+
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Locations = require(Shared.Locations)
+
+local Graphics = require(script.Parent.Graphics)
+
+local AmbientLife = {}
+
+local folder
+local actors = {}
+local rng = Random.new(77)
+local LAND = Locations.LAND_Y
+
+-- Model helpers --------------------------------------------------------------------------------
+local function part(model, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = model
+	return p
+end
+
+local CAR_COLORS = {
+	Color3.fromRGB(240, 240, 240),
+	Color3.fromRGB(20, 20, 24),
+	Color3.fromRGB(180, 184, 190),
+	Color3.fromRGB(150, 20, 30),
+	Color3.fromRGB(25, 60, 130),
+	Color3.fromRGB(90, 90, 96),
+}
+
+local function trafficCar(isTaxi: boolean): Model
+	local m = Instance.new("Model")
+	m.Name = "Traffic"
+	local body = isTaxi and Color3.fromRGB(236, 222, 186) or CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
+	local shell = part(m, Vector3.new(7, 2.4, 16), CFrame.new(0, 2.2, 0), body, Enum.Material.SmoothPlastic)
+	shell.Reflectance = 0.1
+	part(m, Vector3.new(6.2, 2, 8), CFrame.new(0, 4.3, 1), Color3.fromRGB(30, 38, 50), Enum.Material.Glass)
+	part(m, Vector3.new(6.4, 0.3, 7.4), CFrame.new(0, 5.4, 1), isTaxi and Color3.fromRGB(200, 30, 40) or body)
+	for _, z in ipairs({ -5.2, 5.2 }) do
+		for _, x in ipairs({ -3.3, 3.3 }) do
+			part(m, Vector3.new(1, 2.6, 2.6), CFrame.new(x, 1.3, z), Color3.fromRGB(18, 18, 20), nil, Enum.PartType.Cylinder)
+		end
+	end
+	part(m, Vector3.new(5.6, 0.5, 0.2), CFrame.new(0, 2.8, -8.05), Color3.fromRGB(255, 250, 225), Enum.Material.Neon)
+	part(m, Vector3.new(5.6, 0.5, 0.2), CFrame.new(0, 2.8, 8.05), Color3.fromRGB(255, 30, 30), Enum.Material.Neon)
+	m.WorldPivot = CFrame.new() -- pivot at road level
+	return m
+end
+
+local function airliner(): Model
+	local m = Instance.new("Model")
+	m.Name = "Airliner"
+	local white = Color3.fromRGB(245, 245, 248)
+	part(m, Vector3.new(60, 8, 8), CFrame.new(0, 6.2, 0) * CFrame.Angles(0, math.pi / 2, 0), white, nil, Enum.PartType.Cylinder)
+	part(m, Vector3.new(8, 8, 8), CFrame.new(0, 6.2, -30), white, nil, Enum.PartType.Ball)
+	for _, side in ipairs({ -1, 1 }) do
+		part(m, Vector3.new(30, 0.8, 9), CFrame.new(side * 16, 5, 2) * CFrame.Angles(0, side * math.rad(-20), 0), white)
+		part(m, Vector3.new(4, 4, 7), CFrame.new(side * 12, 2.6, -1) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(170, 170, 176), Enum.Material.Metal, Enum.PartType.Cylinder)
+		part(m, Vector3.new(11, 0.6, 5), CFrame.new(side * 6, 7, 29), white)
+	end
+	part(m, Vector3.new(0.8, 11, 8), CFrame.new(0, 14, 29), Color3.fromRGB(190, 30, 40))
+	part(m, Vector3.new(0.3, 1, 44), CFrame.new(4.05, 7.5, 0), Color3.fromRGB(40, 60, 90), Enum.Material.Glass)
+	part(m, Vector3.new(0.3, 1, 44), CFrame.new(-4.05, 7.5, 0), Color3.fromRGB(40, 60, 90), Enum.Material.Glass)
+	local strobe = part(m, Vector3.new(1, 1, 1), CFrame.new(0, 10.5, 0), Color3.fromRGB(255, 40, 40), Enum.Material.Neon)
+	strobe.Name = "Strobe"
+	-- landing gear (pivot = ground contact)
+	for _, gear in ipairs({ { 0, -22 }, { -4, 3 }, { 4, 3 } }) do
+		part(m, Vector3.new(0.8, 2.2, 0.8), CFrame.new(gear[1], 1.1, gear[2]), Color3.fromRGB(60, 60, 64), Enum.Material.Metal)
+	end
+	m.WorldPivot = CFrame.new()
+	return m
+end
+
+local function helicopter(): (Model, BasePart)
+	local m = Instance.new("Model")
+	m.Name = "NewsHeli"
+	local root = part(m, Vector3.new(6, 5, 10), CFrame.new(0, 0, 0), Color3.fromRGB(30, 60, 120))
+	part(m, Vector3.new(6.2, 6.2, 6.2), CFrame.new(0, 0, -4.5), Color3.fromRGB(30, 40, 55), Enum.Material.Glass, Enum.PartType.Ball)
+	part(m, Vector3.new(14, 1.6, 1.6), CFrame.new(0, 0.8, 12) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(30, 60, 120), nil, Enum.PartType.Cylinder)
+	local rotor = part(m, Vector3.new(32, 0.2, 1.3), CFrame.new(0, 3.4, 0), Color3.fromRGB(40, 40, 45), Enum.Material.Metal)
+	m.PrimaryPart = root
+	return m, rotor
+end
+
+local function boat(): Model
+	local m = Instance.new("Model")
+	m.Name = "Boat"
+	part(m, Vector3.new(10, 3, 26), CFrame.new(0, 0.5, 0), Color3.fromRGB(245, 245, 245))
+	local bow = Instance.new("WedgePart")
+	bow.Anchored, bow.CanCollide, bow.CanQuery, bow.CastShadow = true, false, false, false
+	bow.Size = Vector3.new(10, 3, 8)
+	bow.CFrame = CFrame.new(0, 0.5, -17) * CFrame.Angles(0, 0, math.pi)
+	bow.Color = Color3.fromRGB(245, 245, 245)
+	bow.Parent = m
+	part(m, Vector3.new(7, 3, 10), CFrame.new(0, 3.5, 2), Color3.fromRGB(235, 235, 238))
+	part(m, Vector3.new(7.2, 1.2, 9), CFrame.new(0, 4, 2), Color3.fromRGB(30, 40, 55), Enum.Material.Glass)
+	local wake = part(m, Vector3.new(9, 0.2, 16), CFrame.new(0, -0.6, 20), Color3.fromRGB(235, 245, 255), Enum.Material.SmoothPlastic)
+	wake.Transparency = 0.45
+	m.WorldPivot = CFrame.new()
+	return m
+end
+
+-- Paths ---------------------------------------------------------------------------------------
+local function polyline(points)
+	local lengths, total = {}, 0
+	for i = 1, #points do
+		local a, b = points[i], points[(i % #points) + 1]
+		lengths[i] = (b - a).Magnitude
+		total += lengths[i]
+	end
+	return { points = points, lengths = lengths, total = total }
+end
+
+local function sample(path, s: number): (Vector3, Vector3)
+	s = s % path.total
+	for i, len in ipairs(path.lengths) do
+		if s <= len then
+			local a = path.points[i]
+			local b = path.points[(i % #path.points) + 1]
+			return a:Lerp(b, s / math.max(len, 0.001)), (b - a).Unit
+		end
+		s -= len
+	end
+	return path.points[1], Vector3.new(0, 0, -1)
+end
+
+local function v(x, z, y)
+	return Vector3.new(x, y or LAND, z)
+end
+
+local ROADS = {
+	polyline({ v(-140, 11), v(1760, 11), v(1760, -11), v(-140, -11) }), -- desert highway
+	polyline({ v(-833, -413), v(-167, -413), v(-167, 413), v(-833, 413) }), -- downtown ring
+	polyline({ v(-693, -413), v(-407, -413), v(-407, -147), v(-693, -147) }), -- business district
+	polyline({ v(-67, 33), v(-67, 633), v(513, 633), v(513, 647), v(-53, 647), v(-53, 33) }), -- airport road
+}
+
+local FLIGHT = polyline({
+	v(-2600, 820, 300),
+	v(-700, 820, 46),
+	v(-330, 820, LAND + 0.1),
+	v(450, 820, LAND + 0.1),
+	v(900, 820, 50),
+	v(2600, 820, 460),
+	v(2600, -1600, 560),
+	v(-2600, -1600, 560),
+})
+
+local SEA = {
+	polyline((function()
+		local pts = {}
+		for i = 0, 23 do
+			local a = math.rad(90 + i * 7.5)
+			table.insert(pts, Vector3.new(-1300 + math.cos(a) * 680, -0.6, math.sin(a) * 680))
+		end
+		for i = 23, 0, -1 do
+			local a = math.rad(90 + i * 7.5)
+			table.insert(pts, Vector3.new(-1300 + math.cos(a) * 720, -0.6, math.sin(a) * 720))
+		end
+		return pts
+	end)()),
+	polyline({ Vector3.new(-1950, -0.6, -520), Vector3.new(-2800, -0.6, -520), Vector3.new(-2800, -0.6, 520), Vector3.new(-1950, -0.6, 520) }),
+	polyline({ Vector3.new(-1050, -0.6, -700), Vector3.new(-1700, -0.6, -900), Vector3.new(-1500, -0.6, -1250), Vector3.new(-1000, -0.6, -1000) }),
+	polyline({ Vector3.new(-1080, -0.6, 560), Vector3.new(-1600, -0.6, 900), Vector3.new(-2300, -0.6, 1000), Vector3.new(-1200, -0.6, 1150) }),
+}
+
+-- Actors -----------------------------------------------------------------------------------------
+local function clear()
+	for _, a in ipairs(actors) do
+		a.model:Destroy()
+	end
+	actors = {}
+end
+
+local function spawnAll()
+	clear()
+	local cfg = Graphics.config()
+	-- traffic spread over roads by length
+	local totalLength = 0
+	for _, r in ipairs(ROADS) do
+		totalLength += r.total
+	end
+	for i = 1, cfg.traffic do
+		local roll = rng:NextNumber() * totalLength
+		local road = ROADS[1]
+		for _, r in ipairs(ROADS) do
+			if roll <= r.total then
+				road = r
+				break
+			end
+			roll -= r.total
+		end
+		local model = trafficCar(i % 3 == 0)
+		model.Parent = folder
+		table.insert(actors, { model = model, path = road, s = rng:NextNumber() * road.total, speed = rng:NextNumber(38, 62), kind = "car" })
+	end
+	if cfg.ambientAir then
+		local plane = airliner()
+		plane.Parent = folder
+		table.insert(actors, { model = plane, path = FLIGHT, s = rng:NextNumber() * FLIGHT.total, speed = 150, kind = "plane" })
+		local heli, rotor = helicopter()
+		heli.Parent = folder
+		table.insert(actors, { model = heli, rotor = rotor, angle = 0, kind = "heli" })
+	end
+	for i = 1, cfg.boats do
+		local b = boat()
+		b.Parent = folder
+		local path = SEA[((i - 1) % #SEA) + 1]
+		table.insert(actors, { model = b, path = path, s = rng:NextNumber() * path.total, speed = rng:NextNumber(24, 36), kind = "boat" })
+	end
+end
+
+local accumulator = 0
+local function step(dt: number)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local camPos = camera.CFrame.Position
+	local cfg = Graphics.config()
+	accumulator += dt
+	local farTick = accumulator >= 0.5
+	if farTick then
+		accumulator = 0
+	end
+	local t = os.clock()
+	for _, a in ipairs(actors) do
+		if a.kind == "heli" then
+			a.angle += dt * 0.12
+			local center = Locations.BURJ
+			local pos = Vector3.new(center.X + math.cos(a.angle) * 280, 330 + math.sin(a.angle * 3) * 10, center.Z + math.sin(a.angle) * 280)
+			local tangent = Vector3.new(-math.sin(a.angle), 0, math.cos(a.angle))
+			a.model:PivotTo(CFrame.lookAt(pos, pos + tangent) * CFrame.Angles(-0.12, 0, 0.18))
+			a.rotor.CFrame = a.model.PrimaryPart.CFrame * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, t * 22, 0)
+		else
+			a.s += a.speed * dt
+			local pos, dir = sample(a.path, a.s)
+			local near = (pos - camPos).Magnitude < cfg.effectDistance + 300
+			if near or farTick then
+				local look = Vector3.new(dir.X, a.kind == "plane" and dir.Y or 0, dir.Z)
+				if look.Magnitude < 0.01 then
+					look = Vector3.new(0, 0, -1)
+				end
+				local cf = CFrame.lookAt(pos, pos + look)
+				if a.kind == "boat" then
+					cf *= CFrame.Angles(math.sin(t * 1.4 + a.s) * 0.03, 0, math.sin(t + a.s) * 0.03)
+				end
+				a.model:PivotTo(cf)
+				if a.kind == "plane" then
+					local strobe = a.model:FindFirstChild("Strobe")
+					if strobe then
+						strobe.Transparency = (t % 1.2) < 0.1 and 0 or 1
+					end
+				end
+			end
+		end
+	end
+end
+
+function AmbientLife.init()
+	folder = Instance.new("Folder")
+	folder.Name = "AmbientLife"
+	folder.Parent = Workspace
+	spawnAll()
+	Graphics.Changed:Connect(spawnAll)
+	RunService.Heartbeat:Connect(function(dt)
+		local ok, err = pcall(step, dt)
+		if not ok then
+			warn("[AmbientLife]", err)
+		end
+	end)
+end
+
+return AmbientLife
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="63">
             <Properties>
               <string name="Name">ChatTags</string>
               <string name="Source"><![CDATA[-- Adds rank (and company) tags in front of chat messages.
@@ -11297,7 +12344,7 @@ return ChatTags
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="59">
+          <Item class="ModuleScript" referent="64">
             <Properties>
               <string name="Name">Effects</string>
               <string name="Source"><![CDATA[-- Client-side visual & audio effects: pumpjack and rotor animation,
@@ -11313,6 +12360,8 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Achievements = require(Shared.Config.Achievements)
+local Clicker = require(Shared.Config.Clicker)
 local Economy = require(Shared.Config.Economy)
 local Ranks = require(Shared.Config.Ranks)
 local Locations = require(Shared.Locations)
@@ -11324,6 +12373,7 @@ local Theme = require(UI.Theme)
 local Kit = require(UI.Kit)
 local Scale = require(UI.Scale)
 local HUD = require(UI.HUD)
+local ClickButton = require(UI.ClickButton)
 local State = require(script.Parent.Parent.State)
 
 local Effects = {}
@@ -11584,6 +12634,18 @@ local function onEffect(kind: string, info)
 		surveyPulse(info)
 	elseif kind == "cash" then
 		cashPopup(info)
+	elseif kind == "pump" then
+		ClickButton.pumpPayout(info.amount)
+	elseif kind == "achievement" then
+		local a = Achievements.ById[info.id]
+		if a then
+			banner(a.icon .. " ACHIEVEMENT!", a.name, Theme.gold)
+		end
+	elseif kind == "boost" then
+		local b = Clicker.BoostById[info.id]
+		if b then
+			banner("⚡ " .. string.upper(b.name), "Click & pump income multiplied for " .. Format.time(b.duration), b.color)
+		end
 	elseif kind == "rankup" then
 		local rank = Ranks.get(info.rank)
 		banner(rank.icon .. " RANK UP!", "You are now " .. rank.name, rank.color)
@@ -11632,23 +12694,6 @@ local function firework()
 	task.delay(3, function()
 		p:Destroy()
 	end)
-end
-
-local atmosphereBase = nil
-local function weather()
-	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-	if not atmosphere then
-		return
-	end
-	if not atmosphereBase then
-		atmosphereBase = { density = atmosphere.Density, haze = atmosphere.Haze, color = atmosphere.Color }
-	end
-	local market = State.global.market
-	local sandstorm = market and market.event and market.event.id == "sandstorm"
-	local target = sandstorm and { density = 0.62, haze = 3, color = Color3.fromRGB(210, 160, 100) } or atmosphereBase
-	atmosphere.Density += (target.density - atmosphere.Density) * 0.05
-	atmosphere.Haze += (target.haze - atmosphere.Haze) * 0.05
-	atmosphere.Color = atmosphere.Color:Lerp(target.color, 0.05)
 end
 
 function Effects.init()
@@ -11706,19 +12751,447 @@ function Effects.init()
 			end
 		end
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(0.2)
-			weather()
-		end
-	end)
 end
 
 return Effects
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="60">
+          <Item class="ModuleScript" referent="65">
+            <Properties>
+              <string name="Name">Graphics</string>
+              <string name="Source"><![CDATA[-- Graphics quality (Low / Medium / High / Ultra), time-of-day lighting
+-- (day, sunset, night), night lights with distance culling, lit windows,
+-- particle budgets and weather. Everything here is client-side only.
+
+local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Util = require(Shared.Util)
+
+local State = require(script.Parent.Parent.State)
+
+local Graphics = {
+	Changed = Util.Signal.new(),
+}
+
+-- Quality presets ---------------------------------------------------------------------
+Graphics.LEVELS = {
+	low = {
+		shadows = false,
+		bloom = false,
+		sunRays = false,
+		dof = false,
+		lightRadius = 140,
+		maxLights = 10,
+		windowLights = 0.35, -- fraction of window bands lit at night
+		traffic = 4,
+		ambientAir = false,
+		boats = 1,
+		particleMult = 0.3,
+		effectDistance = 260,
+		waterReflect = 0.25,
+		atmosphere = 0.85,
+		vehicleDetailDistance = 90,
+	},
+	medium = {
+		shadows = false,
+		bloom = true,
+		sunRays = false,
+		dof = false,
+		lightRadius = 220,
+		maxLights = 22,
+		windowLights = 0.55,
+		traffic = 8,
+		ambientAir = true,
+		boats = 2,
+		particleMult = 0.6,
+		effectDistance = 400,
+		waterReflect = 0.45,
+		atmosphere = 1,
+		vehicleDetailDistance = 150,
+	},
+	high = {
+		shadows = true,
+		bloom = true,
+		sunRays = true,
+		dof = false,
+		lightRadius = 360,
+		maxLights = 44,
+		windowLights = 0.7,
+		traffic = 14,
+		ambientAir = true,
+		boats = 3,
+		particleMult = 1,
+		effectDistance = 600,
+		waterReflect = 0.6,
+		atmosphere = 1,
+		vehicleDetailDistance = 240,
+	},
+	ultra = {
+		shadows = true,
+		bloom = true,
+		sunRays = true,
+		dof = true,
+		lightRadius = 600,
+		maxLights = 90,
+		windowLights = 0.8,
+		traffic = 22,
+		ambientAir = true,
+		boats = 4,
+		particleMult = 1.4,
+		effectDistance = 900,
+		waterReflect = 0.75,
+		atmosphere = 1,
+		vehicleDetailDistance = 400,
+	},
+}
+
+local preferenceOverride = nil
+local currentLevel = "high"
+
+function Graphics.isMobile(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+function Graphics.isConsole(): boolean
+	local ok, result = pcall(function()
+		return GuiService:IsTenFootInterface()
+	end)
+	return ok and result == true
+end
+
+function Graphics.deviceName(): string
+	if Graphics.isConsole() then
+		return "console"
+	elseif Graphics.isMobile() then
+		return "phone / tablet"
+	end
+	return "computer"
+end
+
+local function autoLevel(): string
+	local saved = 0
+	pcall(function()
+		saved = UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	if Graphics.isMobile() then
+		return (saved >= 7) and "medium" or "low"
+	elseif Graphics.isConsole() then
+		return "high"
+	end
+	if saved == 0 or saved >= 6 then
+		return "high"
+	elseif saved <= 3 then
+		return "low"
+	end
+	return "medium"
+end
+
+function Graphics.preference(): string
+	if preferenceOverride then
+		return preferenceOverride
+	end
+	local data = State.data
+	return (data and data.settings and data.settings.graphics) or "auto"
+end
+
+function Graphics.level(): string
+	return currentLevel
+end
+
+function Graphics.config()
+	return Graphics.LEVELS[currentLevel]
+end
+
+function Graphics.setPreference(pref: string)
+	preferenceOverride = pref
+	Graphics.apply()
+end
+
+-- Lighting keyframes over the 24h clock --------------------------------------------------
+local function c(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+local NIGHT = {
+	ambient = c(34, 38, 60),
+	outdoor = c(52, 60, 92),
+	brightness = 1.2,
+	shift = c(30, 40, 80),
+	atmo = c(50, 60, 100),
+	decay = c(28, 32, 64),
+	density = 0.36,
+	haze = 1.0,
+	tint = c(205, 212, 255),
+	exposure = 0.25,
+	bloom = 1.2,
+}
+local DAWN = {
+	ambient = c(72, 56, 54),
+	outdoor = c(170, 122, 100),
+	brightness = 2.0,
+	shift = c(255, 170, 110),
+	atmo = c(255, 190, 150),
+	decay = c(230, 122, 90),
+	density = 0.33,
+	haze = 1.7,
+	tint = c(255, 230, 212),
+	exposure = 0.05,
+	bloom = 0.8,
+}
+local DAY = {
+	ambient = c(70, 62, 54),
+	outdoor = c(160, 142, 122),
+	brightness = 3.0,
+	shift = c(255, 246, 228),
+	atmo = c(236, 216, 186),
+	decay = c(190, 150, 110),
+	density = 0.3,
+	haze = 1.4,
+	tint = c(255, 249, 236),
+	exposure = 0,
+	bloom = 0.55,
+}
+local SUNSET = {
+	ambient = c(84, 52, 46),
+	outdoor = c(204, 120, 88),
+	brightness = 2.2,
+	shift = c(255, 138, 78),
+	atmo = c(255, 160, 108),
+	decay = c(222, 88, 58),
+	density = 0.35,
+	haze = 2.1,
+	tint = c(255, 218, 192),
+	exposure = 0.08,
+	bloom = 0.95,
+}
+local KEYFRAMES = {
+	{ 0, NIGHT },
+	{ 4.8, NIGHT },
+	{ 6.2, DAWN },
+	{ 8.0, DAY },
+	{ 16.4, DAY },
+	{ 18.2, SUNSET },
+	{ 19.6, NIGHT },
+	{ 24, NIGHT },
+}
+local SANDSTORM = { atmo = c(210, 160, 100), decay = c(190, 130, 80), density = 0.62, haze = 3 }
+
+local function lerpPreset(a, b, t)
+	local out = {}
+	for k, v in pairs(a) do
+		local w = b[k]
+		if typeof(v) == "Color3" then
+			out[k] = v:Lerp(w, t)
+		else
+			out[k] = v + (w - v) * t
+		end
+	end
+	return out
+end
+
+local function presetAt(clock: number)
+	for i = 1, #KEYFRAMES - 1 do
+		local a, b = KEYFRAMES[i], KEYFRAMES[i + 1]
+		if clock >= a[1] and clock <= b[1] then
+			local t = (clock - a[1]) / math.max(0.001, b[1] - a[1])
+			t = t * t * (3 - 2 * t) -- smoothstep
+			return lerpPreset(a[2], b[2], t)
+		end
+	end
+	return DAY
+end
+
+function Graphics.isNight(): boolean
+	local t = Lighting.ClockTime
+	return t >= 18.6 or t < 5.6
+end
+
+-- Applies quality-dependent effects once
+function Graphics.apply()
+	local pref = Graphics.preference()
+	local level = pref == "auto" and autoLevel() or pref
+	if not Graphics.LEVELS[level] then
+		level = "medium"
+	end
+	local changed = level ~= currentLevel
+	currentLevel = level
+	local cfg = Graphics.LEVELS[level]
+	Lighting.GlobalShadows = cfg.shadows
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if bloom then
+		bloom.Enabled = cfg.bloom
+	end
+	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+	if rays then
+		rays.Enabled = cfg.sunRays
+	end
+	local dof = Lighting:FindFirstChild("ClientDOF")
+	if cfg.dof and not dof then
+		dof = Instance.new("DepthOfFieldEffect")
+		dof.Name = "ClientDOF"
+		dof.FarIntensity = 0.12
+		dof.FocusDistance = 260
+		dof.InFocusRadius = 220
+		dof.NearIntensity = 0
+		dof.Parent = Lighting
+	elseif dof then
+		dof.Enabled = cfg.dof
+	end
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		terrain.WaterReflectance = cfg.waterReflect
+	end
+	for _, emitter in ipairs(CollectionService:GetTagged("QualityParticle")) do
+		local base = emitter:GetAttribute("BaseRate") or emitter.Rate
+		emitter:SetAttribute("BaseRate", base)
+		emitter.Rate = base * cfg.particleMult
+	end
+	if changed then
+		Graphics.Changed:Fire(level)
+	end
+end
+
+-- Time-of-day lighting -----------------------------------------------------------------
+local function updateLighting()
+	local cfg = Graphics.config()
+	local p = presetAt(Lighting.ClockTime)
+	local market = State.global.market
+	if market and market.event and market.event.id == "sandstorm" then
+		local storm = table.clone(p)
+		for k, v in pairs(SANDSTORM) do
+			storm[k] = v
+		end
+		p = lerpPreset(p, storm, 0.85)
+	end
+	Lighting.Ambient = p.ambient
+	Lighting.OutdoorAmbient = p.outdoor
+	Lighting.Brightness = p.brightness
+	Lighting.ColorShift_Top = p.shift
+	Lighting.ExposureCompensation = p.exposure
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		atmosphere.Color = p.atmo
+		atmosphere.Decay = p.decay
+		atmosphere.Density = p.density * cfg.atmosphere
+		atmosphere.Haze = p.haze
+	end
+	local grade = Lighting:FindFirstChild("Grade")
+	if grade and grade:IsA("ColorCorrectionEffect") then
+		grade.TintColor = p.tint
+	end
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if bloom then
+		bloom.Intensity = p.bloom
+	end
+end
+
+-- Night lights ------------------------------------------------------------------------------
+local WINDOW_DAY = Color3.fromRGB(48, 58, 70)
+local WINDOW_NIGHT = Color3.fromRGB(255, 214, 150)
+local lastNight = nil
+local lastLevel = nil
+
+local function updateNightParts(night: boolean)
+	local cfg = Graphics.config()
+	for _, part in ipairs(CollectionService:GetTagged("WindowBand")) do
+		local lit = night and (part:GetAttribute("Seed") or 0.5) < cfg.windowLights
+		part.Material = lit and Enum.Material.Neon or Enum.Material.Glass
+		part.Color = lit and WINDOW_NIGHT or WINDOW_DAY
+		part.Transparency = lit and 0.15 or 0
+	end
+	for _, part in ipairs(CollectionService:GetTagged("NightGlow")) do
+		part.Material = night and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
+end
+
+local function updateLights()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local cfg = Graphics.config()
+	local night = Graphics.isNight()
+	if night ~= lastNight or currentLevel ~= lastLevel then
+		lastNight = night
+		lastLevel = currentLevel
+		updateNightParts(night)
+	end
+	local camPos = camera.CFrame.Position
+	-- street lights: nearest N within radius are real lights at night
+	local candidates = {}
+	for _, head in ipairs(CollectionService:GetTagged("StreetLight")) do
+		local light = head:FindFirstChildOfClass("PointLight")
+		if light then
+			local dist = (head.Position - camPos).Magnitude
+			if night and dist < cfg.lightRadius then
+				table.insert(candidates, { light = light, dist = dist })
+			else
+				light.Enabled = false
+			end
+			head.Material = night and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.dist < b.dist
+	end)
+	for i, entry in ipairs(candidates) do
+		entry.light.Enabled = i <= cfg.maxLights
+	end
+	-- vehicle headlights
+	for _, light in ipairs(CollectionService:GetTagged("Headlight")) do
+		local part = light.Parent
+		if part and part:IsA("BasePart") then
+			light.Enabled = night and (part.Position - camPos).Magnitude < cfg.lightRadius
+		end
+	end
+	-- particle culling by distance
+	for _, emitter in ipairs(CollectionService:GetTagged("QualityParticle")) do
+		local part = emitter.Parent
+		if part and part:IsA("BasePart") then
+			emitter.Enabled = (part.Position - camPos).Magnitude < cfg.effectDistance
+		end
+	end
+end
+
+function Graphics.init()
+	Graphics.apply()
+	State.Changed:Connect(function()
+		if not preferenceOverride then
+			Graphics.apply()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			pcall(updateLighting)
+			task.wait(0.25)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(updateLights)
+			if not ok then
+				warn("[Graphics]", err)
+			end
+			task.wait(0.5)
+		end
+	end)
+	Players.LocalPlayer:SetAttribute("GraphicsLevel", currentLevel)
+	Graphics.Changed:Connect(function(level)
+		Players.LocalPlayer:SetAttribute("GraphicsLevel", level)
+	end)
+end
+
+return Graphics
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="66">
             <Properties>
               <string name="Name">Guide</string>
               <string name="Source"><![CDATA[-- Step-by-step objective guide for new tycoons with a beam pointing to the
@@ -11878,7 +13351,7 @@ return Guide
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="61">
+          <Item class="ModuleScript" referent="67">
             <Properties>
               <string name="Name">VehicleController</string>
               <string name="Source"><![CDATA[-- Arcade vehicle physics for the local driver. The server hands network
@@ -12195,7 +13668,7 @@ return VehicleController
             </Properties>
           </Item>
         </Item>
-        <Item class="LocalScript" referent="62">
+        <Item class="LocalScript" referent="68">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[-- DUBAI SHEIKH TYCOON - client bootstrap.
@@ -12212,10 +13685,13 @@ local Requests = require(Client.UI.Requests)
 local VehicleController = require(Client.Controllers.VehicleController)
 local Effects = require(Client.Controllers.Effects)
 local Guide = require(Client.Controllers.Guide)
+local Graphics = require(Client.Controllers.Graphics)
+local AmbientLife = require(Client.Controllers.AmbientLife)
 local ChatTags = require(Client.Controllers.ChatTags)
 
 State.init()
 Scale.init()
+Graphics.init()
 Window.init()
 for _, panel in ipairs(Client.UI.Panels:GetChildren()) do
 	if panel:IsA("ModuleScript") then
@@ -12232,6 +13708,7 @@ Requests.init()
 VehicleController.init()
 Effects.init()
 Guide.init()
+AmbientLife.init()
 pcall(ChatTags.init)
 
 -- World prompts that open menus (shops, exchange, HQ ...)
@@ -12250,7 +13727,7 @@ print("[DubaiSheikhTycoon] Client ready")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="63">
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">State</string>
             <string name="Source"><![CDATA[-- Client-side store for the latest player snapshot and global state, plus a
@@ -12335,11 +13812,249 @@ return State
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="64">
+        <Item class="Folder" referent="70">
           <Properties>
             <string name="Name">UI</string>
           </Properties>
-          <Item class="ModuleScript" referent="65">
+          <Item class="ModuleScript" referent="71">
+            <Properties>
+              <string name="Name">ClickButton</string>
+              <string name="Source"><![CDATA[-- The big EXTRACT OIL button: every click is sent to the server, which
+-- credits the money (rate-limited). The client shows instant feedback:
+-- floating "+$10" text, a drill animation, oil splashes and a sound.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clicker = require(Shared.Config.Clicker)
+local Format = require(Shared.Format)
+local Remotes = require(Shared.Remotes)
+
+local Theme = require(script.Parent.Theme)
+local Kit = require(script.Parent.Kit)
+local Scale = require(script.Parent.Scale)
+local Window = require(script.Parent.Window)
+local State = require(script.Parent.Parent.State)
+
+local ClickButton = {}
+
+local player = Players.LocalPlayer
+local ClickEvent = Remotes.event("Click")
+
+local root, button, valueLabel, badgeLabel, drill, buttonScale, popups
+local tokens = Clicker.BURST
+local lastTokenAt = os.clock()
+
+local function popup(text: string, color: Color3, size: number)
+	local label = Kit.text(popups, text, size, color, Theme.black, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5 + (math.random() - 0.5) * 0.5, 0, 0.55, 0),
+		Size = UDim2.fromOffset(200, size + 6),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.35,
+		ZIndex = 5,
+	})
+	TweenService:Create(label, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = label.Position - UDim2.fromOffset(0, 90),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	task.delay(0.95, function()
+		label:Destroy()
+	end)
+end
+
+local function splash()
+	for _ = 1, 6 do
+		local drop = Kit.frame(popups, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.55),
+			Size = UDim2.fromOffset(9, 9),
+			BackgroundColor3 = Color3.fromRGB(30, 20, 12),
+			ZIndex = 4,
+		})
+		Kit.corner(drop, 5)
+		local angle = math.random() * math.pi - math.pi
+		local dist = math.random(40, 80)
+		TweenService:Create(drop, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {
+			Position = UDim2.new(0.5, math.cos(angle) * dist, 0.55, math.sin(angle) * dist),
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(4, 4),
+		}):Play()
+		task.delay(0.55, function()
+			drop:Destroy()
+		end)
+	end
+end
+
+local function drillAnimation()
+	drill.Position = UDim2.new(0, 34, 0.5, 6)
+	TweenService:Create(drill, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Position = UDim2.new(0, 34, 0.5, 0) }):Play()
+	drill.Rotation = math.random(-12, 12)
+end
+
+function ClickButton.click()
+	if not State.ready() then
+		return
+	end
+	-- mirror the server's rate limit so we never show money that isn't credited
+	local now = os.clock()
+	tokens = math.min(Clicker.BURST, tokens + (now - lastTokenAt) * Clicker.MAX_CPS)
+	lastTokenAt = now
+	if tokens < 1 then
+		return
+	end
+	tokens -= 1
+	ClickEvent:FireServer()
+	local value = State.calc.clicker and State.calc.clicker.value or 10
+	popup("+" .. Format.money(value), Theme.green, 24)
+	splash()
+	drillAnimation()
+	buttonScale.Scale = 0.92
+	TweenService:Create(buttonScale, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	if Kit.clickSound then
+		Kit.clickSound()
+	end
+end
+
+function ClickButton.pumpPayout(amount: number)
+	if popups then
+		popup("⛽ +" .. Format.money(amount), Theme.gold, 18)
+	end
+end
+
+local function update()
+	local calc = State.calc
+	if not calc or not calc.clicker then
+		return
+	end
+	local c = calc.clicker
+	valueLabel.Text = "+" .. Format.money(c.value) .. " per click" .. (c.mult > 1 and string.format("  (x%g)", math.floor(c.mult * 10) / 10) or "")
+	local parts = {}
+	local data = State.data
+	local active = data.clicker.active
+	if active.id ~= "" and active.endsAt > State.now() then
+		local def = Clicker.BoostById[active.id]
+		table.insert(parts, "⚡ " .. def.name .. " " .. Format.time(active.endsAt - State.now()))
+	end
+	if c.event then
+		table.insert(parts, "💸 DOUBLE MONEY")
+	end
+	if c.vip then
+		table.insert(parts, "👑 VIP")
+	end
+	badgeLabel.Text = table.concat(parts, "   ")
+	badgeLabel.Visible = #parts > 0
+end
+
+function ClickButton.init(parentGui: ScreenGui)
+	root = Kit.frame(parentGui, {
+		Name = "ExtractOil",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(330, 112),
+		BackgroundTransparency = 1,
+	})
+	Scale.attach(root)
+	popups = Kit.frame(root, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), ZIndex = 4 })
+
+	badgeLabel = Kit.text(root, "", 14, Theme.goldBright, Theme.black, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -2),
+		Size = UDim2.new(1, 0, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.4,
+		Visible = false,
+	})
+
+	button = Kit.new("TextButton", {
+		Name = "ExtractButton",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.new(1, -66, 1, -16),
+		Position = UDim2.fromOffset(0, 8),
+		Parent = root,
+	})
+	Kit.corner(button, 18)
+	Kit.new("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(44, 38, 28), Color3.fromRGB(8, 8, 9)),
+		Rotation = 90,
+		Parent = button,
+	})
+	local edge = Kit.stroke(button, Theme.gold, 2.5, 0)
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 30, Parent = edge })
+	buttonScale = Kit.new("UIScale", { Parent = button })
+
+	drill = Kit.text(button, "🛢️", 34, Theme.text, Theme.bold, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 34, 0.5, 0),
+		Size = UDim2.fromOffset(50, 50),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local title = Kit.text(button, "EXTRACT OIL", 26, Theme.gold, Theme.black, {
+		Position = UDim2.new(0, 66, 0, 10),
+		Size = UDim2.new(1, -74, 0, 32),
+	})
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 90, Parent = title })
+	valueLabel = Kit.text(button, "+$10 per click", 15, Theme.green, Theme.bold, {
+		Position = UDim2.new(0, 66, 0, 44),
+		Size = UDim2.new(1, -74, 0, 20),
+	})
+	Kit.text(button, "Tap fast · C / R2", 11, Theme.dim, Theme.bold, {
+		Position = UDim2.new(0, 66, 1, -22),
+		Size = UDim2.new(1, -74, 0, 16),
+	})
+	button.Activated:Connect(ClickButton.click)
+
+	local upgrades = Kit.button(root, "⬆\nUpgrades", {
+		size = UDim2.new(0, 58, 1, -16),
+		textSize = 13,
+		onClick = function()
+			Window.open("clicker")
+		end,
+	})
+	upgrades.AnchorPoint = Vector2.new(1, 0)
+	upgrades.Position = UDim2.new(1, 0, 0, 8)
+
+	-- keyboard (C) and gamepad (R2) clicking when on foot
+	ContextActionService:BindAction("DSTExtractOil", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and root.Visible and not Window.isOpen() then
+			ClickButton.click()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.C, Enum.KeyCode.ButtonR2)
+
+	-- hide while driving (the vehicle HUD uses this space)
+	local function watchCharacter(character: Model)
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.Seated:Connect(function(active)
+			root.Visible = not active
+		end)
+		root.Visible = true
+	end
+	if player.Character then
+		task.spawn(watchCharacter, player.Character)
+	end
+	player.CharacterAdded:Connect(watchCharacter)
+
+	State.Changed:Connect(update)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			update()
+		end
+	end)
+end
+
+return ClickButton
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="72">
             <Properties>
               <string name="Name">HUD</string>
               <string name="Source"><![CDATA[-- Always-on HUD: cash & rank, oil price ticker, storage gauge, menu grid,
@@ -12359,6 +14074,7 @@ local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Scale = require(script.Parent.Scale)
 local Window = require(script.Parent.Window)
+local ClickButton = require(script.Parent.ClickButton)
 local State = require(script.Parent.Parent.State)
 
 local HUD = {}
@@ -12378,6 +14094,9 @@ local MENU = {
 	{ id = "goals", icon = "🎯", label = "Goals", key = Enum.KeyCode.Seven },
 	{ id = "leaderboard", icon = "🏆", label = "Leaders", key = Enum.KeyCode.Eight },
 	{ id = "travel", icon = "🗺️", label = "Travel", key = Enum.KeyCode.Nine },
+	{ id = "clicker", icon = "⛏️", label = "Oil Rush", key = Enum.KeyCode.Zero },
+	{ id = "dashboard", icon = "📊", label = "Dashboard", key = Enum.KeyCode.Minus },
+	{ id = "settings", icon = "⚙️", label = "Settings", key = Enum.KeyCode.Equals },
 }
 
 local function panel(name: string, size: Vector2, anchor: Vector2, position: UDim2)
@@ -12386,11 +14105,13 @@ local function panel(name: string, size: Vector2, anchor: Vector2, position: UDi
 		Size = UDim2.fromOffset(size.X, size.Y),
 		AnchorPoint = anchor,
 		Position = position,
-		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.12,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.08,
 	})
 	Kit.corner(f, 12)
-	Kit.stroke(f, Theme.gold, 1, 0.55)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = f })
+	local edge = Kit.stroke(f, Theme.gold, 1.2, 0.35)
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 45, Parent = edge })
 	Scale.attach(f)
 	return f
 end
@@ -12405,9 +14126,11 @@ function HUD.toast(text: string, kind: string?)
 		Size = UDim2.fromOffset(460, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0.04,
 		LayoutOrder = -math.floor(os.clock() * 100),
 	})
+	local slide = Kit.new("UIScale", { Scale = 0.85, Parent = t })
+	TweenService:Create(slide, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	Kit.corner(t, 10)
 	Kit.stroke(t, color, 2, 0.1)
 	Kit.pad(t, 12, 8)
@@ -12448,13 +14171,14 @@ local function widget(name: string, order: number)
 		Name = name,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.12,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.1,
 		LayoutOrder = order,
 		Visible = false,
 	})
 	Kit.corner(w, 10)
-	Kit.stroke(w, Theme.gold, 1, 0.55)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = w })
+	Kit.stroke(w, Theme.gold, 1, 0.5)
 	Kit.pad(w, 10, 8)
 	Kit.list(w, 4)
 	local title = Kit.text(w, "", 15, Theme.gold, Theme.black, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 20) })
@@ -12482,8 +14206,10 @@ function HUD.init()
 	-- Money & rank (top-left)
 	local money = panel("Money", Vector2.new(300, 104), Vector2.new(0, 0), UDim2.fromOffset(10, 8))
 	Kit.pad(money, 12, 8)
-	refs.cash = Kit.text(money, "$0", 30, Theme.gold, Theme.black, { Size = UDim2.new(1, 0, 0, 32), TextScaled = true })
-	Kit.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = refs.cash })
+	refs.cash = Kit.text(money, "$0", 28, Theme.gold, Theme.numbers, { Size = UDim2.new(1, 0, 0, 32), TextScaled = true })
+	Kit.new("UITextSizeConstraint", { MaxTextSize = 28, Parent = refs.cash })
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 90, Parent = refs.cash })
+	refs.cashScale = Kit.new("UIScale", { Parent = refs.cash })
 	refs.income = Kit.text(money, "", 14, Theme.green, Theme.bold, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 18) })
 	refs.rank = Kit.text(money, "", 14, Theme.text, Theme.bold, { Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 18) })
 	local bar, setBar = Kit.bar(money, UDim2.new(1, 0, 0, 10), Theme.gold)
@@ -12525,7 +14251,7 @@ function HUD.init()
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 10),
-		Size = UDim2.fromOffset(3 * 70 + 2 * 6, 3 * 66 + 2 * 6),
+		Size = UDim2.fromOffset(4 * 70 + 3 * 6, 3 * 66 + 2 * 6),
 	})
 	Scale.attach(menu)
 	Kit.new("UIGridLayout", {
@@ -12539,13 +14265,16 @@ function HUD.init()
 			Name = item.id,
 			Text = "",
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.panel,
-			BackgroundTransparency = 0.1,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.08,
 			LayoutOrder = i,
 			Parent = menu,
 		})
 		Kit.corner(b, 12)
-		Kit.stroke(b, Theme.gold, 1, 0.5)
+		local grad = Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = b })
+		local edge = Kit.stroke(b, Theme.gold, 1.2, 0.45)
+		Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 45, Parent = edge })
+		local bScale = Kit.new("UIScale", { Parent = b })
 		Kit.text(b, item.icon, 28, Theme.text, Theme.bold, {
 			Size = UDim2.new(1, 0, 0, 36),
 			Position = UDim2.fromOffset(0, 4),
@@ -12566,12 +14295,16 @@ function HUD.init()
 		})
 		Kit.corner(badge, 7)
 		b.MouseEnter:Connect(function()
-			b.BackgroundColor3 = Theme.cardHover
+			grad.Color = ColorSequence.new(Color3.fromRGB(70, 60, 40), Color3.fromRGB(24, 22, 18))
+			TweenService:Create(bScale, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
 		end)
 		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = Theme.panel
+			grad.Color = Theme.panelSequence
+			TweenService:Create(bScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 		end)
 		b.Activated:Connect(function()
+			bScale.Scale = 0.9
+			TweenService:Create(bScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 			Window.open(item.id)
 		end)
 		menuButtons[item.id] = { button = b, badge = badge }
@@ -12628,6 +14361,8 @@ function HUD.init()
 	Scale.Changed:Connect(place)
 	place()
 
+	ClickButton.init(gui)
+
 	-- Shortcuts: number keys (keyboard), ButtonY focuses the menu (gamepad)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or UserInputService:GetFocusedTextBox() then
@@ -12649,6 +14384,27 @@ function HUD.init()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.ButtonY)
 
+	-- rolling money counter
+	local shown = 0
+	local lastTarget = 0
+	game:GetService("RunService").RenderStepped:Connect(function(dt)
+		local target = HUD.targetCash
+		if not target then
+			return
+		end
+		if math.abs(target - shown) < 0.5 or math.abs(target - shown) > math.max(1e6, target * 10) then
+			shown = target
+		else
+			shown += (target - shown) * math.min(1, dt * 9)
+		end
+		refs.cash.Text = Format.money(shown)
+		if target > lastTarget * 1.0005 + 1 and lastTarget > 0 then
+			refs.cashScale.Scale = 1.08
+			TweenService:Create(refs.cashScale, TweenInfo.new(0.25), { Scale = 1 }):Play()
+		end
+		lastTarget = target
+	end)
+
 	State.Notify:Connect(HUD.toast)
 	State.Changed:Connect(HUD.update)
 	State.GlobalChanged:Connect(HUD.updateGlobal)
@@ -12666,7 +14422,7 @@ function HUD.update()
 	if not data then
 		return
 	end
-	refs.cash.Text = Format.money(data.cash)
+	HUD.targetCash = data.cash
 	refs.income.Text = string.format("+%s/s  ·  Net worth %s", Format.short(calc.income), Format.money(calc.netWorth))
 	local rank = Ranks.get(data.rank)
 	local nextRank = Ranks.List[data.rank + 1]
@@ -12796,7 +14552,7 @@ return HUD
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="66">
+          <Item class="ModuleScript" referent="73">
             <Properties>
               <string name="Name">Kit</string>
               <string name="Source"><![CDATA[-- UI building blocks used by the HUD and every panel.
@@ -12913,6 +14669,45 @@ local function getSelectionImage()
 	return selectionImage
 end
 
+-- Applies the visual state of a button (gold sheen, dark lacquer or disabled)
+local function styleButton(b: TextButton)
+	local color = b:GetAttribute("BaseColor") :: Color3
+	local enabled = b:GetAttribute("Enabled")
+	local sheen = b:FindFirstChild("Sheen") :: UIGradient?
+	local edge = b:FindFirstChild("Edge") :: UIStroke?
+	if not enabled then
+		b.BackgroundColor3 = Theme.disabled
+		b.TextColor3 = Theme.muted
+		if sheen then
+			sheen.Enabled = false
+		end
+		if edge then
+			edge.Color = Theme.stroke
+			edge.Transparency = 0.5
+		end
+	elseif color == Theme.gold then
+		b.BackgroundColor3 = Color3.new(1, 1, 1)
+		b.TextColor3 = Color3.fromRGB(30, 22, 6)
+		if sheen then
+			sheen.Enabled = true
+		end
+		if edge then
+			edge.Color = Theme.goldBright
+			edge.Transparency = 0.2
+		end
+	else
+		b.BackgroundColor3 = color
+		b.TextColor3 = Theme.text
+		if sheen then
+			sheen.Enabled = false
+		end
+		if edge then
+			edge.Color = Theme.gold
+			edge.Transparency = 0.65
+		end
+	end
+end
+
 -- Button with hover/press feedback. opts: color, textColor, size, textSize,
 -- font, onClick, layoutOrder, name
 function Kit.button(parent: Instance?, text: string, opts)
@@ -12923,7 +14718,7 @@ function Kit.button(parent: Instance?, text: string, opts)
 		Text = text,
 		AutoButtonColor = false,
 		BackgroundColor3 = color,
-		TextColor3 = opts.textColor or (color == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text),
+		TextColor3 = opts.textColor or Theme.text,
 		Font = opts.font or Theme.bold,
 		TextSize = opts.textSize or 16,
 		TextWrapped = true,
@@ -12934,17 +14729,24 @@ function Kit.button(parent: Instance?, text: string, opts)
 		SelectionImageObject = getSelectionImage(),
 	})
 	Kit.corner(b, 8)
+	local sheen = Kit.new("UIGradient", { Name = "Sheen", Color = Theme.goldSequence, Rotation = 90, Parent = b })
+	sheen.Enabled = false
+	local edge = Kit.stroke(b, Theme.gold, 1, 0.6)
+	edge.Name = "Edge"
 	b:SetAttribute("BaseColor", color)
 	b:SetAttribute("Enabled", true)
+	styleButton(b)
+	if opts.textColor then
+		b.TextColor3 = opts.textColor
+	end
+	local scale = Kit.new("UIScale", { Parent = b })
 	b.MouseEnter:Connect(function()
 		if b:GetAttribute("Enabled") then
-			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = (b:GetAttribute("BaseColor") :: Color3):Lerp(Color3.new(1, 1, 1), 0.15) }):Play()
+			TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1.04 }):Play()
 		end
 	end)
 	b.MouseLeave:Connect(function()
-		if b:GetAttribute("Enabled") then
-			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = b:GetAttribute("BaseColor") }):Play()
-		end
+		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 	end)
 	local busy = false
 	b.Activated:Connect(function()
@@ -12952,9 +14754,8 @@ function Kit.button(parent: Instance?, text: string, opts)
 			return
 		end
 		busy = true
-		local scale = b:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = b })
-		scale.Scale = 0.94
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		scale.Scale = 0.93
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		if Kit.clickSound then
 			Kit.clickSound()
 		end
@@ -12974,19 +14775,11 @@ function Kit.setButton(b: TextButton, text: string?, enabled: boolean?, color: C
 	end
 	if color then
 		b:SetAttribute("BaseColor", color)
-		b.TextColor3 = color == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text
 	end
 	if enabled ~= nil then
 		b:SetAttribute("Enabled", enabled)
 	end
-	local on = b:GetAttribute("Enabled")
-	b.BackgroundColor3 = on and (b:GetAttribute("BaseColor") :: Color3) or Theme.disabled
-	if not on then
-		b.TextColor3 = Theme.muted
-	elseif not color then
-		local base = b:GetAttribute("BaseColor") :: Color3
-		b.TextColor3 = base == Theme.gold and Color3.fromRGB(30, 22, 6) or Theme.text
-	end
+	styleButton(b)
 end
 
 function Kit.card(parent: Instance?, height: number?, props)
@@ -13000,7 +14793,9 @@ function Kit.card(parent: Instance?, height: number?, props)
 		end
 	end
 	Kit.corner(c)
-	Kit.stroke(c, Theme.stroke, 1, 0.4)
+	Kit.stroke(c, Theme.stroke, 1, 0.35)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = c })
+	c.BackgroundColor3 = Color3.new(1, 1, 1)
 	return c
 end
 
@@ -13156,11 +14951,11 @@ return Kit
 ]]></string>
             </Properties>
           </Item>
-          <Item class="Folder" referent="67">
+          <Item class="Folder" referent="74">
             <Properties>
               <string name="Name">Panels</string>
             </Properties>
-            <Item class="ModuleScript" referent="68">
+            <Item class="ModuleScript" referent="75">
               <Properties>
                 <string name="Name">Assets</string>
                 <string name="Source"><![CDATA[-- My Garage & Estates: spawn owned vehicles, paint them, sell them, and
@@ -13432,7 +15227,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="69">
+            <Item class="ModuleScript" referent="76">
               <Properties>
                 <string name="Name">Business</string>
                 <string name="Source"><![CDATA[-- Business Empire panel: buy and upgrade businesses.
@@ -13569,7 +15364,422 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="70">
+            <Item class="ModuleScript" referent="77">
+              <Properties>
+                <string name="Name">Clicker</string>
+                <string name="Source"><![CDATA[-- Oil Rush panel: click power upgrades, automatic extractors, money
+-- boosts & VIP, and achievements.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Clicker = require(Shared.Config.Clicker)
+local Achievements = require(Shared.Config.Achievements)
+local Ranks = require(Shared.Config.Ranks)
+local Format = require(Shared.Format)
+
+local UI = script.Parent.Parent
+local Theme = require(UI.Theme)
+local Kit = require(UI.Kit)
+local Window = require(UI.Window)
+local State = require(UI.Parent.State)
+
+local function buildPower(container)
+	local scroll = Kit.scroll(container)
+	local stats = Kit.stats(scroll, 3, 0)
+	local upgrade = Kit.item(scroll, {
+		order = 1,
+		icon = "⛏️",
+		title = "Click Power",
+		button = "Upgrade",
+		height = 96,
+		onClick = function()
+			State.act("ClickUpgrade")
+		end,
+	})
+	Kit.header(scroll, "📈 Click levels", 2)
+	local rows = {}
+	for i, level in ipairs(Clicker.Levels) do
+		rows[i] = Kit.item(scroll, {
+			order = 2 + i,
+			icon = i <= 3 and "🛢️" or (i <= 5 and "💰" or "💎"),
+			title = "Level " .. i .. " · " .. Format.money(level.value) .. " per click",
+			desc = level.cost > 0 and ("Upgrade price " .. Format.money(level.cost)) or "Starting level",
+			buttons = 0,
+			height = 64,
+		})
+	end
+	Kit.header(scroll, "✖️ Multiplier rules", 20)
+	Kit.text(scroll, table.concat({
+		"• Money boosts (2x / 5x / 10x): only one runs at a time - the strongest wins, the same boost extends its timer (max 1 hour).",
+		string.format("• VIP: x%g click & pump income and +%d%% on ALL income. Unlocked by owning Personal Security (Luxury Shop → Services).", Clicker.VIP_MULT, Clicker.VIP_INCOME_BONUS * 100),
+		string.format("• 💸 Double Money Rush events: x%d for everyone on the server.", Clicker.EVENT_MULT),
+		string.format("• Total click & pump multiplier is capped at x%d.", Clicker.MAX_MULT),
+		string.format("• The server counts up to %d clicks per second - auto-clickers gain nothing extra.", Clicker.MAX_CPS),
+	}, "\n"), 14, Theme.text, Theme.font, { LayoutOrder = 21, AutomaticSize = Enum.AutomaticSize.Y })
+	return function()
+		local data, calc = State.data, State.calc
+		if not data or not calc.clicker then
+			return
+		end
+		local c = calc.clicker
+		stats[1].caption.Text = "PER CLICK"
+		stats[1].value.Text = Format.money(c.value)
+		stats[2].caption.Text = "MULTIPLIER"
+		stats[2].value.Text = string.format("x%g", math.floor(c.mult * 10) / 10)
+		stats[3].caption.Text = "TOTAL CLICKS"
+		stats[3].value.Text = Format.comma(data.clicker.clicks)
+		local level = data.clicker.level
+		upgrade.title.Text = "Click Power · Level " .. level .. "/" .. #Clicker.Levels
+		if c.nextCost then
+			upgrade.desc.Text = string.format("Next level: %s per click (now %s before multipliers)", Format.money(c.nextValue), Format.money(c.baseValue))
+			upgrade.info.Text = "Upgrade price " .. Format.money(c.nextCost)
+			Kit.setButton(upgrade.button, "Upgrade " .. Format.money(c.nextCost), data.cash >= c.nextCost)
+		else
+			upgrade.desc.Text = "Maximum click power reached!"
+			upgrade.info.Text = Format.money(c.baseValue) .. " per click"
+			Kit.setButton(upgrade.button, "MAX", false)
+		end
+		for i, row in ipairs(rows) do
+			row.info.Text = i < level and "✅ Unlocked" or (i == level and "⭐ Current" or "🔒")
+			row.info.TextColor3 = i <= level and Theme.green or Theme.muted
+		end
+	end
+end
+
+local function buildExtractors(container)
+	local scroll = Kit.scroll(container)
+	local stats = Kit.stats(scroll, 3, 0)
+	local cards = {}
+	for i, e in ipairs(Clicker.Extractors) do
+		cards[e.id] = Kit.item(scroll, {
+			order = i,
+			icon = e.icon,
+			title = e.name,
+			desc = string.format("Earns %s every %d seconds automatically, wherever you are.", Format.money(e.income), Clicker.PAYOUT_INTERVAL),
+			button = "Buy",
+			onClick = function()
+				State.act("BuyExtractor", { id = e.id })
+			end,
+		})
+	end
+	Kit.text(scroll, "💤 Extractors keep pumping while you drive, fly or sail. They only earn offline after you hire a Manager (Oil Empire → Staff).", 13, Theme.muted, Theme.font, {
+		LayoutOrder = 20,
+		Size = UDim2.new(1, 0, 0, 36),
+	})
+	return function()
+		local data, calc = State.data, State.calc
+		if not data or not calc.clicker then
+			return
+		end
+		local total = 0
+		for _, e in ipairs(Clicker.Extractors) do
+			total += data.clicker.extractors[e.id] or 0
+		end
+		stats[1].caption.Text = "EVERY 5 SECONDS"
+		stats[1].value.Text = Format.money(calc.clicker.extractorIncome)
+		stats[2].caption.Text = "PER MINUTE"
+		stats[2].value.Text = Format.money(calc.clicker.extractorIncome * 12)
+		stats[3].caption.Text = "EXTRACTORS"
+		stats[3].value.Text = tostring(total)
+		for _, e in ipairs(Clicker.Extractors) do
+			local card = cards[e.id]
+			local owned = data.clicker.extractors[e.id] or 0
+			card.info.Text = string.format("Owned %d/%d · %s every 5s", owned, e.max, Format.money(owned * e.income * calc.clicker.mult))
+			if data.rank < e.rank then
+				Kit.setButton(card.button, "Rank: " .. Ranks.get(e.rank).name, false)
+			elseif owned >= e.max then
+				Kit.setButton(card.button, "Maxed", false)
+			else
+				local cost = Clicker.extractorCost(e.id, owned)
+				Kit.setButton(card.button, "Buy " .. Format.money(cost), data.cash >= cost)
+			end
+		end
+	end
+end
+
+local function buildBoosts(container)
+	local scroll = Kit.scroll(container)
+	local active = Kit.item(scroll, { order = 0, icon = "⚡", title = "", buttons = 0, height = 74 })
+	local cards = {}
+	for i, b in ipairs(Clicker.Boosts) do
+		local card = Kit.item(scroll, {
+			order = i,
+			icon = "⚡",
+			title = b.name .. " · " .. Format.time(b.duration),
+			desc = string.format("Multiplies click & extractor income by %d for %s.", b.mult, Format.time(b.duration)),
+			button = "Activate",
+			button2 = "Buy",
+			onClick = function()
+				State.act("ActivateBoost", { id = b.id })
+			end,
+			onClick2 = function()
+				State.act("BuyBoost", { id = b.id })
+			end,
+		})
+		card.title.TextColor3 = b.color
+		cards[b.id] = card
+	end
+	Kit.header(scroll, "👑 VIP", 10)
+	local vip = Kit.item(scroll, {
+		order = 11,
+		icon = "👑",
+		title = "VIP Earnings Boost",
+		desc = string.format("x%g click & pump income and +%d%% on all income.", Clicker.VIP_MULT, Clicker.VIP_INCOME_BONUS * 100),
+		button = "Get VIP",
+		onClick = function()
+			if Clicker.VIP_GAMEPASS_ID > 0 then
+				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, Clicker.VIP_GAMEPASS_ID)
+			else
+				Window.open("shop", "services")
+			end
+		end,
+	})
+	Kit.text(scroll, "Boosts also come from achievements, the daily login streak (days 3, 5 and 7) and missions. Buying a boost costs a few minutes of your click & pump income.", 13, Theme.muted, Theme.font, {
+		LayoutOrder = 20,
+		Size = UDim2.new(1, 0, 0, 36),
+	})
+	return function()
+		local data, calc = State.data, State.calc
+		if not data or not calc.clicker then
+			return
+		end
+		local a = data.clicker.active
+		local now = State.now()
+		if a.id ~= "" and a.endsAt > now then
+			local def = Clicker.BoostById[a.id]
+			active.title.Text = "⚡ " .. def.name .. " is running!"
+			active.desc.Text = "Time left: " .. Format.time(a.endsAt - now)
+		else
+			active.title.Text = "No boost running"
+			active.desc.Text = "Activate one below to multiply your click & pump income."
+		end
+		active.info.Text = string.format("Current total multiplier: x%g", math.floor(calc.clicker.mult * 10) / 10)
+		for _, b in ipairs(Clicker.Boosts) do
+			local card = cards[b.id]
+			local count = data.clicker.boosts[b.id] or 0
+			local price = calc.clicker.boostPrices[b.id] or 0
+			card.info.Text = "In inventory: " .. count .. " · price " .. Format.money(price)
+			Kit.setButton(card.button, "Activate (" .. count .. ")", count > 0)
+			Kit.setButton(card.button2, "Buy " .. Format.money(price), data.cash >= price, Theme.cardHover)
+		end
+		if calc.clicker.vip then
+			vip.info.Text = "✅ VIP active"
+			Kit.setButton(vip.button, "VIP ✓", false)
+		else
+			vip.info.Text = Clicker.VIP_GAMEPASS_ID > 0 and "Buy the VIP pass or own Personal Security" or "Own Personal Security to become VIP"
+			Kit.setButton(vip.button, Clicker.VIP_GAMEPASS_ID > 0 and "Get VIP Pass" or "Shop Security", true)
+		end
+	end
+end
+
+local function buildAchievements(container)
+	local scroll = Kit.scroll(container)
+	local header = Kit.header(scroll, "", 0)
+	local cards = {}
+	for i, a in ipairs(Achievements.List) do
+		local parts = {}
+		local r = a.reward
+		if r.cash then
+			table.insert(parts, Format.money(r.cash))
+		end
+		if r.minutes then
+			table.insert(parts, r.minutes .. " min of income")
+		end
+		for id, n in pairs(r.boosts or {}) do
+			table.insert(parts, n .. "x " .. Clicker.BoostById[id].name)
+		end
+		cards[a.id] = Kit.item(scroll, {
+			order = i,
+			icon = a.icon,
+			title = a.name,
+			desc = a.desc,
+			info = "Reward: " .. table.concat(parts, " + "),
+			buttons = 0,
+			height = 80,
+		})
+	end
+	return function()
+		local data = State.data
+		if not data then
+			return
+		end
+		local done = 0
+		for _, a in ipairs(Achievements.List) do
+			local unlocked = data.achievements[a.id] == true
+			if unlocked then
+				done += 1
+			end
+			local card = cards[a.id]
+			card.title.Text = (unlocked and "✅ " or "🔒 ") .. a.name
+			card.title.TextColor3 = unlocked and Theme.gold or Theme.text
+		end
+		header.Text = string.format("🏆 Achievements · %d / %d unlocked", done, #Achievements.List)
+	end
+end
+
+return {
+	id = "clicker",
+	title = "Oil Rush",
+	icon = "⛏️",
+	tabs = {
+		{ id = "power", label = "Click Power", build = buildPower },
+		{ id = "extractors", label = "Auto Extractors", build = buildExtractors },
+		{ id = "boosts", label = "Boosts & VIP", build = buildBoosts },
+		{ id = "achievements", label = "Achievements", build = buildAchievements },
+	},
+}
+]]></string>
+              </Properties>
+            </Item>
+            <Item class="ModuleScript" referent="78">
+              <Properties>
+                <string name="Name">Dashboard</string>
+                <string name="Source"><![CDATA[-- Empire Dashboard: one screen with net worth, income mix, oil production
+-- pipeline, assets and rank progress.
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ranks = require(Shared.Config.Ranks)
+local Format = require(Shared.Format)
+
+local UI = script.Parent.Parent
+local Theme = require(UI.Theme)
+local Kit = require(UI.Kit)
+local State = require(UI.Parent.State)
+
+local SOURCE_COLORS = {
+	["crude sales"] = Color3.fromRGB(160, 120, 80),
+	["refined sales"] = Color3.fromRGB(240, 190, 90),
+	["contracts"] = Color3.fromRGB(110, 180, 255),
+	["weekly contracts"] = Color3.fromRGB(90, 140, 230),
+	["businesses"] = Color3.fromRGB(180, 125, 255),
+	["clicking"] = Color3.fromRGB(80, 215, 130),
+	["auto extractors"] = Color3.fromRGB(60, 190, 160),
+}
+
+local function buildOverview(container)
+	local scroll = Kit.scroll(container)
+	local top = Kit.stats(scroll, 4, 0)
+	local mid = Kit.stats(scroll, 4, 1)
+
+	-- rank progress
+	local rankCard = Kit.card(scroll, 70, { LayoutOrder = 2 })
+	Kit.pad(rankCard, 12, 8)
+	local rankText = Kit.text(rankCard, "", 16, Theme.gold, Theme.black, { Size = UDim2.new(1, 0, 0, 22) })
+	local rankBar, setRank = Kit.bar(rankCard, UDim2.new(1, 0, 0, 14), Theme.gold)
+	rankBar.Position = UDim2.fromOffset(0, 30)
+
+	-- income mix bars
+	Kit.header(scroll, "💰 Revenue mix this session", 3)
+	local mix = Kit.frame(scroll, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 4 })
+	Kit.list(mix, 6)
+	local rows = {}
+
+	-- production pipeline
+	Kit.header(scroll, "🛢️ Oil pipeline", 5)
+	local pipe = Kit.stats(scroll, 4, 6)
+
+	return function()
+		local data, calc = State.data, State.calc
+		if not data then
+			return
+		end
+		top[1].caption.Text = "NET WORTH"
+		top[1].value.Text = Format.money(calc.netWorth)
+		top[2].caption.Text = "CASH"
+		top[2].value.Text = Format.money(data.cash)
+		top[3].caption.Text = "INCOME / SEC"
+		top[3].value.Text = Format.money(calc.income)
+		top[4].caption.Text = "PROFIT / MIN"
+		local l = calc.ledger
+		local perMin = (l.recentIncome - l.recentExpense) / l.recentMinutes
+		top[4].value.Text = Format.money(perMin)
+		top[4].value.TextColor3 = perMin >= 0 and Theme.green or Theme.red
+
+		local vehicles, properties, businesses = 0, 0, 0
+		for _ in pairs(data.vehicles) do
+			vehicles += 1
+		end
+		for _ in pairs(data.properties) do
+			properties += 1
+		end
+		for _, lv in pairs(data.businesses) do
+			if lv > 0 then
+				businesses += 1
+			end
+		end
+		mid[1].caption.Text = "BUSINESSES"
+		mid[1].value.Text = businesses .. " · " .. Format.money(calc.businessIncome) .. "/s"
+		mid[2].caption.Text = "VEHICLES"
+		mid[2].value.Text = tostring(vehicles)
+		mid[3].caption.Text = "PROPERTIES"
+		mid[3].value.Text = tostring(properties)
+		mid[4].caption.Text = "CLICK / PUMPS"
+		mid[4].value.Text = calc.clicker and (Format.money(calc.clicker.value) .. " · " .. Format.money(calc.clicker.extractorIncome / 5) .. "/s") or "-"
+
+		local rank = Ranks.get(data.rank)
+		local nextRank = Ranks.List[data.rank + 1]
+		if nextRank then
+			rankText.Text = string.format("%s %s → %s %s  (%s / %s)", rank.icon, rank.name, nextRank.icon, nextRank.name, Format.money(calc.netWorth), Format.money(nextRank.netWorth))
+			setRank((calc.netWorth - rank.netWorth) / (nextRank.netWorth - rank.netWorth), rank.color)
+		else
+			rankText.Text = "👑 Dubai Royalty - the very top!"
+			setRank(1, rank.color)
+		end
+
+		-- revenue mix
+		local list, total = {}, 0
+		for source, amount in pairs(l.income) do
+			if source ~= "deposit refunds" then
+				table.insert(list, { source, amount })
+				total += amount
+			end
+		end
+		table.sort(list, function(a, b)
+			return a[2] > b[2]
+		end)
+		for i, entry in ipairs(list) do
+			local row = rows[i]
+			if not row then
+				local f = Kit.frame(mix, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = i })
+				local label = Kit.text(f, "", 14, Theme.text, Theme.bold, { Size = UDim2.new(0.34, 0, 1, 0) })
+				local bar, set = Kit.bar(f, UDim2.new(0.66, 0, 0, 12), Theme.gold)
+				bar.Position = UDim2.new(0.34, 0, 0.5, -6)
+				row = { frame = f, label = label, set = set }
+				rows[i] = row
+			end
+			row.frame.Visible = true
+			row.label.Text = string.format("%s  %s", entry[1], Format.money(entry[2]))
+			row.set(entry[2] / math.max(1, total), SOURCE_COLORS[entry[1]] or Theme.gold)
+		end
+		for i = #list + 1, #rows do
+			rows[i].frame.Visible = false
+		end
+
+		pipe[1].caption.Text = "EXTRACTION"
+		pipe[1].value.Text = Format.short(calc.production) .. " bbl/s"
+		pipe[2].caption.Text = "REFINING"
+		pipe[2].value.Text = Format.short(calc.refineryRate) .. " bbl/s"
+		pipe[3].caption.Text = "FLEET"
+		pipe[3].value.Text = Format.short(calc.fleetThroughput) .. " bbl/s"
+		pipe[4].caption.Text = "STORAGE"
+		pipe[4].value.Text = string.format("%d%%", math.floor((data.crude + data.refined) / math.max(1, calc.capacity) * 100))
+	end
+end
+
+return {
+	id = "dashboard",
+	title = "Empire Dashboard",
+	icon = "📊",
+	tabs = {
+		{ id = "overview", label = "Overview", build = buildOverview },
+	},
+}
+]]></string>
+              </Properties>
+            </Item>
+            <Item class="ModuleScript" referent="79">
               <Properties>
                 <string name="Name">Goals</string>
                 <string name="Source"><![CDATA[-- Goals panel: daily login rewards, daily missions, rank ladder, live
@@ -13786,49 +15996,6 @@ local function buildCalendar(container)
 	end
 end
 
-local function buildSettings(container)
-	local scroll = Kit.scroll(container)
-	local sfx = Kit.item(scroll, {
-		order = 1,
-		icon = "🔊",
-		title = "Sound effects",
-		desc = "UI clicks, cash and notification sounds.",
-		button = "Toggle",
-		onClick = function()
-			State.act("SetSetting", { key = "sfx", value = not State.data.settings.sfx }, true)
-		end,
-	})
-	local spawn = Kit.item(scroll, {
-		order = 2,
-		icon = "📍",
-		title = "Spawn location",
-		desc = "Where you appear when you join or respawn.",
-		button = "Change",
-		onClick = function()
-			local order = { "plot", "mansion", "city" }
-			local current = State.data.settings.spawnAt
-			local i = table.find(order, current) or 1
-			State.act("SetSetting", { key = "spawnAt", value = order[(i % #order) + 1] }, true)
-		end,
-	})
-	Kit.header(scroll, "🎮 Controls", 3)
-	Kit.text(scroll, table.concat({
-		"<b>PC</b>: WASD to walk/drive · E interact · 1-9 open menus · E/Q climb & descend in aircraft · Space to exit vehicles",
-		"<b>Mobile & tablet</b>: thumbstick to move/drive · tap prompts · on-screen ▲▼ buttons for aircraft",
-		"<b>Console</b>: left stick to move · RT/LT throttle · Y focus the menu · B close windows · R1/L1 climb/descend",
-	}, "\n"), 14, Theme.text, Theme.font, { LayoutOrder = 4, AutomaticSize = Enum.AutomaticSize.Y })
-	return function()
-		local data = State.data
-		if not data then
-			return
-		end
-		sfx.info.Text = data.settings.sfx and "On" or "Off"
-		Kit.setButton(sfx.button, data.settings.sfx and "Turn off" or "Turn on", true)
-		local names = { plot = "My oil field", mansion = "My mansion (if owned)", city = "Downtown Dubai" }
-		spawn.info.Text = names[data.settings.spawnAt] or data.settings.spawnAt
-	end
-end
-
 return {
 	id = "goals",
 	title = "Goals & Rewards",
@@ -13838,13 +16005,12 @@ return {
 		{ id = "missions", label = "Missions", build = buildMissions },
 		{ id = "ranks", label = "Ranks", build = buildRanks },
 		{ id = "events", label = "Events", build = buildCalendar },
-		{ id = "settings", label = "Settings", build = buildSettings },
 	},
 }
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="71">
+            <Item class="ModuleScript" referent="80">
               <Properties>
                 <string name="Name">Leaderboard</string>
                 <string name="Source"><![CDATA[-- Richest players: global (all servers) and this server.
@@ -13912,7 +16078,7 @@ local function buildBoard(kind: string)
 				end
 				r.name.Text = rankText .. e.name .. ((e.company and e.company ~= "") and (" [" .. e.company .. "]") or "")
 				r.worth.Text = Format.money(e.netWorth)
-				r.frame.BackgroundColor3 = e.userId == me and Theme.cardHover or Theme.card
+				r.frame.BackgroundColor3 = e.userId == me and Color3.fromRGB(255, 205, 110) or Color3.new(1, 1, 1)
 			end
 			for i = #list + 1, #rows do
 				rows[i].frame.Visible = false
@@ -13933,7 +16099,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="72">
+            <Item class="ModuleScript" referent="81">
               <Properties>
                 <string name="Name">Market</string>
                 <string name="Source"><![CDATA[-- Market panel: live oil prices & chart, selling, contracts and finances.
@@ -14319,7 +16485,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="73">
+            <Item class="ModuleScript" referent="82">
               <Properties>
                 <string name="Name">Oil</string>
                 <string name="Source"><![CDATA[-- Oil Empire panel: oil fields, facilities, fleet, technology and staff.
@@ -14756,7 +16922,114 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="74">
+            <Item class="ModuleScript" referent="83">
+              <Properties>
+                <string name="Name">Settings</string>
+                <string name="Source"><![CDATA[-- Settings: graphics quality, sound, spawn point and controls.
+
+local UI = script.Parent.Parent
+local Theme = require(UI.Theme)
+local Kit = require(UI.Kit)
+local State = require(UI.Parent.State)
+local Graphics = require(UI.Parent.Controllers.Graphics)
+
+local QUALITY = {
+	{ id = "auto", label = "Auto", desc = "Picks the best level for your device." },
+	{ id = "low", label = "Low", desc = "Max FPS for older phones: no shadows, minimal effects and traffic." },
+	{ id = "medium", label = "Medium", desc = "Balanced for most phones and tablets." },
+	{ id = "high", label = "High", desc = "Shadows, bloom, city lights and busy traffic." },
+	{ id = "ultra", label = "Ultra", desc = "Everything maxed, for gaming PCs. Not recommended on mobile." },
+}
+
+local function buildGraphics(container)
+	local scroll = Kit.scroll(container)
+	local current = Kit.item(scroll, { order = 0, icon = "🖥️", title = "", buttons = 0, height = 76 })
+	local cards = {}
+	for i, q in ipairs(QUALITY) do
+		cards[q.id] = Kit.item(scroll, {
+			order = i,
+			icon = q.id == "ultra" and "💎" or "🎚️",
+			title = q.label,
+			desc = q.desc,
+			button = "Select",
+			height = 76,
+			onClick = function()
+				State.act("SetSetting", { key = "graphics", value = q.id }, true)
+				Graphics.setPreference(q.id)
+			end,
+		})
+	end
+	Kit.text(scroll, "Tip: Roblox's own graphics slider (Esc → Settings) also affects detail and draw distance.", 13, Theme.muted, Theme.font, { LayoutOrder = 20 })
+	return function()
+		local pref = Graphics.preference()
+		local level = Graphics.level()
+		current.title.Text = "Graphics quality: " .. string.upper(level)
+		current.desc.Text = pref == "auto" and ("Auto-detected for this " .. Graphics.deviceName()) or "Manually selected"
+		current.info.Text = Graphics.isMobile() and "📱 Mobile device: Auto never chooses Ultra" or ""
+		for _, q in ipairs(QUALITY) do
+			local selected = pref == q.id
+			Kit.setButton(cards[q.id].button, selected and "✓ Selected" or "Select", not selected)
+			cards[q.id].info.Text = (q.id == "ultra" and Graphics.isMobile()) and "⚠️ May overheat or lag on phones" or ""
+			cards[q.id].info.TextColor3 = Theme.orange
+		end
+	end
+end
+
+local function buildGeneral(container)
+	local scroll = Kit.scroll(container)
+	local sfx = Kit.item(scroll, {
+		order = 1,
+		icon = "🔊",
+		title = "Sound effects",
+		desc = "Clicks, cash, engines and notifications.",
+		button = "Toggle",
+		onClick = function()
+			State.act("SetSetting", { key = "sfx", value = not State.data.settings.sfx }, true)
+		end,
+	})
+	local spawn = Kit.item(scroll, {
+		order = 2,
+		icon = "📍",
+		title = "Spawn location",
+		desc = "Where you appear when you join or respawn.",
+		button = "Change",
+		onClick = function()
+			local order = { "plot", "mansion", "city" }
+			local i = table.find(order, State.data.settings.spawnAt) or 1
+			State.act("SetSetting", { key = "spawnAt", value = order[(i % #order) + 1] }, true)
+		end,
+	})
+	Kit.header(scroll, "🎮 Controls", 3)
+	Kit.text(scroll, table.concat({
+		"<b>PC</b>: WASD walk/drive · E interact · C extract oil · 1-9, 0, -, = open menus · E/Q climb & descend in aircraft · Space exits vehicles",
+		"<b>Mobile & tablet</b>: thumbstick to move/drive · tap EXTRACT OIL · tap prompts · on-screen ▲▼ buttons in aircraft",
+		"<b>Console</b>: left stick · RT/LT throttle · R2 extract oil on foot · Y focuses the menu · B closes windows · R1/L1 climb/descend",
+	}, "\n"), 14, Theme.text, Theme.font, { LayoutOrder = 4, AutomaticSize = Enum.AutomaticSize.Y })
+	return function()
+		local data = State.data
+		if not data then
+			return
+		end
+		sfx.info.Text = data.settings.sfx and "On" or "Off"
+		Kit.setButton(sfx.button, data.settings.sfx and "Turn off" or "Turn on", true)
+		local names = { plot = "My oil field", mansion = "My mansion (if owned)", city = "Downtown Dubai" }
+		spawn.info.Text = names[data.settings.spawnAt] or data.settings.spawnAt
+	end
+end
+
+return {
+	id = "settings",
+	title = "Settings",
+	icon = "⚙️",
+	tabs = {
+		{ id = "graphics", label = "Graphics", build = buildGraphics },
+		{ id = "general", label = "Sound & Controls", build = buildGeneral },
+	},
+}
+]]></string>
+              </Properties>
+            </Item>
+            <Item class="ModuleScript" referent="84">
               <Properties>
                 <string name="Name">Shop</string>
                 <string name="Source"><![CDATA[-- Luxury Shop: cars, helicopters, jets, yachts, properties, services,
@@ -15001,7 +17274,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="75">
+            <Item class="ModuleScript" referent="85">
               <Properties>
                 <string name="Name">Social</string>
                 <string name="Source"><![CDATA[-- Social panel: players in the server (visit / partner / trade / invite),
@@ -15546,7 +17819,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="76">
+            <Item class="ModuleScript" referent="86">
               <Properties>
                 <string name="Name">Travel</string>
                 <string name="Source"><![CDATA[-- Fast travel around Dubai.
@@ -15643,7 +17916,7 @@ return {
               </Properties>
             </Item>
           </Item>
-          <Item class="ModuleScript" referent="77">
+          <Item class="ModuleScript" referent="87">
             <Properties>
               <string name="Name">Requests</string>
               <string name="Source"><![CDATA[-- Incoming requests (partnerships, trades, company invites) and the
@@ -15812,7 +18085,7 @@ return Requests
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="78">
+          <Item class="ModuleScript" referent="88">
             <Properties>
               <string name="Name">Scale</string>
               <string name="Source"><![CDATA[-- Computes a UI scale factor from the screen size so the interface fits
@@ -15875,32 +18148,35 @@ return Scale
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="79">
+          <Item class="ModuleScript" referent="89">
             <Properties>
               <string name="Name">Theme</string>
-              <string name="Source"><![CDATA[-- Visual theme: dark navy glass with Dubai gold accents.
+              <string name="Source"><![CDATA[-- Visual theme: black lacquer with Dubai gold accents.
 
 local Theme = {
-	bg = Color3.fromRGB(12, 14, 22),
-	panel = Color3.fromRGB(18, 21, 32),
-	card = Color3.fromRGB(27, 31, 46),
-	cardHover = Color3.fromRGB(36, 41, 60),
-	stroke = Color3.fromRGB(60, 66, 92),
-	gold = Color3.fromRGB(238, 196, 84),
-	goldDark = Color3.fromRGB(160, 120, 40),
-	green = Color3.fromRGB(70, 205, 120),
-	red = Color3.fromRGB(232, 82, 82),
-	blue = Color3.fromRGB(80, 160, 255),
-	purple = Color3.fromRGB(170, 110, 255),
-	orange = Color3.fromRGB(255, 150, 50),
-	text = Color3.fromRGB(242, 242, 247),
-	muted = Color3.fromRGB(150, 156, 176),
-	dim = Color3.fromRGB(95, 100, 120),
-	disabled = Color3.fromRGB(58, 62, 78),
+	bg = Color3.fromRGB(8, 8, 10),
+	panel = Color3.fromRGB(15, 14, 13),
+	card = Color3.fromRGB(26, 24, 21),
+	cardHover = Color3.fromRGB(42, 38, 31),
+	stroke = Color3.fromRGB(78, 66, 42),
+	gold = Color3.fromRGB(232, 190, 92),
+	goldBright = Color3.fromRGB(255, 222, 140),
+	goldDark = Color3.fromRGB(150, 108, 38),
+	green = Color3.fromRGB(80, 215, 130),
+	red = Color3.fromRGB(232, 86, 80),
+	blue = Color3.fromRGB(96, 170, 255),
+	purple = Color3.fromRGB(180, 125, 255),
+	orange = Color3.fromRGB(255, 156, 60),
+	text = Color3.fromRGB(246, 241, 230),
+	muted = Color3.fromRGB(170, 160, 142),
+	dim = Color3.fromRGB(105, 98, 86),
+	disabled = Color3.fromRGB(46, 44, 40),
 
-	font = Enum.Font.GothamMedium,
-	bold = Enum.Font.GothamBold,
-	black = Enum.Font.GothamBlack,
+	font = Enum.Font.BuilderSansMedium,
+	bold = Enum.Font.BuilderSansBold,
+	black = Enum.Font.BuilderSansExtraBold,
+	luxury = Enum.Font.Bodoni, -- titles
+	numbers = Enum.Font.Michroma, -- money counters
 
 	corner = 10,
 }
@@ -15912,15 +18188,25 @@ Theme.kindColors = {
 	warning = Theme.orange,
 	event = Theme.purple,
 	market = Theme.gold,
-	rare = Color3.fromRGB(255, 90, 200),
+	rare = Color3.fromRGB(255, 96, 200),
 	rank = Theme.gold,
 }
+
+-- Gold sheen used on primary buttons and highlights
+Theme.goldSequence = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 160)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(236, 192, 96)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 126, 44)),
+})
+
+-- Subtle dark panel gradient
+Theme.panelSequence = ColorSequence.new(Color3.fromRGB(30, 27, 22), Color3.fromRGB(10, 10, 11))
 
 return Theme
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="80">
+          <Item class="ModuleScript" referent="90">
             <Properties>
               <string name="Name">Window</string>
               <string name="Source"><![CDATA[-- Modal window manager: one panel open at a time, with tabs. Panels are
@@ -16112,12 +18398,16 @@ function Window.init()
 	Kit.corner(frame, 16)
 	Kit.stroke(frame, Theme.gold, 2, 0.3)
 	Scale.attach(frame)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	Kit.new("UIGradient", { Rotation = 90, Color = Theme.panelSequence, Parent = frame })
+	-- thin gold rule under the title
+	local rule = Kit.frame(frame, { Position = UDim2.fromOffset(18, 52), Size = UDim2.new(1, -36, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1) })
 	Kit.new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(30, 34, 52), Color3.fromRGB(14, 16, 26)),
-		Parent = frame,
+		Color = Theme.goldSequence,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.9) }),
+		Parent = rule,
 	})
-	titleLabel = Kit.text(frame, "", 26, Theme.gold, Theme.black, {
+	titleLabel = Kit.text(frame, "", 28, Theme.gold, Theme.luxury, {
 		Position = UDim2.fromOffset(18, 10),
 		Size = UDim2.new(1, -90, 0, 40),
 	})
@@ -16183,12 +18473,12 @@ return Window
       </Item>
     </Item>
   </Item>
-  <Item class="TextChatService" referent="81">
+  <Item class="TextChatService" referent="91">
     <Properties>
       <string name="Name">TextChatService</string>
     </Properties>
   </Item>
-  <Item class="Workspace" referent="82">
+  <Item class="Workspace" referent="92">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="FallenPartsDestroyHeight">-400</float>

@@ -13,6 +13,9 @@ local EVENTS = {
 	"OpenPanel", -- server -> client: open a UI panel
 	"Effect", -- server -> client: visual effects (cash popups, discoveries)
 }
+local CLIENT_EVENTS = {
+	"Click", -- client -> server: one EXTRACT OIL click (rate limited on the server)
+}
 local FUNCTIONS = {
 	"Action", -- client -> server: every gameplay action
 }
@@ -29,6 +32,13 @@ if RunService:IsServer() then
 		folder.Parent = ReplicatedStorage
 	end
 	for _, name in ipairs(EVENTS) do
+		if not folder:FindFirstChild(name) then
+			local e = Instance.new("RemoteEvent")
+			e.Name = name
+			e.Parent = folder
+		end
+	end
+	for _, name in ipairs(CLIENT_EVENTS) do
 		if not folder:FindFirstChild(name) then
 			local e = Instance.new("RemoteEvent")
 			e.Name = name

@@ -15,6 +15,7 @@ local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Scale = require(script.Parent.Scale)
 local Window = require(script.Parent.Window)
+local ClickButton = require(script.Parent.ClickButton)
 local State = require(script.Parent.Parent.State)
 
 local HUD = {}
@@ -34,6 +35,9 @@ local MENU = {
 	{ id = "goals", icon = "🎯", label = "Goals", key = Enum.KeyCode.Seven },
 	{ id = "leaderboard", icon = "🏆", label = "Leaders", key = Enum.KeyCode.Eight },
 	{ id = "travel", icon = "🗺️", label = "Travel", key = Enum.KeyCode.Nine },
+	{ id = "clicker", icon = "⛏️", label = "Oil Rush", key = Enum.KeyCode.Zero },
+	{ id = "dashboard", icon = "📊", label = "Dashboard", key = Enum.KeyCode.Minus },
+	{ id = "settings", icon = "⚙️", label = "Settings", key = Enum.KeyCode.Equals },
 }
 
 local function panel(name: string, size: Vector2, anchor: Vector2, position: UDim2)
@@ -42,11 +46,13 @@ local function panel(name: string, size: Vector2, anchor: Vector2, position: UDi
 		Size = UDim2.fromOffset(size.X, size.Y),
 		AnchorPoint = anchor,
 		Position = position,
-		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.12,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.08,
 	})
 	Kit.corner(f, 12)
-	Kit.stroke(f, Theme.gold, 1, 0.55)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = f })
+	local edge = Kit.stroke(f, Theme.gold, 1.2, 0.35)
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 45, Parent = edge })
 	Scale.attach(f)
 	return f
 end
@@ -61,9 +67,11 @@ function HUD.toast(text: string, kind: string?)
 		Size = UDim2.fromOffset(460, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0.04,
 		LayoutOrder = -math.floor(os.clock() * 100),
 	})
+	local slide = Kit.new("UIScale", { Scale = 0.85, Parent = t })
+	TweenService:Create(slide, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	Kit.corner(t, 10)
 	Kit.stroke(t, color, 2, 0.1)
 	Kit.pad(t, 12, 8)
@@ -104,13 +112,14 @@ local function widget(name: string, order: number)
 		Name = name,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Theme.panel,
-		BackgroundTransparency = 0.12,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.1,
 		LayoutOrder = order,
 		Visible = false,
 	})
 	Kit.corner(w, 10)
-	Kit.stroke(w, Theme.gold, 1, 0.55)
+	Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = w })
+	Kit.stroke(w, Theme.gold, 1, 0.5)
 	Kit.pad(w, 10, 8)
 	Kit.list(w, 4)
 	local title = Kit.text(w, "", 15, Theme.gold, Theme.black, { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 20) })
@@ -138,8 +147,10 @@ function HUD.init()
 	-- Money & rank (top-left)
 	local money = panel("Money", Vector2.new(300, 104), Vector2.new(0, 0), UDim2.fromOffset(10, 8))
 	Kit.pad(money, 12, 8)
-	refs.cash = Kit.text(money, "$0", 30, Theme.gold, Theme.black, { Size = UDim2.new(1, 0, 0, 32), TextScaled = true })
-	Kit.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = refs.cash })
+	refs.cash = Kit.text(money, "$0", 28, Theme.gold, Theme.numbers, { Size = UDim2.new(1, 0, 0, 32), TextScaled = true })
+	Kit.new("UITextSizeConstraint", { MaxTextSize = 28, Parent = refs.cash })
+	Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 90, Parent = refs.cash })
+	refs.cashScale = Kit.new("UIScale", { Parent = refs.cash })
 	refs.income = Kit.text(money, "", 14, Theme.green, Theme.bold, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 18) })
 	refs.rank = Kit.text(money, "", 14, Theme.text, Theme.bold, { Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 18) })
 	local bar, setBar = Kit.bar(money, UDim2.new(1, 0, 0, 10), Theme.gold)
@@ -181,7 +192,7 @@ function HUD.init()
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 10),
-		Size = UDim2.fromOffset(3 * 70 + 2 * 6, 3 * 66 + 2 * 6),
+		Size = UDim2.fromOffset(4 * 70 + 3 * 6, 3 * 66 + 2 * 6),
 	})
 	Scale.attach(menu)
 	Kit.new("UIGridLayout", {
@@ -195,13 +206,16 @@ function HUD.init()
 			Name = item.id,
 			Text = "",
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.panel,
-			BackgroundTransparency = 0.1,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.08,
 			LayoutOrder = i,
 			Parent = menu,
 		})
 		Kit.corner(b, 12)
-		Kit.stroke(b, Theme.gold, 1, 0.5)
+		local grad = Kit.new("UIGradient", { Color = Theme.panelSequence, Rotation = 90, Parent = b })
+		local edge = Kit.stroke(b, Theme.gold, 1.2, 0.45)
+		Kit.new("UIGradient", { Color = Theme.goldSequence, Rotation = 45, Parent = edge })
+		local bScale = Kit.new("UIScale", { Parent = b })
 		Kit.text(b, item.icon, 28, Theme.text, Theme.bold, {
 			Size = UDim2.new(1, 0, 0, 36),
 			Position = UDim2.fromOffset(0, 4),
@@ -222,12 +236,16 @@ function HUD.init()
 		})
 		Kit.corner(badge, 7)
 		b.MouseEnter:Connect(function()
-			b.BackgroundColor3 = Theme.cardHover
+			grad.Color = ColorSequence.new(Color3.fromRGB(70, 60, 40), Color3.fromRGB(24, 22, 18))
+			TweenService:Create(bScale, TweenInfo.new(0.12), { Scale = 1.06 }):Play()
 		end)
 		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = Theme.panel
+			grad.Color = Theme.panelSequence
+			TweenService:Create(bScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
 		end)
 		b.Activated:Connect(function()
+			bScale.Scale = 0.9
+			TweenService:Create(bScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 			Window.open(item.id)
 		end)
 		menuButtons[item.id] = { button = b, badge = badge }
@@ -284,6 +302,8 @@ function HUD.init()
 	Scale.Changed:Connect(place)
 	place()
 
+	ClickButton.init(gui)
+
 	-- Shortcuts: number keys (keyboard), ButtonY focuses the menu (gamepad)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or UserInputService:GetFocusedTextBox() then
@@ -305,6 +325,27 @@ function HUD.init()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.ButtonY)
 
+	-- rolling money counter
+	local shown = 0
+	local lastTarget = 0
+	game:GetService("RunService").RenderStepped:Connect(function(dt)
+		local target = HUD.targetCash
+		if not target then
+			return
+		end
+		if math.abs(target - shown) < 0.5 or math.abs(target - shown) > math.max(1e6, target * 10) then
+			shown = target
+		else
+			shown += (target - shown) * math.min(1, dt * 9)
+		end
+		refs.cash.Text = Format.money(shown)
+		if target > lastTarget * 1.0005 + 1 and lastTarget > 0 then
+			refs.cashScale.Scale = 1.08
+			TweenService:Create(refs.cashScale, TweenInfo.new(0.25), { Scale = 1 }):Play()
+		end
+		lastTarget = target
+	end)
+
 	State.Notify:Connect(HUD.toast)
 	State.Changed:Connect(HUD.update)
 	State.GlobalChanged:Connect(HUD.updateGlobal)
@@ -322,7 +363,7 @@ function HUD.update()
 	if not data then
 		return
 	end
-	refs.cash.Text = Format.money(data.cash)
+	HUD.targetCash = data.cash
 	refs.income.Text = string.format("+%s/s  ·  Net worth %s", Format.short(calc.income), Format.money(calc.netWorth))
 	local rank = Ranks.get(data.rank)
 	local nextRank = Ranks.List[data.rank + 1]
