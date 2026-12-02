@@ -8,6 +8,9 @@ local Ranks = require(Shared.Config.Ranks)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 
+local VehicleModels = require(Shared.Models.VehicleModels)
+local PropertyModels = require(Shared.Models.PropertyModels)
+
 local UI = script.Parent.Parent
 local Theme = require(UI.Theme)
 local Kit = require(UI.Kit)
@@ -26,6 +29,10 @@ local function vehicleCard(parent, def, order: number)
 	local card = Kit.item(parent, {
 		order = order,
 		icon = CLASS_ICON[def.class],
+		preview = function()
+			return VehicleModels.build(def.id, nil, true, "lite")
+		end,
+		height = 110,
 		title = def.name,
 		desc = def.desc,
 		button = "Buy",
@@ -104,9 +111,25 @@ end
 
 local function propertyCard(parent, def, order: number)
 	local icon = Properties.KindInfo[def.kind].icon
+	local builder = nil
+	if def.kind == "mansion" then
+		builder = function()
+			local m = PropertyModels.mansion(nil, CFrame.new(), def.tier, true)
+			PropertyModels.pendingPools = {}
+			return m
+		end
+	elseif def.kind == "island" then
+		builder = function()
+			local m = PropertyModels.islandEstate(nil, CFrame.new(), def.tier)
+			PropertyModels.pendingPools = {}
+			return m
+		end
+	end
 	local card = Kit.item(parent, {
 		order = order,
 		icon = icon,
+		preview = builder,
+		height = builder and 110 or nil,
 		title = def.name,
 		desc = def.desc,
 		button = "Buy",

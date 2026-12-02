@@ -141,6 +141,7 @@ event("RunService", "Stepped")
 for _, e in ipairs({ "Activated", "MouseEnter", "MouseLeave", "MouseButton1Click" }) do
 	event("GuiButton", e)
 end
+event("Instance", "Destroying")
 event("TextBox", "FocusLost")
 event("MarketplaceService", "PromptGamePassPurchaseFinished")
 event("UserInputService", "InputBegan")
@@ -221,6 +222,20 @@ local function pivotOf(model)
 	return CFrame.new()
 end
 method("Model", "GetPivot", pivotOf)
+method("Model", "GetBoundingBox", function(self)
+	local minV, maxV = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, d in ipairs(self:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local p, h = d.CFrame.Position, d.Size / 2
+			minV = minV:Min(p - h)
+			maxV = maxV:Max(p + h)
+		end
+	end
+	if minV.X == math.huge then
+		return CFrame.new(), Vector3.zero
+	end
+	return CFrame.new((minV + maxV) / 2), maxV - minV
+end)
 method("Model", "PivotTo", function(self, target)
 	local current = pivotOf(self)
 	local delta = target * current:Inverse()

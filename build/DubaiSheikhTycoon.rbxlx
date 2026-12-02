@@ -3235,6 +3235,233 @@ return ModelKit
         </Item>
         <Item class="ModuleScript" referent="23">
           <Properties>
+            <string name="Name">PropertyModels</string>
+            <string name="Source"><![CDATA[-- Luxury property models: Palm mansions (4 tiers), island estates (2 tiers),
+-- penthouse interiors (2 tiers) and garage display bays.
+-- Every builder takes the lot CFrame at ground level; LookVector = entrance.
+
+local CollectionService = game:GetService("CollectionService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Kit = require(Shared.Models.ModelKit)
+
+local PropertyModels = {}
+
+local WHITE = Color3.fromRGB(245, 243, 238)
+local CREAM = Color3.fromRGB(236, 226, 205)
+local GLASS = Color3.fromRGB(140, 190, 215)
+local GOLD = Color3.fromRGB(212, 175, 55)
+local DARK = Color3.fromRGB(40, 40, 46)
+local WOOD = Color3.fromRGB(150, 110, 75)
+local POOL = Color3.fromRGB(40, 170, 220)
+local GRASS = Color3.fromRGB(90, 160, 80)
+
+local function at(cf: CFrame, x: number, y: number, z: number): CFrame
+	return cf * CFrame.new(x, y, z)
+end
+
+-- Hollow room: floor, 4 walls (door gap in the front wall, -Z) and glass strip.
+local function room(m, cf: CFrame, w: number, d: number, h: number, wallColor: Color3, doorWidth: number?)
+	local t = 1
+	Kit.box(m, Vector3.new(w, 0.6, d), at(cf, 0, 0.3, 0), Color3.fromRGB(230, 225, 215), Enum.Material.Marble)
+	Kit.box(m, Vector3.new(w, h, t), at(cf, 0, h / 2, d / 2), wallColor, Enum.Material.SmoothPlastic)
+	Kit.box(m, Vector3.new(t, h, d), at(cf, w / 2, h / 2, 0), wallColor, Enum.Material.SmoothPlastic)
+	Kit.box(m, Vector3.new(t, h, d), at(cf, -w / 2, h / 2, 0), wallColor, Enum.Material.SmoothPlastic)
+	local door = doorWidth or 8
+	local side = (w - door) / 2
+	Kit.box(m, Vector3.new(side, h, t), at(cf, -(door / 2 + side / 2), h / 2, -d / 2), GLASS, Enum.Material.Glass, { Transparency = 0.45 })
+	Kit.box(m, Vector3.new(side, h, t), at(cf, door / 2 + side / 2, h / 2, -d / 2), GLASS, Enum.Material.Glass, { Transparency = 0.45 })
+	Kit.box(m, Vector3.new(door, 2, t), at(cf, 0, h - 1, -d / 2), wallColor, Enum.Material.SmoothPlastic)
+	-- ceiling / upper floor slab
+	Kit.box(m, Vector3.new(w + 1, 1, d + 1), at(cf, 0, h + 0.5, 0), WHITE, Enum.Material.SmoothPlastic)
+end
+
+local function sofa(m, cf: CFrame, color: Color3)
+	Kit.box(m, Vector3.new(8, 1.6, 3), at(cf, 0, 1.4, 0), color, Enum.Material.Fabric, { CanCollide = true })
+	Kit.box(m, Vector3.new(8, 2.4, 0.8), at(cf, 0, 2.4, 1.2), color, Enum.Material.Fabric)
+	Kit.box(m, Vector3.new(0.8, 2, 3), at(cf, -4, 1.8, 0), color, Enum.Material.Fabric)
+	Kit.box(m, Vector3.new(0.8, 2, 3), at(cf, 4, 1.8, 0), color, Enum.Material.Fabric)
+end
+
+local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
+	local accent = luxury and GOLD or Color3.fromRGB(70, 70, 80)
+	sofa(m, at(cf, -w * 0.2, 0.6, d * 0.15), luxury and Color3.fromRGB(110, 20, 40) or Color3.fromRGB(220, 215, 205))
+	Kit.box(m, Vector3.new(5, 1, 3), at(cf, -w * 0.2, 1.1, d * 0.15 - 4.5), accent, Enum.Material.Marble)
+	-- TV wall
+	Kit.box(m, Vector3.new(10, 5, 0.4), at(cf, -w * 0.2, 5, -d * 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.Glass)
+	-- dining table
+	Kit.box(m, Vector3.new(8, 0.5, 4), at(cf, w * 0.22, 3, d * 0.1), Color3.fromRGB(230, 230, 230), Enum.Material.Marble)
+	Kit.box(m, Vector3.new(1, 2.4, 1), at(cf, w * 0.22, 1.6, d * 0.1), accent, Enum.Material.Metal)
+	-- rug & plants
+	Kit.box(m, Vector3.new(12, 0.1, 8), at(cf, -w * 0.2, 0.65, d * 0.05), luxury and Color3.fromRGB(120, 30, 40) or Color3.fromRGB(200, 190, 170), Enum.Material.Fabric, { CanCollide = false })
+	for _, x in ipairs({ -w / 2 + 3, w / 2 - 3 }) do
+		Kit.vcyl(m, 2, 2, at(cf, x, 1.6, d / 2 - 3), Color3.fromRGB(200, 200, 200), Enum.Material.Marble)
+		Kit.ball(m, 3, at(cf, x, 3.6, d / 2 - 3), GRASS, Enum.Material.Grass, { CanCollide = false })
+	end
+	if luxury then
+		local chandelier = Kit.ball(m, 2.4, at(cf, 0, 8.5, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, { CanCollide = false })
+		Kit.light(chandelier, Color3.fromRGB(255, 230, 180), 30, 1.2)
+	end
+end
+
+-- Pools on the ground use real (animated, reflective) terrain water. The
+-- builder records each basin so PropertyService can carve and later refill it.
+PropertyModels.pendingPools = {}
+
+local function pool(m, cf: CFrame, w: number, d: number)
+	local rim = Color3.fromRGB(240, 238, 232)
+	for _, side in ipairs({ { 0, -d / 2 - 0.75, w + 3, 1.5 }, { 0, d / 2 + 0.75, w + 3, 1.5 }, { -w / 2 - 0.75, 0, 1.5, d }, { w / 2 + 0.75, 0, 1.5, d } }) do
+		Kit.box(m, Vector3.new(side[3], 0.9, side[4]), at(cf, side[1], 0.45, side[2]), rim, Enum.Material.Marble)
+	end
+	-- pool lights glow under the water at night
+	local glow = Kit.box(m, Vector3.new(w - 1, 0.2, 0.4), at(cf, 0, -2.6, d / 2 - 0.4), Color3.fromRGB(120, 220, 255), Enum.Material.Neon, {
+		CanCollide = false,
+		CanQuery = false,
+	})
+	CollectionService:AddTag(glow, "NightGlow")
+	table.insert(PropertyModels.pendingPools, { cf = cf, size = Vector3.new(w, 4, d) })
+end
+
+local function sign(m, cf: CFrame, text: string)
+	local post = Kit.box(m, Vector3.new(10, 3, 0.6), at(cf, 0, 2.5, 0), DARK, Enum.Material.SmoothPlastic)
+	post.Name = "LotSign"
+	local _, label = Kit.sign(post, Enum.NormalId.Front, text, { pps = 14, color = GOLD })
+	return post, label
+end
+
+-- Mansions ---------------------------------------------------------------------------
+function PropertyModels.mansion(parent: Instance, lot: CFrame, tier: number, palm): Model
+	local m = Kit.model("Mansion_T" .. tier, parent)
+	if tier == 1 then
+		room(m, at(lot, 0, 0.4, 6), 34, 24, 10, WHITE)
+		furniture(m, at(lot, 0, 0.4, 6), 34, 24, false)
+		Kit.box(m, Vector3.new(26, 9, 20), at(lot, 4, 15.9, 8), CREAM, Enum.Material.SmoothPlastic)
+		Kit.box(m, Vector3.new(26.2, 2.5, 20.2), at(lot, 4, 15, 8), GLASS, Enum.Material.Glass, { Transparency = 0.3 })
+		pool(m, at(lot, -6, 0.4, -18), 18, 8)
+		Kit.box(m, Vector3.new(6, 0.4, 3), at(lot, -16, 1.2, -18), WOOD, Enum.Material.WoodPlanks)
+	elseif tier == 2 then
+		room(m, at(lot, 0, 0.4, 8), 42, 28, 11, Color3.fromRGB(230, 230, 230))
+		furniture(m, at(lot, 0, 0.4, 8), 42, 28, false)
+		-- cantilevered glass upper floor
+		Kit.box(m, Vector3.new(46, 10, 22), at(lot, 4, 17, 4), GLASS, Enum.Material.Glass, { Transparency = 0.25, Reflectance = 0.2 })
+		Kit.box(m, Vector3.new(47, 1, 23), at(lot, 4, 22.5, 4), WHITE, Enum.Material.SmoothPlastic)
+		Kit.box(m, Vector3.new(47, 1, 23), at(lot, 4, 11.8, 4), DARK, Enum.Material.SmoothPlastic)
+		Kit.vcyl(m, 0.5, 16, at(lot, 4, 23.2, 4), DARK, Enum.Material.Concrete)
+		pool(m, at(lot, 0, 0.4, -18), 36, 8)
+	elseif tier == 3 then
+		room(m, at(lot, 0, 0.4, 6), 50, 32, 12, CREAM)
+		furniture(m, at(lot, 0, 0.4, 6), 50, 32, true)
+		Kit.box(m, Vector3.new(44, 11, 28), at(lot, 0, 18.5, 8), WHITE, Enum.Material.SmoothPlastic)
+		Kit.box(m, Vector3.new(44.2, 3, 28.2), at(lot, 0, 18, 8), GLASS, Enum.Material.Glass, { Transparency = 0.3 })
+		Kit.box(m, Vector3.new(30, 9, 20), at(lot, 0, 28.5, 10), CREAM, Enum.Material.SmoothPlastic)
+		Kit.box(m, Vector3.new(46, 0.8, 30), at(lot, 0, 24.4, 8), GOLD, Enum.Material.Foil)
+		pool(m, at(lot, -8, 0.4, -20), 30, 10)
+		for _, x in ipairs({ 18, 24 }) do
+			Kit.box(m, Vector3.new(3, 4, 3), at(lot, x, 2.4, -20), GOLD, Enum.Material.Foil)
+		end
+	else
+		-- Royal Palace
+		room(m, at(lot, 0, 0.4, 6), 54, 36, 14, Color3.fromRGB(245, 235, 210))
+		furniture(m, at(lot, 0, 0.4, 6), 54, 36, true)
+		-- throne
+		Kit.box(m, Vector3.new(5, 7, 3), at(lot, 0, 4.4, 21), GOLD, Enum.Material.Foil)
+		Kit.box(m, Vector3.new(4, 1.5, 4), at(lot, 0, 1.6, 19.5), Color3.fromRGB(140, 20, 40), Enum.Material.Fabric)
+		Kit.box(m, Vector3.new(50, 12, 30), at(lot, 0, 21, 8), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
+		Kit.ball(m, 22, at(lot, 0, 30, 8), GOLD, Enum.Material.Foil, { Reflectance = 0.2 })
+		for _, p in ipairs({ { -26, -10 }, { 26, -10 }, { -26, 24 }, { 26, 24 } }) do
+			Kit.vcyl(m, 34, 6, at(lot, p[1], 17.4, p[2]), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
+			Kit.ball(m, 7, at(lot, p[1], 35, p[2]), GOLD, Enum.Material.Foil)
+		end
+		-- fountain garden
+		Kit.vcyl(m, 1.2, 14, at(lot, 0, 1, -20), WHITE, Enum.Material.Marble)
+		Kit.vcyl(m, 0.4, 12, at(lot, 0, 1.6, -20), POOL, Enum.Material.Glass, { Transparency = 0.2, CanCollide = false })
+		Kit.vcyl(m, 6, 1.4, at(lot, 0, 4, -20), GOLD, Enum.Material.Foil)
+		for _, x in ipairs({ -18, 18 }) do
+			Kit.box(m, Vector3.new(10, 1, 14), at(lot, x, 0.9, -20), GRASS, Enum.Material.Grass)
+		end
+	end
+	-- palms at the corners
+	if palm then
+		for _, p in ipairs({ { -27, -27 }, { 27, -27 } }) do
+			Kit.palm(m, at(lot, p[1], 0, p[2]).Position, 14)
+		end
+	end
+	return m
+end
+
+function PropertyModels.lotSign(parent: Instance, lot: CFrame, text: string)
+	return sign(parent, at(lot, 20, 0.2, -28), text)
+end
+
+-- Garage display bays beside the mansion (up to 6 cars)
+function PropertyModels.garageBays(parent: Instance, lot: CFrame, count: number)
+	local m = Kit.model("GarageBays", parent)
+	Kit.box(m, Vector3.new(58, 0.5, 12), at(lot, 0, 0.45, 34), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(58, 0.6, 14), at(lot, 0, 9, 34), WHITE, Enum.Material.SmoothPlastic)
+	local spots = {}
+	for i = 1, count do
+		local x = -24 + (i - 1) * 9.6
+		table.insert(spots, at(lot, x, 0.7, 34) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	return m, spots
+end
+
+-- Island estates ----------------------------------------------------------------------
+function PropertyModels.islandEstate(parent: Instance, center: CFrame, tier: number): Model
+	local m = Kit.model("IslandEstate_T" .. tier, parent)
+	if tier == 1 then
+		room(m, at(center, 0, 0, 0), 30, 22, 10, WHITE)
+		furniture(m, at(center, 0, 0, 0), 30, 22, false)
+		Kit.wedge(m, Vector3.new(32, 5, 12), at(center, 0, 13, -6), WOOD, Enum.Material.WoodPlanks)
+		Kit.wedge(m, Vector3.new(32, 5, 12), at(center, 0, 13, 6) * CFrame.Angles(0, math.pi, 0), WOOD, Enum.Material.WoodPlanks)
+		pool(m, at(center, 0, 0, -24), 16, 8)
+	else
+		room(m, at(center, 0, 0, 0), 48, 34, 13, Color3.fromRGB(245, 235, 210))
+		furniture(m, at(center, 0, 0, 0), 48, 34, true)
+		Kit.box(m, Vector3.new(44, 10, 30), at(center, 0, 19, 2), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
+		Kit.ball(m, 18, at(center, 0, 26, 2), GOLD, Enum.Material.Foil)
+		for _, p in ipairs({ { -22, -16 }, { 22, -16 } }) do
+			Kit.vcyl(m, 28, 5, at(center, p[1], 14, p[2]), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
+			Kit.ball(m, 6, at(center, p[1], 29, p[2]), GOLD, Enum.Material.Foil)
+		end
+		pool(m, at(center, 0, 0, -30), 36, 10)
+		-- private airstrip & helipad
+		Kit.box(m, Vector3.new(14, 0.4, 70), at(center, -42, 0.2, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Asphalt)
+		Kit.vcyl(m, 0.5, 18, at(center, 40, 0.3, 26), DARK, Enum.Material.Concrete)
+	end
+	return m
+end
+
+-- Penthouse interiors -------------------------------------------------------------------
+function PropertyModels.penthouse(parent: Instance, floor: CFrame, tier: number, size: number): Model
+	local m = Kit.model("Penthouse_T" .. tier, parent)
+	local luxury = tier >= 2
+	Kit.box(m, Vector3.new(size - 1, 0.2, size - 1), at(floor, 0, 0.1, 0), luxury and Color3.fromRGB(240, 235, 225) or Color3.fromRGB(205, 190, 165), luxury and Enum.Material.Marble or Enum.Material.WoodPlanks)
+	furniture(m, at(floor, 0, 0, 4), size * 0.8, size * 0.6, luxury)
+	-- bedroom
+	Kit.box(m, Vector3.new(10, 2, 12), at(floor, size * 0.3, 1.2, -size * 0.3), Color3.fromRGB(240, 240, 245), Enum.Material.Fabric)
+	Kit.box(m, Vector3.new(10, 4, 1), at(floor, size * 0.3, 2.5, -size * 0.3 + 6.5), luxury and GOLD or WOOD, Enum.Material.SmoothPlastic)
+	-- kitchen island
+	Kit.box(m, Vector3.new(12, 3.4, 4), at(floor, -size * 0.25, 1.8, -size * 0.3), Color3.fromRGB(30, 30, 34), Enum.Material.Marble)
+	-- piano
+	Kit.box(m, Vector3.new(5, 3, 6), at(floor, size * 0.3, 1.6, size * 0.3), Color3.fromRGB(10, 10, 12), Enum.Material.SmoothPlastic, { Reflectance = 0.3 })
+	if luxury then
+		-- glass-floor pool & gold trims
+		Kit.box(m, Vector3.new(16, 0.4, 8), at(floor, 0, 0.3, -size * 0.32), POOL, Enum.Material.Glass, { Transparency = 0.2, CanCollide = false })
+		Kit.box(m, Vector3.new(size - 1, 0.4, 0.4), at(floor, 0, 0.4, size / 2 - 1), GOLD, Enum.Material.Foil, { CanCollide = false })
+		Kit.box(m, Vector3.new(size - 1, 0.4, 0.4), at(floor, 0, 0.4, -size / 2 + 1), GOLD, Enum.Material.Foil, { CanCollide = false })
+	end
+	local lift = Kit.box(m, Vector3.new(6, 9, 1), at(floor, -size / 2 + 4, 4.5, size / 2 - 2), GOLD, Enum.Material.Foil)
+	lift.Name = "PenthouseElevator"
+	Kit.prompt(lift, "Ride down", "Private Elevator", { attributes = { Teleport = "penthouse_down" } })
+	return m
+end
+
+return PropertyModels
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="24">
+          <Properties>
             <string name="Name">VehicleModels</string>
             <string name="Source"><![CDATA[-- Builds vehicle models from parts. Drivable models are unanchored and
 -- welded to a "Chassis" root; display models are anchored statues.
@@ -3865,7 +4092,7 @@ return VehicleModels
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[-- Creates (server) or fetches (client) the game's remote objects.
@@ -3938,7 +4165,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Util</string>
           <string name="Source"><![CDATA[-- Small generic helpers.
@@ -4041,15 +4268,15 @@ return Util
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="26">
+  <Item class="ServerScriptService" referent="27">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="27">
+    <Item class="Folder" referent="28">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="Script" referent="28">
+      <Item class="Script" referent="29">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -4117,7 +4344,7 @@ print("[DubaiSheikhTycoon] Server ready - " .. #ORDER .. " services running.")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Registry</string>
           <string name="Source"><![CDATA[-- Shared table of all server services (filled by Main.server.lua).
@@ -4126,11 +4353,11 @@ return {}
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="30">
+      <Item class="Folder" referent="31">
         <Properties>
           <string name="Name">Services</string>
         </Properties>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">Actions</string>
             <string name="Source"><![CDATA[-- Single entry point for every client action. Handlers are registered by
@@ -4247,7 +4474,7 @@ return Actions
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">BodyguardService</string>
             <string name="Source"><![CDATA[-- Personal security: bodyguard NPCs that escort their employer.
@@ -4428,7 +4655,7 @@ return BodyguardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="34">
           <Properties>
             <string name="Name">BusinessService</string>
             <string name="Source"><![CDATA[-- Business empire: buy and upgrade businesses that pay passive income.
@@ -4547,7 +4774,7 @@ return BusinessService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">ChallengeService</string>
             <string name="Source"><![CDATA[-- Server-wide business challenges: timed competitions with live standings
@@ -4693,7 +4920,7 @@ return ChallengeService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">ClickerService</string>
             <string name="Source"><![CDATA[-- EXTRACT OIL click-to-earn system (server-authoritative): rate-limited
@@ -5006,7 +5233,7 @@ return ClickerService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">CompanyService</string>
             <string name="Source"><![CDATA[-- Player-founded companies: members, roles, a shared treasury funded by
@@ -5628,7 +5855,7 @@ return CompanyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">ContractService</string>
             <string name="Source"><![CDATA[-- Oil supply contracts (local, regional, international) delivered by the
@@ -5970,7 +6197,7 @@ return ContractService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">DailyService</string>
             <string name="Source"><![CDATA[-- Daily login rewards (7-day streak), daily business missions.
@@ -6218,7 +6445,7 @@ return DailyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">DataService</string>
             <string name="Source"><![CDATA[-- Player data persistence with session locking, autosave and safe shutdown.
@@ -6531,7 +6758,7 @@ return DataService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">EventService</string>
             <string name="Source"><![CDATA[-- Seasonal Dubai events, weekend events, day/night cycle, limited-time shop
@@ -6800,7 +7027,7 @@ return EventService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">GlobalState</string>
             <string name="Source"><![CDATA[-- Server-wide state shared with every client (market, events, challenge,
@@ -6853,7 +7080,7 @@ return GlobalState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">LeaderboardService</string>
             <string name="Source"><![CDATA[-- Global richest-player leaderboard (OrderedDataStore, across all servers)
@@ -7019,7 +7246,7 @@ return LeaderboardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">MarketService</string>
             <string name="Source"><![CDATA[-- Dynamic global oil prices with random market events.
@@ -7168,7 +7395,7 @@ return MarketService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">OilService</string>
             <string name="Source"><![CDATA[-- The oil business: surveying, extraction, pipelines, storage, refining,
@@ -7975,7 +8202,7 @@ return OilService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">PlayerState</string>
             <string name="Source"><![CDATA[-- Owns loaded player profiles: money operations, ledger (profit & loss),
@@ -8428,7 +8655,7 @@ return PlayerState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">PlotService</string>
             <string name="Source"><![CDATA[-- Assigns oil field plots to players and keeps the physical plot (rigs,
@@ -8986,7 +9213,7 @@ return PlotService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">PropertyService</string>
             <string name="Source"><![CDATA[-- Builds each player's mansion (Palm lot), private island estate and
@@ -8999,9 +9226,8 @@ local Properties = require(Shared.Config.Properties)
 local Vehicles = require(Shared.Config.Vehicles)
 local Locations = require(Shared.Locations)
 
-local World = script.Parent.Parent.World
 local Kit = require(Shared.Models.ModelKit)
-local PropertyModels = require(World.PropertyModels)
+local PropertyModels = require(Shared.Models.PropertyModels)
 local VehicleModels = require(Shared.Models.VehicleModels)
 
 local Registry = require(script.Parent.Parent.Registry)
@@ -9236,7 +9462,7 @@ return PropertyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">RankService</string>
             <string name="Source"><![CDATA[-- Rank progression (Oil Worker -> Dubai Royalty), rank rewards and the
@@ -9436,7 +9662,7 @@ return RankService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">ShopService</string>
             <string name="Source"><![CDATA[-- Luxury Shop: vehicles, properties, garages, personal security, seasonal
@@ -9661,7 +9887,7 @@ return ShopService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">SocialService</string>
             <string name="Source"><![CDATA[-- Multiplayer social systems: business partnerships, resource trading,
@@ -10176,7 +10402,7 @@ return SocialService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">TravelService</string>
             <string name="Source"><![CDATA[-- Fast travel, visiting other players' properties, elevator teleports,
@@ -10414,7 +10640,7 @@ return TravelService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">VehicleService</string>
             <string name="Source"><![CDATA[-- Spawns the player's owned vehicles (cars, helicopters, jets, yachts),
@@ -10746,7 +10972,7 @@ return VehicleService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">WorldService</string>
             <string name="Source"><![CDATA[-- Builds the world at server start and keeps live world displays updated
@@ -10817,11 +11043,11 @@ return WorldService
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="54">
+      <Item class="Folder" referent="55">
         <Properties>
           <string name="Name">World</string>
         </Properties>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">PlotModels</string>
             <string name="Source"><![CDATA[-- Models for oil field plots: rigs of every tier, survey markers, storage
@@ -11141,233 +11367,6 @@ function PlotModels.figure(parent: Instance, cf: CFrame, kind: string): Model
 end
 
 return PlotModels
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="56">
-          <Properties>
-            <string name="Name">PropertyModels</string>
-            <string name="Source"><![CDATA[-- Luxury property models: Palm mansions (4 tiers), island estates (2 tiers),
--- penthouse interiors (2 tiers) and garage display bays.
--- Every builder takes the lot CFrame at ground level; LookVector = entrance.
-
-local CollectionService = game:GetService("CollectionService")
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Kit = require(Shared.Models.ModelKit)
-
-local PropertyModels = {}
-
-local WHITE = Color3.fromRGB(245, 243, 238)
-local CREAM = Color3.fromRGB(236, 226, 205)
-local GLASS = Color3.fromRGB(140, 190, 215)
-local GOLD = Color3.fromRGB(212, 175, 55)
-local DARK = Color3.fromRGB(40, 40, 46)
-local WOOD = Color3.fromRGB(150, 110, 75)
-local POOL = Color3.fromRGB(40, 170, 220)
-local GRASS = Color3.fromRGB(90, 160, 80)
-
-local function at(cf: CFrame, x: number, y: number, z: number): CFrame
-	return cf * CFrame.new(x, y, z)
-end
-
--- Hollow room: floor, 4 walls (door gap in the front wall, -Z) and glass strip.
-local function room(m, cf: CFrame, w: number, d: number, h: number, wallColor: Color3, doorWidth: number?)
-	local t = 1
-	Kit.box(m, Vector3.new(w, 0.6, d), at(cf, 0, 0.3, 0), Color3.fromRGB(230, 225, 215), Enum.Material.Marble)
-	Kit.box(m, Vector3.new(w, h, t), at(cf, 0, h / 2, d / 2), wallColor, Enum.Material.SmoothPlastic)
-	Kit.box(m, Vector3.new(t, h, d), at(cf, w / 2, h / 2, 0), wallColor, Enum.Material.SmoothPlastic)
-	Kit.box(m, Vector3.new(t, h, d), at(cf, -w / 2, h / 2, 0), wallColor, Enum.Material.SmoothPlastic)
-	local door = doorWidth or 8
-	local side = (w - door) / 2
-	Kit.box(m, Vector3.new(side, h, t), at(cf, -(door / 2 + side / 2), h / 2, -d / 2), GLASS, Enum.Material.Glass, { Transparency = 0.45 })
-	Kit.box(m, Vector3.new(side, h, t), at(cf, door / 2 + side / 2, h / 2, -d / 2), GLASS, Enum.Material.Glass, { Transparency = 0.45 })
-	Kit.box(m, Vector3.new(door, 2, t), at(cf, 0, h - 1, -d / 2), wallColor, Enum.Material.SmoothPlastic)
-	-- ceiling / upper floor slab
-	Kit.box(m, Vector3.new(w + 1, 1, d + 1), at(cf, 0, h + 0.5, 0), WHITE, Enum.Material.SmoothPlastic)
-end
-
-local function sofa(m, cf: CFrame, color: Color3)
-	Kit.box(m, Vector3.new(8, 1.6, 3), at(cf, 0, 1.4, 0), color, Enum.Material.Fabric, { CanCollide = true })
-	Kit.box(m, Vector3.new(8, 2.4, 0.8), at(cf, 0, 2.4, 1.2), color, Enum.Material.Fabric)
-	Kit.box(m, Vector3.new(0.8, 2, 3), at(cf, -4, 1.8, 0), color, Enum.Material.Fabric)
-	Kit.box(m, Vector3.new(0.8, 2, 3), at(cf, 4, 1.8, 0), color, Enum.Material.Fabric)
-end
-
-local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
-	local accent = luxury and GOLD or Color3.fromRGB(70, 70, 80)
-	sofa(m, at(cf, -w * 0.2, 0.6, d * 0.15), luxury and Color3.fromRGB(110, 20, 40) or Color3.fromRGB(220, 215, 205))
-	Kit.box(m, Vector3.new(5, 1, 3), at(cf, -w * 0.2, 1.1, d * 0.15 - 4.5), accent, Enum.Material.Marble)
-	-- TV wall
-	Kit.box(m, Vector3.new(10, 5, 0.4), at(cf, -w * 0.2, 5, -d * 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.Glass)
-	-- dining table
-	Kit.box(m, Vector3.new(8, 0.5, 4), at(cf, w * 0.22, 3, d * 0.1), Color3.fromRGB(230, 230, 230), Enum.Material.Marble)
-	Kit.box(m, Vector3.new(1, 2.4, 1), at(cf, w * 0.22, 1.6, d * 0.1), accent, Enum.Material.Metal)
-	-- rug & plants
-	Kit.box(m, Vector3.new(12, 0.1, 8), at(cf, -w * 0.2, 0.65, d * 0.05), luxury and Color3.fromRGB(120, 30, 40) or Color3.fromRGB(200, 190, 170), Enum.Material.Fabric, { CanCollide = false })
-	for _, x in ipairs({ -w / 2 + 3, w / 2 - 3 }) do
-		Kit.vcyl(m, 2, 2, at(cf, x, 1.6, d / 2 - 3), Color3.fromRGB(200, 200, 200), Enum.Material.Marble)
-		Kit.ball(m, 3, at(cf, x, 3.6, d / 2 - 3), GRASS, Enum.Material.Grass, { CanCollide = false })
-	end
-	if luxury then
-		local chandelier = Kit.ball(m, 2.4, at(cf, 0, 8.5, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, { CanCollide = false })
-		Kit.light(chandelier, Color3.fromRGB(255, 230, 180), 30, 1.2)
-	end
-end
-
--- Pools on the ground use real (animated, reflective) terrain water. The
--- builder records each basin so PropertyService can carve and later refill it.
-PropertyModels.pendingPools = {}
-
-local function pool(m, cf: CFrame, w: number, d: number)
-	local rim = Color3.fromRGB(240, 238, 232)
-	for _, side in ipairs({ { 0, -d / 2 - 0.75, w + 3, 1.5 }, { 0, d / 2 + 0.75, w + 3, 1.5 }, { -w / 2 - 0.75, 0, 1.5, d }, { w / 2 + 0.75, 0, 1.5, d } }) do
-		Kit.box(m, Vector3.new(side[3], 0.9, side[4]), at(cf, side[1], 0.45, side[2]), rim, Enum.Material.Marble)
-	end
-	-- pool lights glow under the water at night
-	local glow = Kit.box(m, Vector3.new(w - 1, 0.2, 0.4), at(cf, 0, -2.6, d / 2 - 0.4), Color3.fromRGB(120, 220, 255), Enum.Material.Neon, {
-		CanCollide = false,
-		CanQuery = false,
-	})
-	CollectionService:AddTag(glow, "NightGlow")
-	table.insert(PropertyModels.pendingPools, { cf = cf, size = Vector3.new(w, 4, d) })
-end
-
-local function sign(m, cf: CFrame, text: string)
-	local post = Kit.box(m, Vector3.new(10, 3, 0.6), at(cf, 0, 2.5, 0), DARK, Enum.Material.SmoothPlastic)
-	post.Name = "LotSign"
-	local _, label = Kit.sign(post, Enum.NormalId.Front, text, { pps = 14, color = GOLD })
-	return post, label
-end
-
--- Mansions ---------------------------------------------------------------------------
-function PropertyModels.mansion(parent: Instance, lot: CFrame, tier: number, palm): Model
-	local m = Kit.model("Mansion_T" .. tier, parent)
-	if tier == 1 then
-		room(m, at(lot, 0, 0.4, 6), 34, 24, 10, WHITE)
-		furniture(m, at(lot, 0, 0.4, 6), 34, 24, false)
-		Kit.box(m, Vector3.new(26, 9, 20), at(lot, 4, 15.9, 8), CREAM, Enum.Material.SmoothPlastic)
-		Kit.box(m, Vector3.new(26.2, 2.5, 20.2), at(lot, 4, 15, 8), GLASS, Enum.Material.Glass, { Transparency = 0.3 })
-		pool(m, at(lot, -6, 0.4, -18), 18, 8)
-		Kit.box(m, Vector3.new(6, 0.4, 3), at(lot, -16, 1.2, -18), WOOD, Enum.Material.WoodPlanks)
-	elseif tier == 2 then
-		room(m, at(lot, 0, 0.4, 8), 42, 28, 11, Color3.fromRGB(230, 230, 230))
-		furniture(m, at(lot, 0, 0.4, 8), 42, 28, false)
-		-- cantilevered glass upper floor
-		Kit.box(m, Vector3.new(46, 10, 22), at(lot, 4, 17, 4), GLASS, Enum.Material.Glass, { Transparency = 0.25, Reflectance = 0.2 })
-		Kit.box(m, Vector3.new(47, 1, 23), at(lot, 4, 22.5, 4), WHITE, Enum.Material.SmoothPlastic)
-		Kit.box(m, Vector3.new(47, 1, 23), at(lot, 4, 11.8, 4), DARK, Enum.Material.SmoothPlastic)
-		Kit.vcyl(m, 0.5, 16, at(lot, 4, 23.2, 4), DARK, Enum.Material.Concrete)
-		pool(m, at(lot, 0, 0.4, -18), 36, 8)
-	elseif tier == 3 then
-		room(m, at(lot, 0, 0.4, 6), 50, 32, 12, CREAM)
-		furniture(m, at(lot, 0, 0.4, 6), 50, 32, true)
-		Kit.box(m, Vector3.new(44, 11, 28), at(lot, 0, 18.5, 8), WHITE, Enum.Material.SmoothPlastic)
-		Kit.box(m, Vector3.new(44.2, 3, 28.2), at(lot, 0, 18, 8), GLASS, Enum.Material.Glass, { Transparency = 0.3 })
-		Kit.box(m, Vector3.new(30, 9, 20), at(lot, 0, 28.5, 10), CREAM, Enum.Material.SmoothPlastic)
-		Kit.box(m, Vector3.new(46, 0.8, 30), at(lot, 0, 24.4, 8), GOLD, Enum.Material.Foil)
-		pool(m, at(lot, -8, 0.4, -20), 30, 10)
-		for _, x in ipairs({ 18, 24 }) do
-			Kit.box(m, Vector3.new(3, 4, 3), at(lot, x, 2.4, -20), GOLD, Enum.Material.Foil)
-		end
-	else
-		-- Royal Palace
-		room(m, at(lot, 0, 0.4, 6), 54, 36, 14, Color3.fromRGB(245, 235, 210))
-		furniture(m, at(lot, 0, 0.4, 6), 54, 36, true)
-		-- throne
-		Kit.box(m, Vector3.new(5, 7, 3), at(lot, 0, 4.4, 21), GOLD, Enum.Material.Foil)
-		Kit.box(m, Vector3.new(4, 1.5, 4), at(lot, 0, 1.6, 19.5), Color3.fromRGB(140, 20, 40), Enum.Material.Fabric)
-		Kit.box(m, Vector3.new(50, 12, 30), at(lot, 0, 21, 8), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
-		Kit.ball(m, 22, at(lot, 0, 30, 8), GOLD, Enum.Material.Foil, { Reflectance = 0.2 })
-		for _, p in ipairs({ { -26, -10 }, { 26, -10 }, { -26, 24 }, { 26, 24 } }) do
-			Kit.vcyl(m, 34, 6, at(lot, p[1], 17.4, p[2]), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
-			Kit.ball(m, 7, at(lot, p[1], 35, p[2]), GOLD, Enum.Material.Foil)
-		end
-		-- fountain garden
-		Kit.vcyl(m, 1.2, 14, at(lot, 0, 1, -20), WHITE, Enum.Material.Marble)
-		Kit.vcyl(m, 0.4, 12, at(lot, 0, 1.6, -20), POOL, Enum.Material.Glass, { Transparency = 0.2, CanCollide = false })
-		Kit.vcyl(m, 6, 1.4, at(lot, 0, 4, -20), GOLD, Enum.Material.Foil)
-		for _, x in ipairs({ -18, 18 }) do
-			Kit.box(m, Vector3.new(10, 1, 14), at(lot, x, 0.9, -20), GRASS, Enum.Material.Grass)
-		end
-	end
-	-- palms at the corners
-	if palm then
-		for _, p in ipairs({ { -27, -27 }, { 27, -27 } }) do
-			Kit.palm(m, at(lot, p[1], 0, p[2]).Position, 14)
-		end
-	end
-	return m
-end
-
-function PropertyModels.lotSign(parent: Instance, lot: CFrame, text: string)
-	return sign(parent, at(lot, 20, 0.2, -28), text)
-end
-
--- Garage display bays beside the mansion (up to 6 cars)
-function PropertyModels.garageBays(parent: Instance, lot: CFrame, count: number)
-	local m = Kit.model("GarageBays", parent)
-	Kit.box(m, Vector3.new(58, 0.5, 12), at(lot, 0, 0.45, 34), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-	Kit.box(m, Vector3.new(58, 0.6, 14), at(lot, 0, 9, 34), WHITE, Enum.Material.SmoothPlastic)
-	local spots = {}
-	for i = 1, count do
-		local x = -24 + (i - 1) * 9.6
-		table.insert(spots, at(lot, x, 0.7, 34) * CFrame.Angles(0, math.pi / 2, 0))
-	end
-	return m, spots
-end
-
--- Island estates ----------------------------------------------------------------------
-function PropertyModels.islandEstate(parent: Instance, center: CFrame, tier: number): Model
-	local m = Kit.model("IslandEstate_T" .. tier, parent)
-	if tier == 1 then
-		room(m, at(center, 0, 0, 0), 30, 22, 10, WHITE)
-		furniture(m, at(center, 0, 0, 0), 30, 22, false)
-		Kit.wedge(m, Vector3.new(32, 5, 12), at(center, 0, 13, -6), WOOD, Enum.Material.WoodPlanks)
-		Kit.wedge(m, Vector3.new(32, 5, 12), at(center, 0, 13, 6) * CFrame.Angles(0, math.pi, 0), WOOD, Enum.Material.WoodPlanks)
-		pool(m, at(center, 0, 0, -24), 16, 8)
-	else
-		room(m, at(center, 0, 0, 0), 48, 34, 13, Color3.fromRGB(245, 235, 210))
-		furniture(m, at(center, 0, 0, 0), 48, 34, true)
-		Kit.box(m, Vector3.new(44, 10, 30), at(center, 0, 19, 2), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
-		Kit.ball(m, 18, at(center, 0, 26, 2), GOLD, Enum.Material.Foil)
-		for _, p in ipairs({ { -22, -16 }, { 22, -16 } }) do
-			Kit.vcyl(m, 28, 5, at(center, p[1], 14, p[2]), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
-			Kit.ball(m, 6, at(center, p[1], 29, p[2]), GOLD, Enum.Material.Foil)
-		end
-		pool(m, at(center, 0, 0, -30), 36, 10)
-		-- private airstrip & helipad
-		Kit.box(m, Vector3.new(14, 0.4, 70), at(center, -42, 0.2, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Asphalt)
-		Kit.vcyl(m, 0.5, 18, at(center, 40, 0.3, 26), DARK, Enum.Material.Concrete)
-	end
-	return m
-end
-
--- Penthouse interiors -------------------------------------------------------------------
-function PropertyModels.penthouse(parent: Instance, floor: CFrame, tier: number, size: number): Model
-	local m = Kit.model("Penthouse_T" .. tier, parent)
-	local luxury = tier >= 2
-	Kit.box(m, Vector3.new(size - 1, 0.2, size - 1), at(floor, 0, 0.1, 0), luxury and Color3.fromRGB(240, 235, 225) or Color3.fromRGB(205, 190, 165), luxury and Enum.Material.Marble or Enum.Material.WoodPlanks)
-	furniture(m, at(floor, 0, 0, 4), size * 0.8, size * 0.6, luxury)
-	-- bedroom
-	Kit.box(m, Vector3.new(10, 2, 12), at(floor, size * 0.3, 1.2, -size * 0.3), Color3.fromRGB(240, 240, 245), Enum.Material.Fabric)
-	Kit.box(m, Vector3.new(10, 4, 1), at(floor, size * 0.3, 2.5, -size * 0.3 + 6.5), luxury and GOLD or WOOD, Enum.Material.SmoothPlastic)
-	-- kitchen island
-	Kit.box(m, Vector3.new(12, 3.4, 4), at(floor, -size * 0.25, 1.8, -size * 0.3), Color3.fromRGB(30, 30, 34), Enum.Material.Marble)
-	-- piano
-	Kit.box(m, Vector3.new(5, 3, 6), at(floor, size * 0.3, 1.6, size * 0.3), Color3.fromRGB(10, 10, 12), Enum.Material.SmoothPlastic, { Reflectance = 0.3 })
-	if luxury then
-		-- glass-floor pool & gold trims
-		Kit.box(m, Vector3.new(16, 0.4, 8), at(floor, 0, 0.3, -size * 0.32), POOL, Enum.Material.Glass, { Transparency = 0.2, CanCollide = false })
-		Kit.box(m, Vector3.new(size - 1, 0.4, 0.4), at(floor, 0, 0.4, size / 2 - 1), GOLD, Enum.Material.Foil, { CanCollide = false })
-		Kit.box(m, Vector3.new(size - 1, 0.4, 0.4), at(floor, 0, 0.4, -size / 2 + 1), GOLD, Enum.Material.Foil, { CanCollide = false })
-	end
-	local lift = Kit.box(m, Vector3.new(6, 9, 1), at(floor, -size / 2 + 4, 4.5, size / 2 - 2), GOLD, Enum.Material.Foil)
-	lift.Name = "PenthouseElevator"
-	Kit.prompt(lift, "Ride down", "Private Elevator", { attributes = { Teleport = "penthouse_down" } })
-	return m
-end
-
-return PropertyModels
 ]]></string>
           </Properties>
         </Item>
@@ -15601,7 +15600,14 @@ function Kit.item(parent: Instance?, opts)
 	})
 	local icon = nil
 	local textX = 0
-	if opts.icon then
+	if opts.preview then
+		-- live 3D model preview instead of an emoji icon
+		local backdrop = Kit.frame(left, { Size = UDim2.new(0, 132, 1, 0), BackgroundColor3 = Color3.fromRGB(12, 11, 10) })
+		Kit.corner(backdrop, 8)
+		Kit.new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(60, 52, 38), Color3.fromRGB(10, 10, 11)), Rotation = 90, Parent = backdrop })
+		require(script.Parent.Preview).attach(backdrop, opts.preview, UDim2.fromScale(1, 1))
+		textX = 142
+	elseif opts.icon then
 		icon = Kit.text(left, opts.icon, 30, Theme.text, Theme.bold, {
 			Size = UDim2.fromOffset(42, 42),
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -17793,6 +17799,9 @@ local Ranks = require(Shared.Config.Ranks)
 local Formulas = require(Shared.Formulas)
 local Format = require(Shared.Format)
 
+local VehicleModels = require(Shared.Models.VehicleModels)
+local PropertyModels = require(Shared.Models.PropertyModels)
+
 local UI = script.Parent.Parent
 local Theme = require(UI.Theme)
 local Kit = require(UI.Kit)
@@ -17811,6 +17820,10 @@ local function vehicleCard(parent, def, order: number)
 	local card = Kit.item(parent, {
 		order = order,
 		icon = CLASS_ICON[def.class],
+		preview = function()
+			return VehicleModels.build(def.id, nil, true, "lite")
+		end,
+		height = 110,
 		title = def.name,
 		desc = def.desc,
 		button = "Buy",
@@ -17889,9 +17902,25 @@ end
 
 local function propertyCard(parent, def, order: number)
 	local icon = Properties.KindInfo[def.kind].icon
+	local builder = nil
+	if def.kind == "mansion" then
+		builder = function()
+			local m = PropertyModels.mansion(nil, CFrame.new(), def.tier, true)
+			PropertyModels.pendingPools = {}
+			return m
+		end
+	elseif def.kind == "island" then
+		builder = function()
+			local m = PropertyModels.islandEstate(nil, CFrame.new(), def.tier)
+			PropertyModels.pendingPools = {}
+			return m
+		end
+	end
 	local card = Kit.item(parent, {
 		order = order,
 		icon = icon,
+		preview = builder,
+		height = builder and 110 or nil,
 		title = def.name,
 		desc = def.desc,
 		button = "Buy",
@@ -18669,6 +18698,75 @@ return {
           </Item>
           <Item class="ModuleScript" referent="89">
             <Properties>
+              <string name="Name">Preview</string>
+              <string name="Source"><![CDATA[-- Rotating 3D previews of real game models inside UI cards (dealership,
+-- property shop). Cameras orbit instead of moving the models, so previews
+-- are cheap even on phones.
+
+local RunService = game:GetService("RunService")
+
+local Preview = {}
+
+local entries = {}
+
+function Preview.attach(parent: Instance, build: () -> Model, size: UDim2, position: UDim2?)
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Preview"
+	vp.Size = size
+	vp.Position = position or UDim2.new()
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(140, 132, 120)
+	vp.LightColor = Color3.fromRGB(255, 244, 226)
+	vp.LightDirection = Vector3.new(-1, -1.2, -0.6)
+	vp.Parent = parent
+	local ok, model = pcall(build)
+	if not ok or not model then
+		return vp
+	end
+	model.Parent = vp
+	local cf, extents = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 38
+	camera.Parent = vp
+	vp.CurrentCamera = camera
+	local entry = {
+		vp = vp,
+		camera = camera,
+		center = cf.Position,
+		radius = math.max(extents.X, extents.Y, extents.Z) * 1.35,
+		angle = math.random() * math.pi * 2,
+	}
+	entries[vp] = entry
+	vp.AncestryChanged:Connect(function()
+		if not vp:IsDescendantOf(game) then
+			entries[vp] = nil
+		end
+	end)
+	Preview.update(entry, 0)
+	return vp
+end
+
+function Preview.update(entry, dt: number)
+	entry.angle += dt * 0.45
+	local r = entry.radius
+	local eye = entry.center + Vector3.new(math.cos(entry.angle) * r, r * 0.38, math.sin(entry.angle) * r)
+	entry.camera.CFrame = CFrame.lookAt(eye, entry.center)
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	for vp, entry in pairs(entries) do
+		if vp.Parent and vp.Visible then
+			Preview.update(entry, dt)
+		end
+	end
+end)
+
+return Preview
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="90">
+            <Properties>
               <string name="Name">Requests</string>
               <string name="Source"><![CDATA[-- Incoming requests (partnerships, trades, company invites) and the
 -- welcome-back popup. Shows a popup with Accept / Decline and keeps a list
@@ -18836,7 +18934,7 @@ return Requests
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="90">
+          <Item class="ModuleScript" referent="91">
             <Properties>
               <string name="Name">Scale</string>
               <string name="Source"><![CDATA[-- Computes a UI scale factor from the screen size so the interface fits
@@ -18899,7 +18997,7 @@ return Scale
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="91">
+          <Item class="ModuleScript" referent="92">
             <Properties>
               <string name="Name">Theme</string>
               <string name="Source"><![CDATA[-- Visual theme: black lacquer with Dubai gold accents.
@@ -18957,7 +19055,7 @@ return Theme
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="92">
+          <Item class="ModuleScript" referent="93">
             <Properties>
               <string name="Name">Window</string>
               <string name="Source"><![CDATA[-- Modal window manager: one panel open at a time, with tabs. Panels are
@@ -19224,12 +19322,12 @@ return Window
       </Item>
     </Item>
   </Item>
-  <Item class="TextChatService" referent="93">
+  <Item class="TextChatService" referent="94">
     <Properties>
       <string name="Name">TextChatService</string>
     </Properties>
   </Item>
-  <Item class="Workspace" referent="94">
+  <Item class="Workspace" referent="95">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="FallenPartsDestroyHeight">-400</float>
