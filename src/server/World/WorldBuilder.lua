@@ -927,6 +927,98 @@ local function buildStreetscape(parent)
 	end
 end
 
+-- Golden Frame: a 150-stud gold picture frame with a glass-floored sky bridge
+local function buildGoldenFrame(parent)
+	local m = Kit.model("GoldenFrame", parent)
+	local c = Vector3.new(-630, LAND, 350)
+	local gold = Color3.fromRGB(214, 170, 70)
+	local rib = Color3.fromRGB(170, 128, 44)
+	local legH, legW, legD = 150, 16, 14
+	local span = 76 -- distance between leg centres
+	-- plaza and reflecting pool
+	Kit.box(m, Vector3.new(108, 0.4, 104), CFrame.new(c + Vector3.new(0, 0.2, 0)), Color3.fromRGB(228, 218, 198), Enum.Material.Marble)
+	Kit.box(m, Vector3.new(60, 0.5, 26), CFrame.new(c + Vector3.new(0, 0.45, 30)), Color3.fromRGB(60, 150, 190), Enum.Material.Glass, { Transparency = 0.1, Reflectance = 0.35, CanCollide = false })
+	for _, s in ipairs({ { 0, 43.5, 62, 1 }, { 0, 16.5, 62, 1 }, { -30.5, 30, 1, 26 }, { 30.5, 30, 1, 26 } }) do
+		Kit.box(m, Vector3.new(s[3], 1, s[4]), CFrame.new(c + Vector3.new(s[1], 0.5, s[2])), C.white, Enum.Material.Marble)
+	end
+	-- base pavilion between the legs
+	Kit.box(m, Vector3.new(span + legW, 8, legD + 4), CFrame.new(c + Vector3.new(0, 4, 0)), Color3.fromRGB(235, 228, 214), Enum.Material.Limestone)
+	nightGlow(Kit.box(m, Vector3.new(span - legW, 0.6, 0.4), CFrame.new(c + Vector3.new(0, 7.2, (legD + 4) / 2 + 0.2)), C.warmLight, Enum.Material.Neon, DECOR))
+	for _, sx in ipairs({ -1, 1 }) do
+		local lx = c.X + sx * span / 2
+		Kit.box(m, Vector3.new(legW, legH, legD), CFrame.new(lx, LAND + legH / 2, c.Z), gold, Enum.Material.Metal, { Reflectance = 0.2 })
+		-- glass lift shaft on the inner face
+		Kit.box(m, Vector3.new(0.6, legH - 12, 6), CFrame.new(lx - sx * (legW / 2 + 0.2), LAND + legH / 2, c.Z), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.3 })
+		-- decorative ribs on the front and back
+		for y = 10, legH - 6, 10 do
+			Kit.box(m, Vector3.new(legW + 0.4, 0.8, legD + 0.4), CFrame.new(lx, LAND + y, c.Z), rib, Enum.Material.Metal, DECOR)
+		end
+		-- lit outer edges
+		for _, sz in ipairs({ -1, 1 }) do
+			nightGlow(Kit.box(m, Vector3.new(0.5, legH, 0.5), CFrame.new(lx + sx * (legW / 2 + 0.2), LAND + legH / 2, c.Z + sz * (legD / 2 + 0.2)), C.warmLight, Enum.Material.Neon, DECOR))
+		end
+	end
+	-- sky bridge with a glass floor
+	local by = LAND + legH + 8
+	Kit.box(m, Vector3.new(span + legW, 16, legD), CFrame.new(c.X, by, c.Z), gold, Enum.Material.Metal, { Reflectance = 0.2 })
+	Kit.box(m, Vector3.new(span + legW + 0.4, 6, legD + 0.4), CFrame.new(c.X, by + 1, c.Z), Color3.fromRGB(120, 160, 190), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false })
+	nightGlow(Kit.box(m, Vector3.new(span - legW, 0.4, legD - 4), CFrame.new(c.X, by - 8.2, c.Z), Color3.fromRGB(150, 210, 255), Enum.Material.Glass, DECOR))
+	-- palms around the plaza
+	for _, p in ipairs({ { -46, -40 }, { 46, -40 }, { -46, 46 }, { 46, 46 } }) do
+		Kit.palm(m, c + Vector3.new(p[1], 0, p[2]), 15, rng)
+	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	return m
+end
+
+-- Museum of tomorrow: a stainless-steel ring with glowing calligraphy windows
+local function buildFutureMuseum(parent)
+	local m = Kit.model("FutureMuseum", parent)
+	local c = Vector3.new(-340, LAND, 210)
+	-- landscaped mound
+	Kit.vcyl(m, 6, 84, CFrame.new(c + Vector3.new(0, 3, 0)), Color3.fromRGB(70, 130, 60), Enum.Material.Grass)
+	Kit.vcyl(m, 5, 60, CFrame.new(c + Vector3.new(0, 8.5, 0)), Color3.fromRGB(78, 140, 66), Enum.Material.Grass)
+	local rx, ry, thick, depth = 34, 26, 14, 26
+	local center = c + Vector3.new(0, 11 + ry + thick / 2 - 3, 0)
+	local steel = Color3.fromRGB(202, 206, 214)
+	local glow = Color3.fromRGB(255, 214, 150)
+	local n = 28
+	local function at(k)
+		local a = k / n * math.pi * 2
+		return center + Vector3.new(math.cos(a) * rx, math.sin(a) * ry, 0)
+	end
+	for k = 0, n - 1 do
+		local p1, p2 = at(k), at(k + 1)
+		local mid = (p1 + p2) / 2
+		local len = (p2 - p1).Magnitude + 1.6
+		-- local Z along the ring, Y across its depth, X radial
+		local cf = CFrame.lookAt(mid, p2, Vector3.new(0, 0, 1))
+		Kit.box(m, Vector3.new(thick, depth, len), cf, steel, Enum.Material.Metal, { Reflectance = 0.3 })
+		-- calligraphy window slits on both faces
+		for _, s in ipairs({ -1, 1 }) do
+			if (k + (s > 0 and 0 or 1)) % 2 == 0 then
+				local slit = rng:NextNumber(0.4, 0.8) * len
+				local off = rng:NextNumber(-2.5, 2.5)
+				nightGlow(Kit.box(m, Vector3.new(rng:NextNumber(1.2, 3), 0.3, slit), cf * CFrame.new(off, s * (depth / 2 + 0.1), 0), glow, Enum.Material.Neon, DECOR))
+			end
+		end
+	end
+	-- glass inner façade (the hole is open, so only a lit rim)
+	for k = 0, n - 1, 2 do
+		local p1, p2 = at(k), at(k + 1)
+		local cf = CFrame.lookAt((p1 + p2) / 2, p2, Vector3.new(0, 0, 1))
+		Kit.box(m, Vector3.new(0.4, depth - 6, (p2 - p1).Magnitude), cf * CFrame.new(-(thick / 2 + 0.15), 0, 0), Color3.fromRGB(120, 170, 200), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false, CanCollide = false })
+	end
+	-- entrance pavilion under the ring
+	Kit.box(m, Vector3.new(24, 7, 10), CFrame.new(c + Vector3.new(0, 14.5, 26)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(26, 1, 12), CFrame.new(c + Vector3.new(0, 18.5, 26)), steel, Enum.Material.Metal)
+	for _, p in ipairs({ { -38, -38 }, { 38, -38 }, { -38, 38 }, { 38, 38 } }) do
+		Kit.palm(m, c + Vector3.new(p[1], 0, p[2]), 14, rng)
+	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	return m
+end
+
 local function buildCity(parent)
 	local city = Kit.folder("City", parent)
 	buildSkyTower(city)
@@ -937,6 +1029,8 @@ local function buildCity(parent)
 	buildBusinessBay(city)
 	buildCarMeet(city)
 	buildRealEstateOffice(city)
+	buildGoldenFrame(city)
+	buildFutureMuseum(city)
 
 	-- generic towers in the remaining blocks
 	local reserved = {
@@ -951,6 +1045,8 @@ local function buildCity(parent)
 		["2,5"] = true, -- exchange
 		["2,2"] = true, -- business bay
 		["1,4"] = true, -- real estate office
+		["2,6"] = true, -- golden frame
+		["4,5"] = true, -- future museum
 	}
 	for xi, xr in ipairs(XB) do
 		for zi, zr in ipairs(ZB) do
@@ -1074,22 +1170,67 @@ local function buildPalm(parent)
 		local lot = Locations.mansionLotCFrame(i)
 		Kit.box(m, Vector3.new(60, 0.4, 60), lot * CFrame.new(0, 0.2, 0), Color3.fromRGB(215, 205, 185), Enum.Material.Pavement)
 	end
-	-- Sail Hotel
+	-- Sail Hotel: V-shaped wings with a white fabric sail stretched across
+	-- the front, a curved exoskeleton, the mast, a helipad and a sky bar.
 	local sh = Locations.SAIL_HOTEL
 	local hotel = Kit.model("SailHotel", m)
 	local white = C.white
-	-- curved sail made of slabs
-	for i = 0, 11 do
-		local t = i / 11
-		local y = LAND + 10 + t * 210
-		local offset = math.sin(t * math.pi) * 18
-		local width = 60 * (1 - t * 0.75)
-		Kit.box(hotel, Vector3.new(width, 19, 6), CFrame.new(sh.X + offset - 10, y, sh.Z), white, Enum.Material.Fabric)
+	local fabric = Color3.fromRGB(236, 240, 248)
+	Kit.box(hotel, Vector3.new(92, 10, 76), CFrame.new(sh.X, LAND + 5, sh.Z), Color3.fromRGB(235, 230, 220), Enum.Material.Limestone)
+	local spineX = sh.X + 26
+	local floors, floorH = 18, 12
+	local y0 = LAND + 10
+	local theta = math.rad(26)
+	local tips = { {}, {} }
+	for i = 0, floors - 1 do
+		local t = (i + 0.5) / floors
+		local depth = 6 + 62 * math.cos(t * math.pi / 2)
+		local y = y0 + i * floorH + floorH / 2
+		local wingLen = depth / math.cos(theta)
+		for side, s in ipairs({ -1, 1 }) do
+			local dir = Vector3.new(-math.cos(theta), 0, s * math.sin(theta))
+			local root = Vector3.new(spineX, y, sh.Z)
+			local mid = root + dir * (wingLen / 2)
+			local cf = CFrame.lookAt(mid, mid + dir)
+			Kit.box(hotel, Vector3.new(9, floorH - 0.4, wingLen), cf, white, Enum.Material.SmoothPlastic)
+			windowBand(hotel, Vector3.new(9.4, 1.4, wingLen - 1), cf * CFrame.new(0, floorH / 2 - 2.5, 0))
+			tips[side][i] = root + dir * wingLen
+		end
+		-- fabric sail between the wing tips
+		local tipL, tipR = tips[1][i], tips[2][i]
+		local fw = (tipR - tipL).Magnitude
+		nightGlow(Kit.box(hotel, Vector3.new(0.6, floorH + 0.2, fw), CFrame.new((tipL + tipR) / 2), fabric, Enum.Material.Fabric, {
+			Transparency = 0.08,
+			CastShadow = true,
+		}))
 	end
-	Kit.box(hotel, Vector3.new(6, 240, 6), CFrame.new(sh.X + 22, LAND + 120, sh.Z), Color3.fromRGB(220, 220, 225), Enum.Material.Metal)
-	Kit.vcyl(hotel, 1, 26, CFrame.new(sh.X + 34, LAND + 180, sh.Z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-	Kit.box(hotel, Vector3.new(1, 200, 1), CFrame.new(sh.X - 14, LAND + 110, sh.Z - 3.5), Color3.fromRGB(120, 180, 255), Enum.Material.Neon, { CanCollide = false })
-	Kit.box(hotel, Vector3.new(80, 10, 60), CFrame.new(sh.X, LAND + 5, sh.Z), Color3.fromRGB(235, 230, 220), Enum.Material.Limestone)
+	-- curved exoskeleton tubes along both front edges
+	for side = 1, 2 do
+		for i = 0, floors - 2 do
+			local a, b = tips[side][i], tips[side][i + 1]
+			Kit.cyl(hotel, (b - a).Magnitude + 1, 3, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0), white, Enum.Material.Metal)
+		end
+		-- foot of the tube down to the base
+		local foot = tips[side][0]
+		Kit.cyl(hotel, foot.Y - LAND - 9, 3, CFrame.new(foot.X, (foot.Y + LAND + 9) / 2, foot.Z) * CFrame.Angles(0, 0, math.pi / 2), white, Enum.Material.Metal)
+	end
+	local topY = y0 + floors * floorH
+	-- mast
+	Kit.box(hotel, Vector3.new(5, topY - LAND + 46, 5), CFrame.new(spineX + 2.5, (topY + LAND + 46) / 2, sh.Z), Color3.fromRGB(226, 228, 232), Enum.Material.Metal)
+	local tip = Kit.ball(hotel, 2.4, CFrame.new(spineX + 2.5, topY + 47, sh.Z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	_ = tip
+	-- helipad cantilevered off the mast
+	local padY = topY - 34
+	local pad = Kit.vcyl(hotel, 1.2, 28, CFrame.new(spineX + 18, padY, sh.Z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	nightGlow(Kit.vcyl(hotel, 0.3, 28.6, CFrame.new(spineX + 18, padY - 0.7, sh.Z), Color3.fromRGB(120, 255, 140), Enum.Material.Neon, DECOR))
+	local strutA, strutB = Vector3.new(spineX + 4.5, padY - 14, sh.Z), Vector3.new(spineX + 16, padY - 0.6, sh.Z)
+	Kit.cyl(hotel, (strutB - strutA).Magnitude + 1, 1.4, CFrame.lookAt((strutA + strutB) / 2, strutB) * CFrame.Angles(0, math.pi / 2, 0), white, Enum.Material.Metal)
+	-- sky bar across the top of the mast
+	Kit.box(hotel, Vector3.new(10, 8, 44), CFrame.new(spineX + 2.5, topY + 12, sh.Z), white, Enum.Material.SmoothPlastic)
+	Kit.box(hotel, Vector3.new(10.4, 3, 44.4), CFrame.new(spineX + 2.5, topY + 12.5, sh.Z), Color3.fromRGB(120, 170, 200), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false })
+	nightGlow(Kit.box(hotel, Vector3.new(10, 0.4, 44), CFrame.new(spineX + 2.5, topY + 7.8, sh.Z), Color3.fromRGB(120, 180, 255), Enum.Material.Neon, DECOR))
+	hotel.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 end
 
 -- World islands -------------------------------------------------------------------------
