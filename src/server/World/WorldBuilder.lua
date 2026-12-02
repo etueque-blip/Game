@@ -1470,6 +1470,8 @@ function WorldBuilder.build()
 	buildPort(world)
 	buildAirport(world)
 	buildDesert(world)
+	-- buildings imported in Studio (ServerStorage.ImportedModels) replace procedural ones
+	require(script.Parent.ImportedModels).apply(world)
 	refs.world = world
 	return refs
 end

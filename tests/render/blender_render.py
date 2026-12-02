@@ -401,6 +401,11 @@ SHOTS = {
     "palm_aerial": dict(pos=(-700, 520, 520), target=(-1300, 0, 0), time="sunset", lens=26),
     "marina_day": dict(pos=(-520, 140, -540), target=(-720, 10, -720), time="day", lens=26),
     "island_estate": dict(pos=(-1955, 70, -190), target=(-2050, 6, -280), time="sunset", lens=30),
+    "sail_hotel": dict(pos=(-1290, 70, 520), target=(-1010, 120, 330), time="sunset", lens=30),
+    "sail_hotel_night": dict(pos=(-1290, 70, 520), target=(-1010, 120, 330), time="night", lens=30),
+    "golden_frame": dict(pos=(-560, 30, 560), target=(-630, 85, 350), time="day", lens=26),
+    "future_museum": dict(pos=(-290, 28, 330), target=(-340, 38, 210), time="sunset", lens=28),
+    "future_museum_night": dict(pos=(-290, 28, 330), target=(-340, 38, 210), time="night", lens=28),
 }
 
 

@@ -247,6 +247,23 @@ method("Model", "PivotTo", function(self, target)
 	end
 	slot(self).pivot = target
 end)
+method("Model", "GetScale", function(self)
+	return slot(self).scale or 1
+end)
+method("Model", "ScaleTo", function(self, scale)
+	local s = slot(self)
+	local factor = scale / (s.scale or 1)
+	local pivot = pivotOf(self).Position
+	for _, d in ipairs(self:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local p = pivot + (d.CFrame.Position - pivot) * factor
+			d.Size = d.Size * factor
+			d.CFrame = d.CFrame - d.CFrame.Position + p
+			d.Position = p
+		end
+	end
+	s.scale = scale
+end)
 method("BasePart", "SetNetworkOwner", function() end)
 method("BasePart", "GetMass", function(self)
 	return self.AssemblyMass

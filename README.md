@@ -122,6 +122,18 @@ All progress is saved with session-locked DataStores: money, oil, rigs, tech, fl
 - **Settings → Graphics: Auto / Low / Medium / High / Ultra.** Auto picks Low or Medium on phones (never Ultra), High on consoles and a level based on Roblox's quality slider on PC. Ultra can be chosen by hand, with a warning on mobile.
 - **Map QC**: an automated check found and fixed 47 floating objects. 0 of the 9,031 generated parts float now.
 
+### 🏗️ Using your own building models
+The buildings are generated in code, but you can replace them with 3D models from the internet without touching any code:
+
+1. **Get a model.** Use the Roblox Creator Store (Toolbox), or download a free `.fbx`, `.obj` or `.glb` (for example a CC0 model from Poly Pizza, Kenney or Sketchfab; check the license).
+2. **Import it in Studio:** *File → Import 3D*. This uploads the mesh to your Roblox account; a game script can't download models from the internet itself.
+3. Group the parts into a **Model** and put it in **ServerStorage**, in a Folder named `ImportedModels`:
+   - `ImportedModels/Towers/…`: any number of models for the city towers (each tower takes one, in turn)
+   - `ImportedModels/SailHotel`, `ImportedModels/GoldenFrame`, `ImportedModels/FutureMuseum`: the landmarks
+4. Press **Play**. Each import is scaled to the building it replaces, placed on the same spot, anchored, and **stripped of all scripts**, because Toolbox models often hide backdoors. The Output shows how many buildings were replaced.
+
+For good phone performance, keep each model under about 20k triangles and set its MeshParts' *CollisionFidelity* to **Box**. Landmarks with gameplay (the Sky Tower deck, the Exchange, the mall, the dealership) stay procedural so their doors and prompts keep working.
+
 ---
 
 ## Controls
@@ -156,7 +168,8 @@ src/server/                  ServerScriptService.Server
   Services/                  Data, PlayerState, Oil, Market, Contracts, Business, Clicker,
                              Shop, Vehicles, Plots, Properties, Bodyguards, Ranks, Daily,
                              Social, Companies, Challenges, Leaderboard, Travel, Events…
-  World/                     procedural builders (map, oil plots)
+  World/                     procedural builders (map, oil plots) and ImportedModels,
+                             which swaps in buildings you import in Studio
 src/client/                  StarterPlayerScripts.Client
   UI/                        HUD, EXTRACT OIL button, window manager, 12 menu panels
   Controllers/               graphics/lighting, ambient traffic, vehicle physics & FX,
@@ -174,7 +187,7 @@ All gameplay logic runs on the server. The client only displays state and sends 
 The repo includes a headless harness that runs the real game code in a mocked Roblox runtime built on [Lune](https://lune-org.github.io/docs). Lune checks every property name and type against Roblox's reflection database.
 
 ```bash
-lune run tests/server_test   # boots all services, 2 players, every gameplay action, save/reload
+lune run tests/server_test   # boots all services, 2 players, every gameplay action, save/reload, model imports
 lune run tests/client_test   # boots the UI, clicks EXTRACT OIL, opens every menu and tab, clicks every button, drives vehicles
 lune run tests/economy_sim   # greedy "optimal player" pacing simulation (oil + businesses + clicking)
 selene src                   # lint

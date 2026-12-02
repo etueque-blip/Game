@@ -322,10 +322,59 @@ local function main()
 		fn()
 	end
 
+	-- imported building models replace procedural ones (and lose their scripts)
+	do
+		local ServerStorage = Runtime.game:GetService("ServerStorage")
+		local imports = roblox.Instance.new("Folder")
+		imports.Name = "ImportedModels"
+		local function fakeModel(name, height)
+			local model = roblox.Instance.new("Model")
+			model.Name = name
+			local p = roblox.Instance.new("Part")
+			p.Size = Vector3.new(10, height, 10)
+			p.CFrame = CFrame.new(5000, height / 2, 5000)
+			p.Parent = model
+			local bad = roblox.Instance.new("Script")
+			bad.Name = "Backdoor"
+			bad.Parent = model
+			return model
+		end
+		fakeModel("SailHotel", 50).Parent = imports
+		local towers = roblox.Instance.new("Folder")
+		towers.Name = "Towers"
+		towers.Parent = imports
+		fakeModel("ImportedTower", 100).Parent = towers
+		imports.Parent = ServerStorage
+		local world = Runtime.workspace:FindFirstChild("World")
+		local hotelBefore = world:FindFirstChild("SailHotel", true)
+		local _, sizeBefore = hotelBefore:GetBoundingBox()
+		local ImportedModels = Runtime.requireModule(tree.server.World.ImportedModels)
+		local replaced = ImportedModels.apply(world)
+		local hotel = world:FindFirstChild("SailHotel", true)
+		local _, sizeAfter = hotel:GetBoundingBox()
+		local cityTowers, importedTowers = 0, 0
+		for _, t in ipairs(world.City:GetChildren()) do
+			if t.Name == "Tower" then
+				cityTowers += 1
+				if t:GetAttribute("ImportedFrom") == "ImportedTower" then
+					importedTowers += 1
+				end
+			end
+		end
+		check(replaced > 1, "imported models replaced buildings (" .. replaced .. ")")
+		check(hotel:GetAttribute("ImportedFrom") == "SailHotel", "Sail Hotel replaced by its import")
+		check(math.abs(sizeAfter.Y - sizeBefore.Y) < 1 or sizeAfter.X <= math.max(sizeBefore.X, sizeBefore.Z) * 1.1 + 0.5, "import scaled to the original building")
+		check(hotel:FindFirstChildWhichIsA("Script", true) == nil, "scripts stripped from imports")
+		check(cityTowers > 0 and importedTowers == cityTowers, "every free-standing city tower replaced")
+		check(world:FindFirstChild("OilExchange", true):FindFirstChild("Tower") ~= nil, "landmark towers with signs are kept")
+		imports:Destroy()
+	end
+
 	print("")
 	print("warnings: " .. #Runtime.warnings .. " · handler errors: " .. #Runtime.errors .. " · failed checks: " .. #failures)
 	for _, w in ipairs(Runtime.warnings) do
-		if not string.find(w, "DataStores unavailable") and not string.find(w, "Studio Access") then
+		-- expected: the import test's fake backdoor scripts are reported when stripped
+		if not string.find(w, "DataStores unavailable") and not string.find(w, "Studio Access") and not string.find(w, "%[ImportedModels%] removed") then
 			table.insert(failures, "warning: " .. w)
 		end
 	end
