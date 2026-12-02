@@ -260,6 +260,10 @@ for _, e in ipairs({
 	{ "Instance", "Changed" },
 	{ "GuiButton", "Activated" },
 	{ "GuiButton", "MouseButton1Click" },
+	{ "GuiButton", "MouseButton1Down" },
+	{ "GuiButton", "MouseButton1Up" },
+	{ "TextBox", "Focused" },
+	{ "GuiObject", "InputEnded" },
 	{ "GuiObject", "MouseEnter" },
 	{ "GuiObject", "MouseLeave" },
 	{ "GuiObject", "InputBegan" },
@@ -431,6 +435,8 @@ roblox.implementMethod("Humanoid", "LoadAnimation", function()
 	return fakeTrack()
 end)
 roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+roblox.implementMethod("ParticleEmitter", "Clear", function() end)
 roblox.implementMethod("Sound", "Stop", function() end)
 roblox.implementMethod("Sound", "Pause", function() end)
 roblox.implementMethod("Sound", "Resume", function() end)
@@ -516,7 +522,10 @@ roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
 	table.insert(Runtime.outbox, { remote = inst.Name, player = "all", args = { ... } })
 end)
 roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
-	table.insert(Runtime.outbox, { remote = inst.Name, player = "server", args = { ... } })
+	local args = table.pack(...)
+	fakeTask.defer(function()
+		eventOf(inst, "OnServerEvent"):Fire(Runtime.localPlayer, table.unpack(args, 1, args.n))
+	end)
 end)
 roblox.implementMethod("UnreliableRemoteEvent", "FireClient", function(inst, player, ...)
 	table.insert(Runtime.outbox, { remote = inst.Name, player = player, args = { ... } })
@@ -1238,6 +1247,26 @@ function Runtime.advance(seconds: number, step: number?)
 		end
 		flushDeferred()
 	end
+end
+
+-- Deliver queued server->client messages for the local player to OnClientEvent.
+function Runtime.pumpClient()
+	local lp = Runtime.localPlayer
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not lp or not remotes then
+		return
+	end
+	local pending = Runtime.outbox
+	Runtime.outbox = {}
+	for _, m in ipairs(pending) do
+		if m.player == lp or m.player == "all" then
+			local r = remotes:FindFirstChild(m.remote)
+			if r then
+				eventOf(r, "OnClientEvent"):Fire(table.unpack(m.args))
+			end
+		end
+	end
+	flushDeferred()
 end
 
 -- Client <-> server helpers -------------------------------------------------------------
