@@ -1,0 +1,920 @@
+-- Procedurally builds the Dubai map: desert terrain, sea, Downtown with the
+-- Sky Tower, Dubai Marina, the Palm islands, World islands, the port, the
+-- airport, desert highways and city landmarks.
+
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local PhysicsService = game:GetService("PhysicsService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Locations = require(Shared.Locations)
+
+local Kit = require(script.Parent.ModelKit)
+
+local WorldBuilder = {}
+
+local LAND = Locations.LAND_Y
+local rng = Random.new(2026)
+
+local C = {
+	sand = Color3.fromRGB(226, 196, 140),
+	asphalt = Color3.fromRGB(48, 48, 54),
+	line = Color3.fromRGB(240, 240, 240),
+	yellow = Color3.fromRGB(240, 200, 60),
+	concrete = Color3.fromRGB(205, 200, 190),
+	darkConcrete = Color3.fromRGB(150, 145, 140),
+	glassBlue = Color3.fromRGB(110, 160, 200),
+	glassTeal = Color3.fromRGB(90, 170, 170),
+	glassSilver = Color3.fromRGB(190, 200, 210),
+	glassGold = Color3.fromRGB(200, 170, 110),
+	glassDark = Color3.fromRGB(50, 70, 90),
+	white = Color3.fromRGB(245, 245, 245),
+	gold = Color3.fromRGB(212, 175, 55),
+	warmLight = Color3.fromRGB(255, 220, 160),
+	grass = Color3.fromRGB(80, 150, 70),
+	wood = Color3.fromRGB(150, 110, 70),
+}
+
+local refs = {}
+
+-- Collision groups ------------------------------------------------------------------
+local function setupCollisionGroups()
+	local function register(name)
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+	end
+	register("BoatWater")
+	register("Boats")
+	register("NPC")
+	register("Players")
+	-- the invisible boat water plane only supports boats
+	PhysicsService:CollisionGroupSetCollidable("BoatWater", "Default", false)
+	PhysicsService:CollisionGroupSetCollidable("BoatWater", "NPC", false)
+	PhysicsService:CollisionGroupSetCollidable("BoatWater", "Players", false)
+	PhysicsService:CollisionGroupSetCollidable("BoatWater", "Boats", true)
+	-- bodyguards never block players or each other
+	PhysicsService:CollisionGroupSetCollidable("NPC", "NPC", false)
+	PhysicsService:CollisionGroupSetCollidable("NPC", "Players", false)
+end
+
+-- Terrain ---------------------------------------------------------------------------
+-- Fills an axis-aligned box in chunks so no single call touches too many voxels.
+local function fillChunked(T: Terrain, center: Vector3, size: Vector3, material: Enum.Material)
+	local CHUNK = 512
+	local nx = math.ceil(size.X / CHUNK)
+	local nz = math.ceil(size.Z / CHUNK)
+	local sx, sz = size.X / nx, size.Z / nz
+	for ix = 0, nx - 1 do
+		for iz = 0, nz - 1 do
+			local x = center.X - size.X / 2 + sx * (ix + 0.5)
+			local z = center.Z - size.Z / 2 + sz * (iz + 0.5)
+			T:FillBlock(CFrame.new(x, center.Y, z), Vector3.new(sx, size.Y, sz), material)
+		end
+	end
+end
+
+local function buildTerrain()
+	local T = Workspace.Terrain
+	T.WaterColor = Color3.fromRGB(40, 150, 170)
+	T.WaterTransparency = 0.45
+	T.WaterReflectance = 0.6
+	T.WaterWaveSize = 0.12
+	T.WaterWaveSpeed = 8
+	pcall(function()
+		T:SetMaterialColor(Enum.Material.Sand, C.sand)
+	end)
+
+	-- desert land: x -900..1800, z -1200..1200, top at y = 4
+	fillChunked(T, Vector3.new(450, -6, 0), Vector3.new(2700, 20, 2400), Enum.Material.Sand)
+	-- sea: x -3000..-900
+	fillChunked(T, Vector3.new(-1950, -24, 0), Vector3.new(2100, 8, 2800), Enum.Material.Sand)
+	fillChunked(T, Vector3.new(-1950, -10, 0), Vector3.new(2100, 20, 2800), Enum.Material.Water)
+	-- stepped beach
+	local steps = { { -910, 1 }, { -930, -4 }, { -950, -10 }, { -970, -16 } }
+	for _, s in ipairs(steps) do
+		local top = s[2]
+		local bottom = -20
+		fillChunked(T, Vector3.new(s[1], (top + bottom) / 2, 0), Vector3.new(20, top - bottom, 2800), Enum.Material.Sand)
+	end
+
+	-- desert dunes (away from roads and plots)
+	local duneZones = {
+		{ xMin = 100, xMax = 1750, zMin = -1150, zMax = -540 },
+		{ xMin = 1000, xMax = 1750, zMin = 540, zMax = 1150 },
+		{ xMin = 1720, xMax = 1780, zMin = -480, zMax = -140 },
+		{ xMin = 1720, xMax = 1780, zMin = 140, zMax = 480 },
+	}
+	for _, zone in ipairs(duneZones) do
+		for _ = 1, 16 do
+			local x = rng:NextNumber(zone.xMin, zone.xMax)
+			local z = rng:NextNumber(zone.zMin, zone.zMax)
+			local r = rng:NextNumber(28, 70)
+			T:FillBall(Vector3.new(x, LAND - r * 0.62, z), r, Enum.Material.Sand)
+		end
+	end
+
+	-- Burj lake (water surface at y=0, banks at y=4)
+	T:FillBlock(CFrame.new(-480, 0, 65), Vector3.new(130, 8, 70), Enum.Material.Air)
+	T:FillBlock(CFrame.new(-480, -2, 65), Vector3.new(130, 4, 70), Enum.Material.Water)
+
+	-- Marina canal & basin
+	-- (the canal runs through the beach so boats can reach the open sea)
+	T:FillBlock(CFrame.new(-790, -6, -700), Vector3.new(308, 20, 80), Enum.Material.Air)
+	T:FillBlock(CFrame.new(-640, -6, -700), Vector3.new(120, 20, 200), Enum.Material.Air)
+	T:FillBlock(CFrame.new(-790, -8, -700), Vector3.new(308, 16, 80), Enum.Material.Water)
+	T:FillBlock(CFrame.new(-640, -8, -700), Vector3.new(120, 16, 200), Enum.Material.Water)
+
+	-- Palm island: trunk, fronds and crescent
+	T:FillBlock(CFrame.new(-1200, -8, 0), Vector3.new(600, 24, 70), Enum.Material.Sand)
+	for i = 1, 8 do
+		local dir = Locations.frondDirection(i)
+		local base = Locations.frondBase(i)
+		local center = Vector3.new(base.X, -8, base.Z) + dir * (Locations.FROND_LENGTH / 2)
+		T:FillBlock(
+			CFrame.lookAt(center, center + dir),
+			Vector3.new(Locations.FROND_WIDTH, 24, Locations.FROND_LENGTH),
+			Enum.Material.Sand
+		)
+	end
+	local cx, cz, radius = -1250, 0, 560
+	local segments = 26
+	for i = 0, segments - 1 do
+		local a = math.rad(100 + (160 / segments) * (i + 0.5))
+		local pos = Vector3.new(cx + radius * math.cos(a), -9, cz + radius * math.sin(a))
+		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+		T:FillBlock(CFrame.lookAt(pos, pos + tangent), Vector3.new(36, 22, 76), Enum.Material.Sand)
+	end
+
+	-- World islands (private islands)
+	for i = 1, Locations.MAX_PLOTS do
+		local cf = Locations.islandCFrame(i)
+		T:FillCylinder(CFrame.new(cf.Position.X, -8, cf.Position.Z), 24, Locations.ISLAND_RADIUS, Enum.Material.Sand)
+	end
+	-- Sail hotel island
+	local sh = Locations.SAIL_HOTEL
+	T:FillCylinder(CFrame.new(sh.X, -8, sh.Z), 24, 50, Enum.Material.Sand)
+end
+
+-- Invisible walls & boat water plane ------------------------------------------------
+local function buildBoundaries(parent)
+	local f = Kit.folder("Boundaries", parent)
+	local function wall(center, size)
+		Kit.box(f, size, CFrame.new(center), C.white, Enum.Material.ForceField, {
+			Transparency = 1,
+			CanQuery = false,
+		})
+	end
+	local h = 1600
+	wall(Vector3.new(1810, h / 2, 0), Vector3.new(20, h, 2400)) -- east
+	wall(Vector3.new(-1050, h / 2, 1210), Vector3.new(2048, h, 20)) -- south (west half)
+	wall(Vector3.new(450, h / 2, 1210), Vector3.new(2048, h, 20)) -- south (mid)
+	wall(Vector3.new(1400, h / 2, 1210), Vector3.new(820, h, 20)) -- south (east)
+	wall(Vector3.new(-1050, h / 2, -1210), Vector3.new(2048, h, 20))
+	wall(Vector3.new(450, h / 2, -1210), Vector3.new(2048, h, 20))
+	wall(Vector3.new(1400, h / 2, -1210), Vector3.new(820, h, 20))
+	wall(Vector3.new(-3010, h / 2, 0), Vector3.new(20, h, 2048)) -- far west
+	wall(Vector3.new(-3010, h / 2, 1200), Vector3.new(20, h, 400))
+	wall(Vector3.new(-3010, h / 2, -1200), Vector3.new(20, h, 400))
+	wall(Vector3.new(-2500, h / 2, 1410), Vector3.new(1100, h, 20)) -- sea south/north
+	wall(Vector3.new(-1450, h / 2, 1410), Vector3.new(1100, h, 20))
+	wall(Vector3.new(-2500, h / 2, -1410), Vector3.new(1100, h, 20))
+	wall(Vector3.new(-1450, h / 2, -1410), Vector3.new(1100, h, 20))
+	wall(Vector3.new(450, 1610, 0), Vector3.new(2048, 20, 2048)) -- ceiling
+	wall(Vector3.new(-1950, 1610, 0), Vector3.new(2048, 20, 2048))
+
+	-- invisible plane boats float on
+	local water = Kit.folder("BoatWater", parent)
+	local function plane(center: Vector3, size: Vector3)
+		Kit.box(water, size, CFrame.new(center), C.white, Enum.Material.SmoothPlastic, {
+			Transparency = 1,
+			CanQuery = false,
+			CollisionGroup = "BoatWater",
+			CastShadow = false,
+		})
+	end
+	plane(Vector3.new(-1425, -1.5, -700), Vector3.new(1050, 1, 1400))
+	plane(Vector3.new(-2475, -1.5, -700), Vector3.new(1050, 1, 1400))
+	plane(Vector3.new(-1425, -1.5, 700), Vector3.new(1050, 1, 1400))
+	plane(Vector3.new(-2475, -1.5, 700), Vector3.new(1050, 1, 1400))
+	plane(Vector3.new(-790, -1.5, -700), Vector3.new(308, 1, 80))
+	plane(Vector3.new(-640, -1.5, -700), Vector3.new(120, 1, 200))
+end
+
+-- Roads -----------------------------------------------------------------------------
+local roadsFolder
+
+local function road(x1: number, z1: number, x2: number, z2: number, width: number, lift: number?)
+	local a = Vector3.new(x1, 0, z1)
+	local b = Vector3.new(x2, 0, z2)
+	local length = (b - a).Magnitude
+	local mid = (a + b) / 2
+	local y = LAND + 0.05 + (lift or 0)
+	local cf = CFrame.lookAt(Vector3.new(mid.X, y - 0.25, mid.Z), Vector3.new(b.X, y - 0.25, b.Z))
+	Kit.box(roadsFolder, Vector3.new(width, 0.5, length), cf, C.asphalt, Enum.Material.Asphalt)
+	-- centre line
+	Kit.box(
+		roadsFolder,
+		Vector3.new(0.6, 0.05, length - 2),
+		cf * CFrame.new(0, 0.27, 0),
+		width >= 50 and C.yellow or C.line,
+		Enum.Material.SmoothPlastic,
+		{ CanCollide = false, CanQuery = false }
+	)
+	if width >= 50 then
+		for _, side in ipairs({ -1, 1 }) do
+			Kit.box(
+				roadsFolder,
+				Vector3.new(0.5, 0.05, length - 2),
+				cf * CFrame.new(side * (width / 2 - 2), 0.27, 0),
+				C.line,
+				Enum.Material.SmoothPlastic,
+				{ CanCollide = false, CanQuery = false }
+			)
+		end
+	end
+end
+
+local function buildRoads(parent)
+	roadsFolder = Kit.folder("Roads", parent)
+	-- Desert highway (Sheikh Zayed-style), east from the city
+	road(-160, 0, 1790, 0, 64)
+	-- City grid: vertical streets (along z)
+	local xs = { -840, -700, -560, -400, -280, -160 }
+	for _, x in ipairs(xs) do
+		if x == -280 then
+			road(x, -420, x, -280, 30, 0.01)
+			road(x, -140, x, 280, 30, 0.01)
+		else
+			road(x, -420, x, 420, 30, 0.01)
+		end
+	end
+	-- horizontal streets (along x)
+	local zs = { -420, -280, -140, 0, 140, 280, 420 }
+	for _, z in ipairs(zs) do
+		if z == 0 or z == 140 then
+			road(-840, z, -560, z, 30, 0.02)
+			road(-400, z, -160, z, 30, 0.02)
+		else
+			road(-840, z, -160, z, 30, 0.02)
+		end
+	end
+	-- Palm causeway and trunk boulevard
+	road(-1495, 0, -840, 0, 30, 0.03)
+	-- Marina streets
+	road(-560, -420, -560, -820, 30, 0.01)
+	road(-880, -560, -560, -560, 26, 0.02)
+	-- Port road
+	road(-700, 420, -700, 560, 30, 0.01)
+	-- Airport roads
+	road(-60, 32, -60, 640, 30, 0.01)
+	road(-60, 640, 520, 640, 30, 0.02)
+	-- Sail hotel bridge
+	road(-905, 330, -972, 330, 16, 0.03)
+	road(-840, 330, -905, 330, 16, 0.02)
+	-- Plot access roads
+	for i = 1, Locations.MAX_PLOTS do
+		local cf = Locations.plotCFrame(i)
+		local gate = (cf * CFrame.new(Locations.PlotLayout.gate)).Position
+		local sign = gate.Z < 0 and -1 or 1
+		road(gate.X, sign * 32, gate.X, gate.Z, 30, 0.01)
+	end
+	-- Highway street lamps
+	for x = -100, 1760, 130 do
+		Kit.lamp(roadsFolder, Vector3.new(x, LAND, -36), 16, Vector3.new(0, 0, 1))
+		Kit.lamp(roadsFolder, Vector3.new(x + 65, LAND, 36), 16, Vector3.new(0, 0, -1))
+	end
+	-- Highway gantry sign
+	local gantry = Kit.model("HighwaySign", roadsFolder)
+	for _, z in ipairs({ -36, 36 }) do
+		Kit.box(gantry, Vector3.new(1.5, 24, 1.5), CFrame.new(60, LAND + 12, z), C.darkConcrete, Enum.Material.Metal)
+	end
+	local board = Kit.box(gantry, Vector3.new(2, 9, 74), CFrame.new(60, LAND + 22, 0), Color3.fromRGB(20, 110, 60), Enum.Material.SmoothPlastic)
+	Kit.sign(board, Enum.NormalId.Left, "← DOWNTOWN DUBAI  ·  OIL FIELDS →", { pps = 10 })
+	Kit.sign(board, Enum.NormalId.Right, "← OIL FIELDS  ·  DOWNTOWN DUBAI →", { pps = 10 })
+end
+
+-- Buildings ---------------------------------------------------------------------------
+local GLASS = { C.glassBlue, C.glassTeal, C.glassSilver, C.glassGold, C.glassDark }
+
+local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?)
+	local m = Kit.model("Tower", parent)
+	local color = GLASS[rng:NextInteger(1, #GLASS)]
+	local reflect = rng:NextNumber(0.1, 0.3)
+	-- podium
+	Kit.box(m, Vector3.new(w + 10, 10, d + 10), CFrame.new(x, LAND + 5, z), C.concrete, Enum.Material.Concrete)
+	style = style or ({ "box", "stepped", "twist", "round", "box" })[rng:NextInteger(1, 5)]
+	local top = LAND + 10
+	if style == "stepped" then
+		local segments = 3
+		for i = 1, segments do
+			local sh = h / segments
+			local scale = 1 - (i - 1) * 0.2
+			Kit.box(m, Vector3.new(w * scale, sh, d * scale), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			top += sh
+		end
+	elseif style == "twist" then
+		local slabs = 10
+		local sh = h / slabs
+		for i = 1, slabs do
+			Kit.box(
+				m,
+				Vector3.new(w, sh, d),
+				CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 9), 0),
+				color,
+				Enum.Material.Glass,
+				{ Reflectance = reflect }
+			)
+			top += sh
+		end
+	elseif style == "round" then
+		Kit.vcyl(m, h, math.min(w, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		top += h
+	else
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		top += h
+	end
+	-- vertical light strips (glow at night)
+	if style ~= "round" and style ~= "twist" then
+		for _, sx in ipairs({ -1, 1 }) do
+			Kit.box(
+				m,
+				Vector3.new(0.6, h * 0.9, 0.6),
+				CFrame.new(x + sx * (w / 2 + 0.2), LAND + 10 + h * 0.47, z - d / 2 - 0.2),
+				C.warmLight,
+				Enum.Material.Neon,
+				{ CanCollide = false, Transparency = 0.2 }
+			)
+		end
+	end
+	-- crown
+	Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
+	if rng:NextNumber() < 0.5 then
+		Kit.vcyl(m, 30, 1, CFrame.new(x, top + 21, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		Kit.ball(m, 2, CFrame.new(x, top + 36, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	end
+	return m, top
+end
+
+-- Sky Tower (tallest tower in the world, Y-shaped stepped plan)
+local function buildSkyTower(parent)
+	local m = Kit.model("SkyTower", parent)
+	local base = Locations.BURJ
+	local color = Color3.fromRGB(195, 205, 215)
+	local tiers = 13
+	local tierH = 48
+	local angles = { math.rad(90), math.rad(210), math.rad(330) }
+	-- podium
+	Kit.vcyl(m, 1, 110, CFrame.new(base + Vector3.new(0, 0.5, 0)), C.concrete, Enum.Material.Marble)
+	for t = 0, tiers - 1 do
+		local y = LAND + 1 + t * tierH + tierH / 2
+		for k, a in ipairs(angles) do
+			local progress = (t + (k - 1) * 0.33) / (tiers + 1)
+			local length = 72 * (1 - progress)
+			if length > 4 then
+				local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+				local center = Vector3.new(base.X, y, base.Z) + dir * (length / 2)
+				Kit.box(m, Vector3.new(24, tierH, length), CFrame.lookAt(center, center + dir), color, Enum.Material.Glass, {
+					Reflectance = 0.3,
+				})
+				-- night accent fin
+				Kit.box(
+					m,
+					Vector3.new(0.5, tierH * 0.9, 0.5),
+					CFrame.new(Vector3.new(base.X, y, base.Z) + dir * (length + 0.3)),
+					C.warmLight,
+					Enum.Material.Neon,
+					{ CanCollide = false, Transparency = 0.3 }
+				)
+			end
+		end
+	end
+	local coreTop = LAND + 1 + tiers * tierH
+	Kit.vcyl(m, coreTop - LAND, 30, CFrame.new(base.X, (coreTop + LAND) / 2, base.Z), color, Enum.Material.Glass, { Reflectance = 0.3 })
+	-- upper shaft & spire
+	local deckY = Locations.BURJ_DECK_HEIGHT
+	Kit.vcyl(m, deckY - coreTop + 20, 22, CFrame.new(base.X, (coreTop + deckY + 20) / 2, base.Z), color, Enum.Material.Glass, { Reflectance = 0.3 })
+	Kit.vcyl(m, 120, 12, CFrame.new(base.X, deckY + 80, base.Z), color, Enum.Material.Metal, { Reflectance = 0.2 })
+	Kit.vcyl(m, 90, 5, CFrame.new(base.X, deckY + 185, base.Z), C.glassSilver, Enum.Material.Metal)
+	local tip = Kit.ball(m, 5, CFrame.new(base.X, deckY + 232, base.Z), Color3.fromRGB(255, 50, 50), Enum.Material.Neon)
+	Kit.light(tip, Color3.fromRGB(255, 60, 60), 60, 2)
+
+	-- observation deck
+	local deck = Kit.vcyl(m, 2, 70, CFrame.new(base.X, deckY - 1, base.Z), C.darkConcrete, Enum.Material.Marble)
+	deck.Name = "SkyDeck"
+	for i = 0, 23 do
+		local a = (i / 24) * math.pi * 2
+		local p = Vector3.new(base.X + math.cos(a) * 34, deckY + 3, base.Z + math.sin(a) * 34)
+		Kit.box(m, Vector3.new(9.2, 6, 0.5), CFrame.lookAt(p, Vector3.new(base.X, deckY + 3, base.Z)), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, {
+			Transparency = 0.6,
+		})
+	end
+	Kit.box(m, Vector3.new(14, 10, 14), CFrame.new(base.X, deckY + 5, base.Z), C.darkConcrete, Enum.Material.Metal)
+	local down = Kit.box(m, Vector3.new(4, 7, 1), CFrame.new(base.X, deckY + 3.5, base.Z - 7.6), C.gold, Enum.Material.Foil)
+	down.Name = "DeckElevator"
+	Kit.prompt(down, "Ride down", "Elevator", { attributes = { Teleport = "skydeck_down" } })
+	refs.skyDeckSpawn = CFrame.new(base.X, deckY + 4, base.Z - 20)
+
+	-- ground elevator lobby (north side, facing the street)
+	local lobby = Kit.box(m, Vector3.new(16, 12, 4), CFrame.new(base.X, LAND + 7, base.Z - 54), C.gold, Enum.Material.Foil)
+	lobby.Name = "TowerElevator"
+	Kit.sign(lobby, Enum.NormalId.Front, "SKY DECK ▲", { pps = 8, color = Color3.fromRGB(40, 30, 10) })
+	Kit.prompt(lobby, "Ride to Sky Deck", "Sky Tower Elevator", { attributes = { Teleport = "skydeck_up" }, distance = 16 })
+	refs.skyDeckGround = CFrame.new(base.X, LAND + 4, base.Z - 68)
+	return m
+end
+
+local function buildDowntownPlaza(parent)
+	local m = Kit.model("DowntownPlaza", parent)
+	-- lake rim
+	local lakeC = Vector3.new(-480, LAND, 65)
+	for _, s in ipairs({ { 0, -37, 134, 4 }, { 0, 37, 134, 4 }, { -67, 0, 4, 78 }, { 67, 0, 4, 78 } }) do
+		Kit.box(m, Vector3.new(s[3], 2, s[4]), CFrame.new(lakeC.X + s[1], LAND - 0.5, lakeC.Z + s[2]), C.concrete, Enum.Material.Marble)
+	end
+	-- dancing fountain jets
+	for i = -3, 3 do
+		local jet = Kit.vcyl(m, 14, 1.2, CFrame.new(lakeC.X + i * 14, 7, lakeC.Z), Color3.fromRGB(220, 240, 255), Enum.Material.Neon, {
+			CanCollide = false,
+			Transparency = 0.4,
+		})
+		jet.Name = "FountainJet"
+	end
+	-- plaza paving
+	Kit.box(m, Vector3.new(130, 0.4, 150), CFrame.new(-480, LAND + 0.1, 180), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
+	for _, x in ipairs({ -530, -430 }) do
+		for z = 120, 250, 40 do
+			Kit.palm(m, Vector3.new(x, LAND, z), 18, rng)
+		end
+	end
+	-- global leaderboard screen
+	local frame = Kit.box(m, Vector3.new(60, 34, 2), CFrame.new(-480, LAND + 21, 236), Color3.fromRGB(15, 15, 20), Enum.Material.SmoothPlastic)
+	Kit.box(m, Vector3.new(4, 6, 4), CFrame.new(-500, LAND + 2, 236), C.darkConcrete, Enum.Material.Metal)
+	Kit.box(m, Vector3.new(4, 6, 4), CFrame.new(-460, LAND + 2, 236), C.darkConcrete, Enum.Material.Metal)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Leaderboard"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.LightInfluence = 0
+	gui.Brightness = 1.3
+	gui.Parent = frame
+	refs.leaderboardGui = gui
+	-- face the screen toward the plaza (-Z)
+	frame.CFrame = CFrame.lookAt(frame.Position, frame.Position + Vector3.new(0, 0, -1))
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "CitySpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(12, 1, 12)
+	spawn.CFrame = CFrame.new(-480, LAND + 0.5, 150)
+	spawn.Material = Enum.Material.Marble
+	spawn.Color = C.gold
+	spawn.Duration = 0
+	spawn.Neutral = true
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.Parent = m
+	-- helipad on the plaza
+	local pad = Kit.vcyl(m, 0.6, 30, CFrame.new(Locations.HeliPads[2] + Vector3.new(0, 0.3, 0)), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 6, color = C.white })
+end
+
+-- Landmark helpers -------------------------------------------------------------------
+local function landmarkSign(part: BasePart, face: Enum.NormalId, text: string, color: Color3?)
+	Kit.sign(part, face, text, { pps = 6, color = color or C.white })
+end
+
+local function buildMall(parent)
+	local m = Kit.model("GrandMall", parent)
+	local c = Vector3.new(-280, LAND, -210)
+	Kit.box(m, Vector3.new(190, 30, 100), CFrame.new(c + Vector3.new(0, 15, 0)), Color3.fromRGB(235, 225, 210), Enum.Material.Limestone)
+	Kit.ball(m, 60, CFrame.new(c + Vector3.new(0, 30, 0)), Color3.fromRGB(170, 210, 240), Enum.Material.Glass, { Transparency = 0.3, Reflectance = 0.3 })
+	local front = Kit.box(m, Vector3.new(60, 22, 2), CFrame.new(c + Vector3.new(0, 11, 51)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2 })
+	local banner = Kit.box(m, Vector3.new(120, 10, 1), CFrame.new(c + Vector3.new(0, 26, 50.6)), Color3.fromRGB(30, 20, 10), Enum.Material.SmoothPlastic, { CanCollide = false })
+	landmarkSign(banner, Enum.NormalId.Back, "GRAND MALL", C.gold)
+	Kit.prompt(front, "Luxury Shop", "Grand Mall Boutiques", { attributes = { OpenPanel = "shop", OpenTab = "limited" }, distance = 18 })
+	for x = -80, 80, 40 do
+		Kit.palm(m, c + Vector3.new(x, 0, 62), 16, rng)
+	end
+end
+
+local function buildDealer(parent)
+	local m = Kit.model("EmiratesMotors", parent)
+	local c = Vector3.new(-220, LAND, 70)
+	Kit.box(m, Vector3.new(86, 1, 106), CFrame.new(c + Vector3.new(0, 0.5, 0)), Color3.fromRGB(230, 230, 235), Enum.Material.Marble)
+	Kit.box(m, Vector3.new(86, 2, 106), CFrame.new(c + Vector3.new(0, 22, 0)), C.white, Enum.Material.SmoothPlastic)
+	for _, x in ipairs({ -42, 42 }) do
+		Kit.box(m, Vector3.new(2, 22, 106), CFrame.new(c + Vector3.new(x, 11, 0)), Color3.fromRGB(160, 200, 230), Enum.Material.Glass, { Transparency = 0.5 })
+	end
+	Kit.box(m, Vector3.new(86, 22, 2), CFrame.new(c + Vector3.new(0, 11, -52)), Color3.fromRGB(160, 200, 230), Enum.Material.Glass, { Transparency = 0.5 })
+	local banner = Kit.box(m, Vector3.new(70, 8, 1), CFrame.new(c + Vector3.new(0, 28, 53)), Color3.fromRGB(150, 20, 30), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Back, "EMIRATES MOTORS")
+	local desk = Kit.box(m, Vector3.new(16, 4, 4), CFrame.new(c + Vector3.new(0, 3, 44)), C.gold, Enum.Material.Marble)
+	Kit.prompt(desk, "Browse Cars", "Emirates Motors", { attributes = { OpenPanel = "shop", OpenTab = "car" }, distance = 16 })
+	refs.dealerDisplays = {
+		CFrame.new(c + Vector3.new(-22, 4, -20)) * CFrame.Angles(0, math.rad(30), 0),
+		CFrame.new(c + Vector3.new(22, 4, -20)) * CFrame.Angles(0, math.rad(-30), 0),
+		CFrame.new(c + Vector3.new(0, 4, 10)),
+	}
+end
+
+local function buildExchange(parent)
+	local m = Kit.model("OilExchange", parent)
+	local c = Vector3.new(-630, LAND, 210)
+	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "box")
+	local ticker = Kit.box(m, Vector3.new(70, 10, 1), CFrame.new(c + Vector3.new(0, 30, 16)), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
+	local _, label = Kit.sign(ticker, Enum.NormalId.Back, "DUBAI OIL EXCHANGE", {
+		pps = 8,
+		color = Color3.fromRGB(80, 255, 120),
+		font = Enum.Font.Code,
+		bg = Color3.fromRGB(5, 5, 8),
+	})
+	refs.exchangeLabel = label
+	local door = Kit.box(m, Vector3.new(20, 12, 2), CFrame.new(c + Vector3.new(0, 6, 21)), C.gold, Enum.Material.Glass, { Transparency = 0.3 })
+	Kit.prompt(door, "Trade Oil", "Dubai Oil Exchange", { attributes = { OpenPanel = "market" }, distance = 18 })
+	Kit.box(m, Vector3.new(30, 0.4, 20), CFrame.new(c + Vector3.new(0, 0.2, 32)), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
+end
+
+local function buildBusinessBay(parent)
+	local m = Kit.model("BusinessBayCenter", parent)
+	local c = Vector3.new(-630, LAND, -210)
+	glassTower(m, c.X - 22, c.Z - 15, 34, 34, 200, "box")
+	glassTower(m, c.X + 22, c.Z - 15, 34, 34, 200, "box")
+	Kit.box(m, Vector3.new(14, 6, 34), CFrame.new(c + Vector3.new(0, 140, -15)), C.glassSilver, Enum.Material.Glass, { Reflectance = 0.3 })
+	local door = Kit.box(m, Vector3.new(24, 12, 2), CFrame.new(c + Vector3.new(0, 6, 9)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.3 })
+	local banner = Kit.box(m, Vector3.new(50, 6, 1), CFrame.new(c + Vector3.new(0, 16, 9)), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Back, "BUSINESS BAY CENTER")
+	Kit.prompt(door, "Invest", "Business Bay Center", { attributes = { OpenPanel = "business" }, distance = 18 })
+end
+
+local function buildCarMeet(parent)
+	local m = Kit.model("CarMeetPlaza", parent)
+	local c = Locations.CAR_MEET
+	Kit.box(m, Vector3.new(200, 0.4, 104), CFrame.new(c + Vector3.new(0, 0.2, 0)), Color3.fromRGB(40, 40, 46), Enum.Material.Asphalt)
+	for x = -90, 90, 18 do
+		Kit.box(m, Vector3.new(0.5, 0.05, 24), CFrame.new(c + Vector3.new(x, 0.43, -38)), C.line, Enum.Material.SmoothPlastic, { CanCollide = false })
+		Kit.box(m, Vector3.new(0.5, 0.05, 24), CFrame.new(c + Vector3.new(x, 0.43, 38)), C.line, Enum.Material.SmoothPlastic, { CanCollide = false })
+	end
+	local arch = Kit.box(m, Vector3.new(60, 6, 2), CFrame.new(c + Vector3.new(0, 18, -54)), Color3.fromRGB(20, 20, 25), Enum.Material.SmoothPlastic)
+	landmarkSign(arch, Enum.NormalId.Front, "CAR MEET PLAZA", Color3.fromRGB(255, 80, 200))
+	landmarkSign(arch, Enum.NormalId.Back, "CAR MEET PLAZA", Color3.fromRGB(255, 80, 200))
+	for _, x in ipairs({ -29, 29 }) do
+		Kit.box(m, Vector3.new(2, 18, 2), CFrame.new(c + Vector3.new(x, 9, -54)), Color3.fromRGB(255, 80, 200), Enum.Material.Neon)
+	end
+	for x = -95, 95, 63 do
+		Kit.lamp(m, c + Vector3.new(x, 0, 0), 14, Vector3.new(0, 0, 1))
+	end
+	local kiosk = Kit.box(m, Vector3.new(8, 8, 8), CFrame.new(c + Vector3.new(0, 4, 0)), Color3.fromRGB(255, 80, 200), Enum.Material.Neon, { Transparency = 0.3 })
+	Kit.prompt(kiosk, "Host / Join Events", "Car Meet Plaza", { attributes = { OpenPanel = "social", OpenTab = "events" }, distance = 16 })
+end
+
+local function buildRealEstateOffice(parent)
+	local m = Kit.model("PalmRealEstate", parent)
+	local c = Vector3.new(-770, LAND, 70)
+	Kit.box(m, Vector3.new(60, 24, 40), CFrame.new(c + Vector3.new(0, 12, 0)), Color3.fromRGB(240, 235, 225), Enum.Material.Limestone)
+	Kit.box(m, Vector3.new(64, 2, 44), CFrame.new(c + Vector3.new(0, 25, 0)), C.gold, Enum.Material.Foil)
+	local door = Kit.box(m, Vector3.new(14, 12, 1), CFrame.new(c + Vector3.new(0, 6, -20.5)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.3 })
+	local banner = Kit.box(m, Vector3.new(46, 5, 1), CFrame.new(c + Vector3.new(0, 18, -20.6)), Color3.fromRGB(20, 60, 50), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Front, "PALM REAL ESTATE")
+	Kit.prompt(door, "Buy Property", "Palm Real Estate", { attributes = { OpenPanel = "shop", OpenTab = "properties" }, distance = 16 })
+end
+
+local function buildCity(parent)
+	local city = Kit.folder("City", parent)
+	buildSkyTower(city)
+	buildDowntownPlaza(city)
+	buildMall(city)
+	buildDealer(city)
+	buildExchange(city)
+	buildBusinessBay(city)
+	buildCarMeet(city)
+	buildRealEstateOffice(city)
+
+	-- generic towers in the remaining blocks
+	local XB = { { -825, -715 }, { -685, -575 }, { -545, -415 }, { -385, -295 }, { -265, -175 } }
+	local ZB = { { -405, -295 }, { -265, -155 }, { -125, -15 }, { 15, 125 }, { 155, 265 }, { 295, 405 } }
+	local reserved = {
+		["3,3"] = true,
+		["3,4"] = true,
+		["3,5"] = true, -- downtown superblock
+		["4,2"] = true,
+		["5,2"] = true, -- mall
+		["4,6"] = true,
+		["5,6"] = true, -- car meet
+		["5,4"] = true, -- dealer
+		["2,5"] = true, -- exchange
+		["2,2"] = true, -- business bay
+		["1,4"] = true, -- real estate office
+	}
+	for xi, xr in ipairs(XB) do
+		for zi, zr in ipairs(ZB) do
+			if not reserved[xi .. "," .. zi] then
+				local w = xr[2] - xr[1]
+				local d = zr[2] - zr[1]
+				local count = rng:NextInteger(1, 2)
+				for n = 1, count do
+					local tw = rng:NextNumber(26, 40)
+					local td = rng:NextNumber(26, 40)
+					local x = count == 1 and (xr[1] + xr[2]) / 2 or (xr[1] + w * (n == 1 and 0.28 or 0.72))
+					local z = (zr[1] + zr[2]) / 2 + rng:NextNumber(-d * 0.15, d * 0.15)
+					local h = rng:NextNumber(70, 260)
+					if xi >= 2 and xi <= 4 then
+						h *= 1.3
+					end
+					glassTower(city, x, z, tw, td, h)
+				end
+				-- some greenery
+				Kit.palm(city, Vector3.new(xr[1] + 6, LAND, zr[1] + 6), 14, rng)
+				Kit.palm(city, Vector3.new(xr[2] - 6, LAND, zr[2] - 6), 14, rng)
+			end
+		end
+	end
+end
+
+-- Marina ------------------------------------------------------------------------------
+local function buildMarina(parent)
+	local m = Kit.folder("Marina", parent)
+	-- quay walls along the canal and basin
+	local quay = C.concrete
+	Kit.box(m, Vector3.new(204, 6, 4), CFrame.new(-802, LAND - 3, -742), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(204, 6, 4), CFrame.new(-802, LAND - 3, -658), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(4, 6, 58), CFrame.new(-702, LAND - 3, -771), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(4, 6, 58), CFrame.new(-702, LAND - 3, -629), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(4, 6, 200), CFrame.new(-578, LAND - 3, -700), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(120, 6, 4), CFrame.new(-640, LAND - 3, -802), quay, Enum.Material.Concrete)
+	Kit.box(m, Vector3.new(120, 6, 4), CFrame.new(-640, LAND - 3, -598), quay, Enum.Material.Concrete)
+	-- towers along both sides
+	for i = 0, 2 do
+		local x = -870 + i * 64
+		glassTower(m, x, -800, 34, 34, rng:NextNumber(140, 300), i % 2 == 0 and "twist" or nil)
+	end
+	for i = 0, 2 do
+		local x = -870 + i * 64
+		glassTower(m, x, -610, 32, 32, rng:NextNumber(120, 240), i == 2 and "twist" or nil)
+	end
+	-- Marina Sky Tower (penthouse tower)
+	local p = Locations.PENTHOUSE_TOWER
+	local tower = Kit.model("MarinaSkyTower", m)
+	local height = Locations.PENTHOUSE_BASE_HEIGHT + Locations.PENTHOUSE_FLOOR_HEIGHT * Locations.MAX_PLOTS
+	local size = Locations.PENTHOUSE_SIZE
+	-- lower shaft (solid)
+	Kit.box(tower, Vector3.new(size + 4, Locations.PENTHOUSE_BASE_HEIGHT - 2, size + 4), CFrame.new(p.X, LAND + (Locations.PENTHOUSE_BASE_HEIGHT - 2) / 2, p.Z), C.glassDark, Enum.Material.Glass, { Reflectance = 0.25 })
+	-- penthouse floors: slab + glass walls (interiors built by PropertyService)
+	for i = 1, Locations.MAX_PLOTS do
+		local floorCF = Locations.penthouseFloorCFrame(i)
+		local y = floorCF.Position.Y
+		Kit.box(tower, Vector3.new(size + 4, 2, size + 4), CFrame.new(p.X, y - 1, p.Z), C.concrete, Enum.Material.Marble)
+		local wallH = Locations.PENTHOUSE_FLOOR_HEIGHT - 2
+		for _, s in ipairs({ { 0, size / 2 + 1.5, size + 4, 1 }, { 0, -size / 2 - 1.5, size + 4, 1 }, { size / 2 + 1.5, 0, 1, size + 4 }, { -size / 2 - 1.5, 0, 1, size + 4 } }) do
+			Kit.box(tower, Vector3.new(s[3], wallH, s[4]), CFrame.new(p.X + s[1], y + wallH / 2, p.Z + s[2]), Color3.fromRGB(170, 210, 235), Enum.Material.Glass, {
+				Transparency = 0.55,
+				Reflectance = 0.2,
+			})
+		end
+	end
+	Kit.box(tower, Vector3.new(size + 6, 4, size + 6), CFrame.new(p.X, LAND + height + 2, p.Z), C.gold, Enum.Material.Foil)
+	Kit.vcyl(tower, 40, 4, CFrame.new(p.X, LAND + height + 24, p.Z), C.glassSilver, Enum.Material.Metal)
+	local lobby = Kit.box(tower, Vector3.new(16, 12, 2), CFrame.new(p.X + 10, LAND + 6, p.Z + size / 2 + 3), C.gold, Enum.Material.Foil)
+	Kit.sign(lobby, Enum.NormalId.Back, "PENTHOUSES ▲", { pps = 8, color = Color3.fromRGB(40, 30, 10) })
+	Kit.prompt(lobby, "Go to my penthouse", "Marina Sky Tower", { attributes = { Teleport = "penthouse" }, distance = 16 })
+	refs.penthouseLobby = CFrame.new(p.X + 10, LAND + 4, p.Z + size / 2 + 12)
+
+	-- Yacht club
+	local club = Kit.model("YachtClub", m)
+	Kit.box(club, Vector3.new(40, 16, 50), CFrame.new(-520, LAND + 8, -700), C.white, Enum.Material.SmoothPlastic)
+	Kit.wedge(club, Vector3.new(50, 8, 40), CFrame.new(-520, LAND + 20, -700) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(30, 90, 150), Enum.Material.SmoothPlastic)
+	local desk = Kit.box(club, Vector3.new(4, 10, 16), CFrame.new(-541, LAND + 5, -700), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2 })
+	Kit.prompt(desk, "Yacht Sales", "Marina Yacht Club", { attributes = { OpenPanel = "shop", OpenTab = "yacht" }, distance = 16 })
+	local banner = Kit.box(club, Vector3.new(1, 5, 30), CFrame.new(-541, LAND + 13, -700), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Left, "MARINA YACHT CLUB")
+	-- wooden docks in the basin
+	for i = 0, 2 do
+		Kit.box(m, Vector3.new(50, 1, 6), CFrame.new(-604, LAND - 3.5, -760 + i * 50), C.wood, Enum.Material.WoodPlanks)
+	end
+	refs.marinaDisplays = {
+		CFrame.new(-665, 0, -740) * CFrame.Angles(0, math.rad(90), 0),
+		CFrame.new(-665, 0, -655) * CFrame.Angles(0, math.rad(90), 0),
+	}
+	-- promenade palms
+	for x = -880, -720, 40 do
+		Kit.palm(m, Vector3.new(x, LAND, -648), 14, rng)
+	end
+end
+
+-- Palm ----------------------------------------------------------------------------------
+local function buildPalm(parent)
+	local m = Kit.folder("PalmIslands", parent)
+	-- trunk palms
+	for x = -930, -1480, -45 do
+		Kit.palm(m, Vector3.new(x, LAND, -24), 16, rng)
+		Kit.palm(m, Vector3.new(x - 20, LAND, 24), 16, rng)
+	end
+	-- frond roads & lot signs
+	for i = 1, Locations.MAX_PLOTS do
+		local dir = Locations.frondDirection(i)
+		local base = Locations.frondBase(i)
+		local a = base + dir * 20
+		local b = base + dir * 190
+		road(a.X, a.Z, b.X, b.Z, 16, 0.04)
+		-- palms along the frond
+		for d = 40, 150, 55 do
+			local p = base + dir * d
+			local side = Vector3.new(-dir.Z, 0, dir.X)
+			Kit.palm(m, p + side * 26, 13, rng)
+		end
+		-- lot base & sign
+		local lot = Locations.mansionLotCFrame(i)
+		Kit.box(m, Vector3.new(60, 0.4, 60), lot * CFrame.new(0, 0.2, 0), Color3.fromRGB(215, 205, 185), Enum.Material.Pavement)
+	end
+	-- Sail Hotel
+	local sh = Locations.SAIL_HOTEL
+	local hotel = Kit.model("SailHotel", m)
+	local white = C.white
+	-- curved sail made of slabs
+	for i = 0, 11 do
+		local t = i / 11
+		local y = LAND + 10 + t * 210
+		local offset = math.sin(t * math.pi) * 18
+		local width = 60 * (1 - t * 0.75)
+		Kit.box(hotel, Vector3.new(width, 19, 6), CFrame.new(sh.X + offset - 10, y, sh.Z), white, Enum.Material.Fabric)
+	end
+	Kit.box(hotel, Vector3.new(6, 240, 6), CFrame.new(sh.X + 22, LAND + 120, sh.Z), Color3.fromRGB(220, 220, 225), Enum.Material.Metal)
+	Kit.vcyl(hotel, 1, 26, CFrame.new(sh.X + 34, LAND + 180, sh.Z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.box(hotel, Vector3.new(1, 200, 1), CFrame.new(sh.X - 14, LAND + 110, sh.Z - 3.5), Color3.fromRGB(120, 180, 255), Enum.Material.Neon, { CanCollide = false })
+	Kit.box(hotel, Vector3.new(80, 10, 60), CFrame.new(sh.X, LAND + 5, sh.Z), Color3.fromRGB(235, 230, 220), Enum.Material.Limestone)
+end
+
+-- World islands -------------------------------------------------------------------------
+local function buildIslands(parent)
+	local m = Kit.folder("WorldIslands", parent)
+	for i = 1, Locations.MAX_PLOTS do
+		local cf = Locations.islandCFrame(i)
+		local pos = cf.Position
+		-- dock facing east (towards the mainland)
+		Kit.box(m, Vector3.new(40, 1, 8), CFrame.new(pos + Vector3.new(Locations.ISLAND_RADIUS + 14, -3, 0)), C.wood, Enum.Material.WoodPlanks)
+		for n = 1, 5 do
+			local a = n * 1.25
+			Kit.palm(m, pos + Vector3.new(math.cos(a) * 55, 0, math.sin(a) * 55), 15, rng)
+		end
+	end
+end
+
+-- Port ------------------------------------------------------------------------------------
+local function buildPort(parent)
+	local m = Kit.folder("JebelPort", parent)
+	-- quay apron extending over the water
+	Kit.box(m, Vector3.new(300, 6, 380), CFrame.new(-790, LAND - 2.9, 710), C.darkConcrete, Enum.Material.Concrete)
+	-- container stacks
+	local colors = {
+		Color3.fromRGB(200, 60, 40),
+		Color3.fromRGB(40, 100, 180),
+		Color3.fromRGB(230, 170, 30),
+		Color3.fromRGB(40, 140, 80),
+		Color3.fromRGB(150, 150, 155),
+	}
+	for row = 0, 3 do
+		for col = 0, 4 do
+			local stack = rng:NextInteger(1, 4)
+			local x = -760 + col * 24
+			local z = 760 + row * 30
+			for s = 0, stack - 1 do
+				Kit.box(m, Vector3.new(20, 8.5, 8), CFrame.new(x, LAND + 4.25 + s * 8.6, z), colors[rng:NextInteger(1, #colors)], Enum.Material.CorrodedMetal)
+			end
+		end
+	end
+	-- gantry cranes along the quay edge
+	for i = 0, 2 do
+		local z = 640 + i * 90
+		local crane = Kit.model("Crane", m)
+		local col = Color3.fromRGB(230, 120, 30)
+		for _, dz in ipairs({ -10, 10 }) do
+			Kit.box(crane, Vector3.new(3, 60, 3), CFrame.new(-910, LAND + 30, z + dz), col, Enum.Material.Metal)
+			Kit.box(crane, Vector3.new(3, 60, 3), CFrame.new(-880, LAND + 30, z + dz), col, Enum.Material.Metal)
+		end
+		Kit.box(crane, Vector3.new(110, 4, 24), CFrame.new(-910, LAND + 62, z), col, Enum.Material.Metal)
+	end
+	-- moored oil tanker (static)
+	local ship = Kit.model("MooredTanker", m)
+	local hullColor = Color3.fromRGB(150, 40, 40)
+	Kit.box(ship, Vector3.new(40, 14, 200), CFrame.new(-1000, 3, 800), hullColor, Enum.Material.Metal)
+	Kit.wedge(ship, Vector3.new(40, 14, 30), CFrame.new(-1000, 3, 685) * CFrame.Angles(0, math.pi, 0), hullColor, Enum.Material.Metal)
+	Kit.box(ship, Vector3.new(38, 2, 228), CFrame.new(-1000, 11, 788), Color3.fromRGB(70, 110, 80), Enum.Material.Metal)
+	Kit.box(ship, Vector3.new(30, 24, 22), CFrame.new(-1000, 24, 880), C.white, Enum.Material.SmoothPlastic)
+	Kit.vcyl(ship, 14, 6, CFrame.new(-1000, 42, 885), Color3.fromRGB(30, 30, 30), Enum.Material.Metal)
+	-- port authority
+	local hq = Kit.model("PortAuthority", m)
+	Kit.box(hq, Vector3.new(50, 30, 40), CFrame.new(-700, LAND + 15, 600), Color3.fromRGB(230, 225, 215), Enum.Material.Concrete)
+	local door = Kit.box(hq, Vector3.new(16, 12, 1), CFrame.new(-700, LAND + 6, 579.5), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.3 })
+	local banner = Kit.box(hq, Vector3.new(44, 6, 1), CFrame.new(-700, LAND + 24, 579.4), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Front, "JEBEL PORT AUTHORITY")
+	Kit.prompt(door, "Oil Contracts", "Port Authority", { attributes = { OpenPanel = "market", OpenTab = "contracts" }, distance = 16 })
+	-- terminal tanks
+	for i = 0, 2 do
+		Kit.vcyl(m, 22, 26, CFrame.new(-650, LAND + 11, 760 + i * 34), C.white, Enum.Material.Metal)
+	end
+end
+
+-- Airport -----------------------------------------------------------------------------------
+local function buildAirport(parent)
+	local m = Kit.folder("Airport", parent)
+	local r = Locations.RUNWAY
+	local len = Locations.RUNWAY_LENGTH
+	Kit.box(m, Vector3.new(len, 0.6, 90), CFrame.new(r.X, LAND - 0.05, r.Z), Color3.fromRGB(55, 55, 60), Enum.Material.Asphalt)
+	for x = -len / 2 + 60, len / 2 - 60, 60 do
+		Kit.box(m, Vector3.new(30, 0.05, 1.5), CFrame.new(r.X + x, LAND + 0.27, r.Z), C.line, Enum.Material.SmoothPlastic, { CanCollide = false })
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for k = -3, 3 do
+			Kit.box(m, Vector3.new(24, 0.05, 4), CFrame.new(r.X + side * (len / 2 - 30), LAND + 0.27, r.Z + k * 10), C.line, Enum.Material.SmoothPlastic, { CanCollide = false })
+		end
+	end
+	-- taxiway
+	Kit.box(m, Vector3.new(700, 0.5, 30), CFrame.new(r.X, LAND - 0.05, r.Z - 70), Color3.fromRGB(65, 65, 70), Enum.Material.Asphalt)
+	-- terminal with curved roof
+	Kit.box(m, Vector3.new(300, 22, 46), CFrame.new(250, LAND + 11, 700), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.25, Reflectance = 0.2 })
+	Kit.cyl(m, 310, 50, CFrame.new(250, LAND + 22, 700), C.white, Enum.Material.SmoothPlastic)
+	local door = Kit.box(m, Vector3.new(30, 14, 1), CFrame.new(250, LAND + 7, 676.5), C.gold, Enum.Material.Glass, { Transparency = 0.2 })
+	local banner = Kit.box(m, Vector3.new(90, 8, 1), CFrame.new(250, LAND + 18, 676.3), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	landmarkSign(banner, Enum.NormalId.Front, "DUBAI INTERNATIONAL")
+	Kit.prompt(door, "Aircraft Sales", "Private Aviation Terminal", { attributes = { OpenPanel = "shop", OpenTab = "jet" }, distance = 18 })
+	-- control tower
+	Kit.vcyl(m, 90, 12, CFrame.new(40, LAND + 45, 690), C.white, Enum.Material.Concrete)
+	Kit.vcyl(m, 12, 22, CFrame.new(40, LAND + 96, 690), Color3.fromRGB(60, 120, 150), Enum.Material.Glass, { Reflectance = 0.3 })
+	-- hangar
+	Kit.box(m, Vector3.new(90, 30, 70), CFrame.new(-180, LAND + 15, 700), Color3.fromRGB(200, 200, 205), Enum.Material.DiamondPlate)
+	Kit.cyl(m, 90, 70, CFrame.new(-180, LAND + 30, 700), Color3.fromRGB(180, 180, 185), Enum.Material.DiamondPlate)
+	-- helipad
+	local pad = Kit.vcyl(m, 0.6, 34, CFrame.new(Locations.HeliPads[1] + Vector3.new(0, 0.3, 0)), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 6 })
+	refs.airportDisplay = CFrame.new(-180, LAND + 6, 640)
+end
+
+-- Desert decoration ----------------------------------------------------------------------------
+local function buildDesert(parent)
+	local m = Kit.folder("Desert", parent)
+	-- rock outcrops
+	for _ = 1, 30 do
+		local x = rng:NextNumber(150, 1750)
+		local z = rng:NextNumber(-1150, 1150)
+		local inPlotRow = math.abs(math.abs(z) - 300) < 170 and x > 230 and x < 1650
+		local nearRoad = math.abs(z) < 60
+		if not inPlotRow and not nearRoad and not (z > 560 and x < 950) then
+			local s = rng:NextNumber(6, 18)
+			Kit.box(m, Vector3.new(s, s * 0.7, s * 1.2), CFrame.new(x, LAND + s * 0.2, z) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), Color3.fromRGB(180, 140, 100), Enum.Material.Sandstone)
+		end
+	end
+	-- giant billboard by the highway
+	local bb = Kit.model("Billboard", m)
+	Kit.box(bb, Vector3.new(2, 30, 2), CFrame.new(1000, LAND + 15, -60), C.darkConcrete, Enum.Material.Metal)
+	local face = Kit.box(bb, Vector3.new(60, 22, 1), CFrame.new(1000, LAND + 38, -60), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
+	Kit.sign(face, Enum.NormalId.Back, "STRIKE BLACK GOLD 🛢️\nBecome Dubai Royalty", { pps = 6, color = C.gold })
+end
+
+-- Lighting & atmosphere --------------------------------------------------------------------------
+local function setupLighting()
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.32
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(235, 215, 185)
+	atmosphere.Decay = Color3.fromRGB(190, 150, 110)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 1.4
+	atmosphere.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.6
+	bloom.Size = 30
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.06
+	rays.Spread = 0.6
+	rays.Parent = Lighting
+
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "Grade"
+	cc.Saturation = 0.12
+	cc.Contrast = 0.06
+	cc.TintColor = Color3.fromRGB(255, 248, 235)
+	cc.Parent = Lighting
+end
+
+function WorldBuilder.build()
+	setupCollisionGroups()
+	setupLighting()
+	local world = Kit.folder("World", Workspace)
+	buildTerrain()
+	buildBoundaries(world)
+	buildRoads(world)
+	buildCity(world)
+	buildMarina(world)
+	buildPalm(world)
+	buildIslands(world)
+	buildPort(world)
+	buildAirport(world)
+	buildDesert(world)
+	refs.world = world
+	return refs
+end
+
+return WorldBuilder
