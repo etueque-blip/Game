@@ -10,6 +10,7 @@ local HUD = require(script.Parent.Controllers.HUD)
 local Clicker = require(script.Parent.Controllers.Clicker)
 local Panels = require(script.Parent.Controllers.Panels)
 local World = require(script.Parent.Controllers.World)
+local Guide = require(script.Parent.Controllers.Guide)
 
 Sound.init()
 Lib.setSoundHook(Sound.play)
@@ -27,12 +28,18 @@ local function start()
 	HUD.init()
 	Clicker.init()
 	World.init()
+	Guide.init()
 	HUD.setNavHandler(function(id)
 		Panels.toggle(id)
 	end)
 	HUD.addNav({ id = "upgrades", label = "Upgrades", icon = "$" }, 1)
 	HUD.addNav({ id = "rank", label = "Rank", icon = "★" }, 2)
-	Notify.show("Welcome to Mafia Empire. Hit HUSTLE to earn your first dollars.", "gold")
+	Notify.show("Welcome to Mafia Empire! Hit HUSTLE to earn your first dollars.", "gold")
+	if Root.isMobile then
+		Notify.show("Move with the left thumbstick. Drag anywhere else to look around.", "info")
+	else
+		Notify.show("Move with WASD. Hold RIGHT mouse button to look around, scroll to zoom. Shift = mouse lock.", "info")
+	end
 end
 
 if Store.isReady then

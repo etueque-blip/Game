@@ -34,6 +34,11 @@ T.check(find(pg, "Money") ~= nil, "money panel built")
 T.check(find(pg, "Nav") ~= nil, "nav bar built")
 local hustle = find(pg, "Hustle")
 T.check(hustle ~= nil, "hustle button built")
+T.check(find(pg, "Guide") ~= nil, "first steps guide built")
+local hud = find(pg, "hud")
+T.check(hud ~= nil and not hud.Active, "hud layer does not capture input")
+local guideMarker = Runtime.Workspace:FindFirstChild("GuideMarker")
+T.check(guideMarker == nil, "no waypoint before the stash step")
 
 T.section("click via UI")
 local State = Runtime.require(tree.server.Services.StateService)
@@ -44,6 +49,15 @@ for _ = 1, 10 do
 	Runtime.pumpClient()
 end
 T.check(d.cash > 0, "UI clicks reached the server: $" .. d.cash)
+d.stats.clicks = 30
+d.upgrades.clickValue = 1
+d.upgrades.passive = 1
+State:Mark(player, "stats")
+State:Mark(player, "upgrades")
+Runtime.advance(0.3)
+Runtime.pumpClient()
+Runtime.advance(0.3)
+T.check(Runtime.Workspace:FindFirstChild("GuideMarker") ~= nil, "guide waypoint points to the stash")
 
 T.section("panels")
 local Panels = Runtime.require(tree.client.Controllers.Panels)

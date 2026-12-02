@@ -107,9 +107,15 @@ local function nightFactor(clock: number): number
 	return 1 - (clock - 4.5) / 2.5
 end
 
-local function applyGrade()
-	local n = nightFactor(Lighting.ClockTime)
+local lastGrade = -1
+local function applyGrade(force: boolean?)
+	local n = math.floor(nightFactor(Lighting.ClockTime) * 25 + 0.5) / 25
 	local r = if raining then 1 else 0
+	local key = n * 10 + r
+	if key == lastGrade and not force then
+		return -- nothing changed; avoid re-lighting every tick (big win on mobile)
+	end
+	lastGrade = key
 	Lighting.OutdoorAmbient = Color3.fromRGB(lerp(128, 52, n), lerp(126, 58, n), lerp(132, 86, n))
 	Lighting.Ambient = Color3.fromRGB(lerp(40, 22, n), lerp(40, 24, n), lerp(46, 36, n))
 	atmosphere.Density = lerp(0.28, 0.36, n) + 0.12 * r
@@ -124,7 +130,7 @@ end
 function EnvironmentService:SetRain(on: boolean)
 	raining = on
 	Workspace:SetAttribute("Weather", if on then "rain" else "clear")
-	applyGrade()
+	applyGrade(true)
 end
 
 function EnvironmentService:IsNight(): boolean

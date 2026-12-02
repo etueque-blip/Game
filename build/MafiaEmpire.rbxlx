@@ -2857,9 +2857,15 @@ local function nightFactor(clock: number): number
 	return 1 - (clock - 4.5) / 2.5
 end
 
-local function applyGrade()
-	local n = nightFactor(Lighting.ClockTime)
+local lastGrade = -1
+local function applyGrade(force: boolean?)
+	local n = math.floor(nightFactor(Lighting.ClockTime) * 25 + 0.5) / 25
 	local r = if raining then 1 else 0
+	local key = n * 10 + r
+	if key == lastGrade and not force then
+		return -- nothing changed; avoid re-lighting every tick (big win on mobile)
+	end
+	lastGrade = key
 	Lighting.OutdoorAmbient = Color3.fromRGB(lerp(128, 52, n), lerp(126, 58, n), lerp(132, 86, n))
 	Lighting.Ambient = Color3.fromRGB(lerp(40, 22, n), lerp(40, 24, n), lerp(46, 36, n))
 	atmosphere.Density = lerp(0.28, 0.36, n) + 0.12 * r
@@ -2874,7 +2880,7 @@ end
 function EnvironmentService:SetRain(on: boolean)
 	raining = on
 	Workspace:SetAttribute("Weather", if on then "rain" else "clear")
-	applyGrade()
+	applyGrade(true)
 end
 
 function EnvironmentService:IsNight(): boolean
@@ -5692,6 +5698,11 @@ return Props
       <float name="CameraMaxZoomDistance">90</float>
       <float name="CharacterJumpPower">45</float>
       <float name="CharacterWalkSpeed">18</float>
+      <token name="DevComputerCameraMovementMode">0</token>
+      <token name="DevComputerMovementMode">0</token>
+      <token name="DevTouchCameraMovementMode">0</token>
+      <token name="DevTouchMovementMode">0</token>
+      <bool name="EnableMouseLockOption">true</bool>
       <bool name="LoadCharacterAppearance">true</bool>
     </Properties>
     <Item class="StarterPlayerScripts" referent="41">
@@ -6303,6 +6314,238 @@ return Effects
           </Item>
           <Item class="ModuleScript" referent="46">
             <Properties>
+              <string name="Name">Guide</string>
+              <string name="Source"><![CDATA[--!strict
+-- "First Steps" guide: a short checklist that teaches the core loop, with a 3D
+-- waypoint (glowing beam + marker) that leads the player to the next place to go.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
+local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Lib = require(script.Parent.Parent.UI.Lib)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Root = require(script.Parent.Parent.UI.Root)
+local Store = require(script.Parent.Parent.Store)
+local Sound = require(script.Parent.Sound)
+
+local Guide = {}
+local C = Theme.Colors
+local F = Theme.Fonts
+
+type Step = { text: string, done: () -> boolean, target: Vector3? }
+
+local STEPS: { Step } = {
+	{
+		text = "Tap HUSTLE 25 times to earn cash",
+		done = function()
+			local s = Store.get("stats")
+			return s ~= nil and s.clicks >= 25
+		end,
+	},
+	{
+		text = "Open UPGRADES and buy Money per Click",
+		done = function()
+			local u = Store.get("upgrades")
+			return u ~= nil and u.clickValue >= 1
+		end,
+	},
+	{
+		text = "Buy Street Network (passive income)",
+		done = function()
+			local u = Store.get("upgrades")
+			return u ~= nil and u.passive >= 1
+		end,
+	},
+	{
+		text = "Walk to your Hideout STASH and collect it",
+		done = function()
+			local s = Store.get("stats")
+			return s ~= nil and s.collected > 0
+		end,
+		target = Layout.point("hideout", "stash"),
+	},
+	{
+		text = "Put money in the bank at the ATM",
+		done = function()
+			return (Store.get("bank") or 0) > 0
+		end,
+		target = Layout.point("hideout", "atm"),
+	},
+	{
+		text = "Reach Level 3, then PROMOTE in the Rank menu",
+		done = function()
+			return (Store.get("rank") or 1) >= 2
+		end,
+	},
+}
+
+local panel: Frame
+local stepLabel: TextLabel
+local counter: TextLabel
+local distLabel: TextLabel
+local current = 0
+local marker: Part?
+local beam: Beam?
+local att0: Attachment?
+
+local function clearWaypoint()
+	if marker then
+		marker:Destroy()
+		marker = nil
+	end
+	if att0 then
+		att0:Destroy()
+		att0 = nil
+	end
+	beam = nil
+end
+
+local function setWaypoint(pos: Vector3)
+	clearWaypoint()
+	local m: Part = Lib.new("Part", {
+		Name = "GuideMarker",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Size = Vector3.new(0.3, 7, 7),
+		Shape = Enum.PartType.Cylinder,
+		Color = C.gold,
+		Material = Enum.Material.Neon,
+		Transparency = 0.45,
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Parent = Workspace,
+	})
+	local top = Lib.new("Attachment", { Position = Vector3.new(0, 0, 0), Parent = m })
+	local gui = Lib.new("BillboardGui", {
+		Size = UDim2.fromOffset(90, 90),
+		StudsOffsetWorldSpace = Vector3.new(0, 7, 0),
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		Parent = m,
+	})
+	Lib.label({ Text = "▼", Font = F.heading, TextSize = 60, TextColor3 = C.goldLight, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = gui })
+	Lib.new("PointLight", { Color = C.gold, Range = 14, Brightness = 2, Parent = m })
+	marker = m
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		local a = Lib.new("Attachment", { Name = "GuideAttachment", Position = Vector3.new(0, -2.5, 0), Parent = root })
+		att0 = a
+		beam = Lib.new("Beam", {
+			Attachment0 = a,
+			Attachment1 = top,
+			Color = ColorSequence.new(C.goldLight),
+			LightEmission = 1,
+			LightInfluence = 0,
+			Width0 = 0.6,
+			Width1 = 0.6,
+			FaceCamera = true,
+			Segments = 12,
+			CurveSize0 = 0,
+			CurveSize1 = 0,
+			Transparency = NumberSequence.new(0.35),
+			Texture = "rbxasset://textures/particles/sparkles_main.dds",
+			TextureSpeed = 2,
+			TextureLength = 4,
+			Parent = m,
+		})
+	end
+end
+
+local function refresh()
+	local next = 0
+	for i, step in ipairs(STEPS) do
+		if not step.done() then
+			next = i
+			break
+		end
+	end
+	if next == 0 then
+		if panel.Visible then
+			Sound.play("Sparkle")
+			stepLabel.Text = "Basics complete! You're on your way up."
+			counter.Text = "FIRST STEPS  6/6"
+			clearWaypoint()
+			task.delay(6, function()
+				panel.Visible = false
+			end)
+		end
+		current = 0
+		return
+	end
+	if next ~= current then
+		if current ~= 0 then
+			Sound.play("Sparkle")
+		end
+		current = next
+		local step = STEPS[next]
+		stepLabel.Text = step.text
+		counter.Text = string.format("FIRST STEPS  %d/%d", next - 1, #STEPS)
+		if step.target then
+			setWaypoint(step.target)
+		else
+			clearWaypoint()
+		end
+	end
+end
+
+function Guide.init()
+	panel = Lib.new("Frame", {
+		Name = "Guide",
+		Position = UDim2.fromOffset(16, 154),
+		Size = UDim2.fromOffset(300, 74),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = 0.12,
+		Parent = Root.layers.hud,
+	}, { Lib.corner(12), Lib.stroke(C.gold, 1, 0.45), Lib.padding(12, 8) })
+	counter = Lib.label({ Font = F.heading, TextSize = 12, TextColor3 = C.gold, Size = UDim2.new(1, 0, 0, 14), Parent = panel })
+	stepLabel = Lib.label({ Font = F.bold, TextSize = 15, TextColor3 = C.text, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 36), Parent = panel })
+	distLabel = Lib.label({ Font = F.body, TextSize = 12, TextColor3 = C.muted, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 14), Parent = panel })
+
+	for _, key in ipairs({ "stats", "upgrades", "bank", "rank" }) do
+		Store.watch(key, function()
+			refresh()
+		end)
+	end
+	refresh()
+
+	-- re-attach the beam after respawning
+	Players.LocalPlayer.CharacterAdded:Connect(function()
+		task.wait(1)
+		local step = STEPS[current]
+		if step and step.target then
+			setWaypoint(step.target)
+		end
+	end)
+
+	local acc = 0
+	RunService.RenderStepped:Connect(function(dt)
+		acc += dt
+		if acc < 0.3 then
+			return
+		end
+		acc = 0
+		local step = STEPS[current]
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if step and step.target and root then
+			distLabel.Text = "Follow the gold beam  •  " .. Format.distance((root.Position - step.target).Magnitude)
+		else
+			distLabel.Text = if Root.isMobile then "Drag the screen to look around" else "Hold right mouse button to look around"
+		end
+	end)
+end
+
+return Guide
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="47">
+            <Properties>
               <string name="Name">HUD</string>
               <string name="Source"><![CDATA[--!strict
 -- Always-visible HUD: cash, bank, level + rank, XP bar, district, navigation bar.
@@ -6590,7 +6833,7 @@ return HUD
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="47">
+          <Item class="ModuleScript" referent="48">
             <Properties>
               <string name="Name">Notify</string>
               <string name="Source"><![CDATA[--!strict
@@ -6690,7 +6933,7 @@ return Notify
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="48">
+          <Item class="ModuleScript" referent="49">
             <Properties>
               <string name="Name">Panels</string>
               <string name="Source"><![CDATA[--!strict
@@ -6892,7 +7135,7 @@ return Panels
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="49">
+          <Item class="ModuleScript" referent="50">
             <Properties>
               <string name="Name">Sound</string>
               <string name="Source"><![CDATA[--!strict
@@ -6971,7 +7214,7 @@ return Sound
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="50">
+          <Item class="ModuleScript" referent="51">
             <Properties>
               <string name="Name">World</string>
               <string name="Source"><![CDATA[--!strict
@@ -7259,7 +7502,7 @@ return World
             </Properties>
           </Item>
         </Item>
-        <Item class="LocalScript" referent="51">
+        <Item class="LocalScript" referent="52">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -7274,6 +7517,7 @@ local HUD = require(script.Parent.Controllers.HUD)
 local Clicker = require(script.Parent.Controllers.Clicker)
 local Panels = require(script.Parent.Controllers.Panels)
 local World = require(script.Parent.Controllers.World)
+local Guide = require(script.Parent.Controllers.Guide)
 
 Sound.init()
 Lib.setSoundHook(Sound.play)
@@ -7291,12 +7535,18 @@ local function start()
 	HUD.init()
 	Clicker.init()
 	World.init()
+	Guide.init()
 	HUD.setNavHandler(function(id)
 		Panels.toggle(id)
 	end)
 	HUD.addNav({ id = "upgrades", label = "Upgrades", icon = "$" }, 1)
 	HUD.addNav({ id = "rank", label = "Rank", icon = "★" }, 2)
-	Notify.show("Welcome to Mafia Empire. Hit HUSTLE to earn your first dollars.", "gold")
+	Notify.show("Welcome to Mafia Empire! Hit HUSTLE to earn your first dollars.", "gold")
+	if Root.isMobile then
+		Notify.show("Move with the left thumbstick. Drag anywhere else to look around.", "info")
+	else
+		Notify.show("Move with WASD. Hold RIGHT mouse button to look around, scroll to zoom. Shift = mouse lock.", "info")
+	end
 end
 
 if Store.isReady then
@@ -7307,11 +7557,11 @@ end
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="52">
+        <Item class="Folder" referent="53">
           <Properties>
             <string name="Name">Panels</string>
           </Properties>
-          <Item class="ModuleScript" referent="53">
+          <Item class="ModuleScript" referent="54">
             <Properties>
               <string name="Name">ATM</string>
               <string name="Source"><![CDATA[--!strict
@@ -7401,7 +7651,7 @@ return {
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="54">
+          <Item class="ModuleScript" referent="55">
             <Properties>
               <string name="Name">Rank</string>
               <string name="Source"><![CDATA[--!strict
@@ -7488,7 +7738,7 @@ return {
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="55">
+          <Item class="ModuleScript" referent="56">
             <Properties>
               <string name="Name">Upgrades</string>
               <string name="Source"><![CDATA[--!strict
@@ -7596,7 +7846,7 @@ return {
             </Properties>
           </Item>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">Store</string>
             <string name="Source"><![CDATA[--!strict
@@ -7725,11 +7975,11 @@ return Store
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="57">
+        <Item class="Folder" referent="58">
           <Properties>
             <string name="Name">UI</string>
           </Properties>
-          <Item class="ModuleScript" referent="58">
+          <Item class="ModuleScript" referent="59">
             <Properties>
               <string name="Name">Lib</string>
               <string name="Source"><![CDATA[--!strict
@@ -7973,11 +8223,15 @@ return Lib
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="59">
+          <Item class="ModuleScript" referent="60">
             <Properties>
               <string name="Name">Root</string>
               <string name="Source"><![CDATA[--!strict
 -- Root ScreenGuis with responsive scaling for PC, tablet and phone.
+-- Each layer is a full-screen Frame with its own UIScale. The frame is sized 1/scale so
+-- that after scaling it exactly covers the screen; children are laid out in "design" pixels.
+-- Layers are never Active, so touches / mouse drags on empty space still reach the
+-- camera and the movement thumbstick.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
@@ -7990,9 +8244,12 @@ Root.layers = {} :: { [string]: Frame }
 Root.isMobile = false
 Root.scale = 1
 
+type Layer = { frame: Frame, scale: UIScale }
+local layers: { Layer } = {}
+
 local function makeGui(name: string, order: number): ScreenGui
 	local player = Players.LocalPlayer
-	local gui = Lib.new("ScreenGui", {
+	return Lib.new("ScreenGui", {
 		Name = name,
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
@@ -8000,26 +8257,26 @@ local function makeGui(name: string, order: number): ScreenGui
 		DisplayOrder = order,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
-	return gui
 end
 
 function Root.init()
 	Root.isMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local main = makeGui("MafiaEmpireUI", 10)
 	local top = makeGui("MafiaEmpireOverlay", 20)
-	local scaleMain = Lib.new("UIScale", { Parent = main })
-	local scaleTop = Lib.new("UIScale", { Parent = top })
+	Root.gui = main
 
-	local function layer(gui: ScreenGui, name: string, z: number): Frame
-		local f = Lib.new("Frame", {
+	local function layer(gui: ScreenGui, name: string, z: number)
+		local f: Frame = Lib.new("Frame", {
 			Name = name,
+			Active = false,
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = z,
 			Parent = gui,
 		})
+		local s: UIScale = Lib.new("UIScale", { Parent = f })
 		Root.layers[name] = f
-		return f
+		table.insert(layers, { frame = f, scale = s })
 	end
 	layer(main, "world", 1)
 	layer(main, "hud", 2)
@@ -8034,10 +8291,12 @@ function Root.init()
 			return
 		end
 		local vp = cam.ViewportSize
-		local s = math.clamp(math.min(vp.Y / 760, vp.X / 1280), 0.55, 1.25)
+		local s = math.clamp(math.min(vp.Y / 720, vp.X / 1280), 0.6, 1.3)
 		Root.scale = s
-		scaleMain.Scale = s
-		scaleTop.Scale = s
+		for _, l in ipairs(layers) do
+			l.scale.Scale = s
+			l.frame.Size = UDim2.fromScale(1 / s, 1 / s)
+		end
 	end
 	rescale()
 	local cam = Workspace.CurrentCamera
@@ -8046,8 +8305,12 @@ function Root.init()
 	end
 end
 
--- Size of the scaled canvas in "design" pixels
+-- Size of a layer in design pixels (what children lay out against)
 function Root.canvasSize(): Vector2
+	local gui = (Root :: any).gui :: ScreenGui?
+	if gui and gui.AbsoluteSize.X > 0 then
+		return gui.AbsoluteSize / Root.scale
+	end
 	local cam = Workspace.CurrentCamera
 	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
 	return vp / Root.scale
@@ -8057,7 +8320,7 @@ return Root
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="60">
+          <Item class="ModuleScript" referent="61">
             <Properties>
               <string name="Name">Theme</string>
               <string name="Source"><![CDATA[--!strict
@@ -8111,14 +8374,14 @@ return Theme
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="61">
+  <Item class="Workspace" referent="62">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
       <bool name="NeedsPivotMigration">false</bool>
       <bool name="StreamingEnabled">true</bool>
-      <int name="StreamingMinRadius">192</int>
-      <int name="StreamingTargetRadius">720</int>
+      <int name="StreamingMinRadius">128</int>
+      <int name="StreamingTargetRadius">512</int>
     </Properties>
   </Item>
 </roblox>

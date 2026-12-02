@@ -20,7 +20,12 @@
         "CameraMaxZoomDistance": 90,
         "CharacterWalkSpeed": 18,
         "CharacterJumpPower": 45,
-        "LoadCharacterAppearance": true
+        "LoadCharacterAppearance": true,
+        "EnableMouseLockOption": true,
+        "DevComputerMovementMode": "UserChoice",
+        "DevTouchMovementMode": "UserChoice",
+        "DevComputerCameraMovementMode": "UserChoice",
+        "DevTouchCameraMovementMode": "UserChoice"
       },
       "StarterPlayerScripts": {
         "Client": {
@@ -38,8 +43,8 @@
     "Workspace": {
       "$properties": {
         "StreamingEnabled": true,
-        "StreamingTargetRadius": 720,
-        "StreamingMinRadius": 192,
+        "StreamingTargetRadius": 512,
+        "StreamingMinRadius": 128,
         "Gravity": 196.2
       }
     },
