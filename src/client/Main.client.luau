@@ -23,6 +23,7 @@ Panels.init()
 Panels.register("upgrades", require(script.Parent.Panels.Upgrades) :: any)
 Panels.register("rank", require(script.Parent.Panels.Rank) :: any)
 Panels.register("atm", require(script.Parent.Panels.ATM) :: any)
+Panels.register("taxi", require(script.Parent.Panels.Taxi) :: any)
 
 local function start()
 	HUD.init()

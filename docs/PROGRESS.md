@@ -1,6 +1,6 @@
 # MAFIA EMPIRE — Progress & Continuation Guide
 
-_Last saved: 2026-12-02 — Stage 1 playable (pending in-Studio playtest)_
+_Last saved: 2026-12-02 — Stage 1 playable + Sunset Plaza update (pending in-Studio playtest)_
 
 ## How the project is built
 - **Roblox Studio + Luau**, synced with **Rojo 7** (`default.project.json`).
@@ -18,6 +18,7 @@ _Last saved: 2026-12-02 — Stage 1 playable (pending in-Studio playtest)_
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | City, data, money, clicker, XP, ranks, level-up | **Done.** Server + client written; tests pass (stage1 34/34, client 8/8). Playable via `build/MafiaEmpire.rbxlx`. Needs a real in-Studio playtest for feel/visual tuning. |
+| 1b | Spawn plaza, Daily Reward, Taxi fast travel, leaderboard, leaderstats, First Steps guide with arrows/compass, sunset start, terrain grass, clouds | **Done** (stage1 42/42, client 14/14) |
 | 2 | 4 jobs, physical collection, businesses, passive income | Not started (CollectService + safes/payroll anchors already exist) |
 | 3 | Police NPCs, traffic stops, bribery, arrests, police contacts | Not started (NPC configs for police hierarchy exist) |
 | 4 | Government officials, corruption, influence, phone | Not started (NPC configs exist) |

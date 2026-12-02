@@ -9,6 +9,7 @@ local PromptService = {}
 -- Only menus that are fully implemented get prompts.
 PromptService.Enabled = {
 	atm = true,
+	taxi = true,
 } :: { [string]: boolean }
 
 local function setup(anchor: Instance)

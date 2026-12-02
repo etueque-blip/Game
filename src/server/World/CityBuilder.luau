@@ -8,6 +8,7 @@ local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
 local Kit = require(script.Parent.Kit)
 local Props = require(script.Parent.Props)
 local Buildings = require(script.Parent.Buildings)
+local SpawnPlaza = require(script.Parent.SpawnPlaza)
 
 local CityBuilder = {}
 local C = Kit.C
@@ -239,12 +240,7 @@ local function residentialFill(m: Model, i: number, j: number)
 		Props.apartment(m, "Apartments", CFrame.new(c.X + 36, LOT, c.Z + 30) * CFrame.Angles(0, math.pi, 0), 52, 60, 40, Color3.fromRGB(170, 160, 140))
 		Props.apartment(m, "Apartments", CFrame.new(c.X - 34, LOT, c.Z + 40) * CFrame.Angles(0, math.pi, 0), 50, 40, 36, Color3.fromRGB(120, 80, 70))
 	elseif i == 1 and j == 1 then
-		-- Sunset Apartments block: parking lot + playground
-		for n = 0, 5 do
-			Kit.deco(m, Vector3.new(0.4, 0.06, 16), CFrame.new(c.X + 44 + (n % 3) * 10, LOT + 0.12, c.Z - 50 + math.floor(n / 3) * 22), C.white, M("SmoothPlastic"))
-		end
-		Props.car(m, CFrame.new(c.X + 49, LOT, c.Z - 50), Color3.fromRGB(130, 30, 30))
-		Props.car(m, CFrame.new(c.X + 59, LOT, c.Z - 28), Color3.fromRGB(40, 60, 110))
+		-- Sunset Apartments block: the spawn plaza is built by SpawnPlaza
 		Props.apartment(m, "Apartments", CFrame.new(c.X, LOT, c.Z + 56) * CFrame.Angles(0, math.pi, 0), 110, 30, 24, Color3.fromRGB(165, 150, 130))
 	elseif i == 2 and j == 1 then
 		Buildings.storefront(m, CFrame.new(c.X - 5, LOT, c.Z - 45), 30, 28, 14, "Lucky Wash", Color3.fromRGB(110, 70, 60), Color3.fromRGB(40, 120, 180))
@@ -487,6 +483,8 @@ function CityBuilder.build(): Model
 		local fn = (Buildings :: any)[name]
 		fn(key)
 	end
+
+	SpawnPlaza.build(key)
 
 	local turf = Kit.folder(city, "Turf")
 	for _, d in ipairs(Layout.DistrictOrder) do

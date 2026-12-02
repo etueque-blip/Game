@@ -27,6 +27,7 @@ local ORDER = {
 	"AppearanceService",
 	"EnvironmentService",
 	"NPCService",
+	"PlazaService",
 }
 
 local services: { [string]: any } = {}

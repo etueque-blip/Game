@@ -32,8 +32,10 @@ function Schema.default(): { [string]: any }
 			bribes = 0,
 			stops = 0,
 			playTime = 0,
+			taxis = 0,
 		},
 		settings = { outfit = true, music = true },
+		daily = { last = 0, streak = 0 },
 		firstJoin = 0,
 	}
 end

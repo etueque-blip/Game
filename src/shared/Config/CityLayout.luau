@@ -480,6 +480,26 @@ function Layout.hasTrafficLight(k: number, l: number): boolean
 	return k >= 1 and k <= 5 and l >= 1 and l <= 5 and (k == 3 or l == 3)
 end
 
+-- Spawn plaza (in front of Sunset Apartments) ------------------------------------
+Layout.Plaza = {
+	center = at(1, 1, 0, -38),
+	arch = at(1, 1, 0, -72),
+	fountain = at(1, 1, -46, -40),
+	statue = at(1, 1, 36, -52),
+	carShow = at(1, 1, 56, -30),
+	daily = at(1, 1, -20, -24),
+	board = at(1, 1, -64, -30),
+	vendor = at(1, 1, -50, -66),
+}
+
+-- Taxi stands (fast travel). Each sits on a sidewalk next to a kerb.
+Layout.TaxiStands = {
+	{ id = "plaza", name = "Sunset Plaza", pos = at(1, 1, 40, -74), kerb = Layout.kerbSpot("x", 1, -245, 1) },
+	{ id = "downtown", name = "Empire Bank", pos = at(4, 2, -10, -74), kerb = Layout.kerbSpot("x", 2, 300, 1) },
+	{ id = "industrial", name = "Delivery Depot", pos = at(2, 3, -40, -74), kerb = Layout.kerbSpot("x", 3, -130, 1) },
+	{ id = "luxury", name = "Prestige Motors", pos = at(3, 3, 40, -74), kerb = Layout.kerbSpot("x", 3, 150, 1) },
+}
+
 -- Named locations for the map and GPS ------------------------------------
 export type MapLocation = { id: string, name: string, pos: Vector3, category: string }
 
@@ -503,6 +523,19 @@ Layout.MapLocations = {
 	{ id = "hotel", name = "Aurum Hotel", pos = Layout.point("hotel", "door"), category = "business" },
 	{ id = "hq", name = "Villa Moretti (Mafia HQ)", pos = Layout.point("hq", "door"), category = "mafia" },
 } :: { MapLocation }
+
+-- Where a taxi drops you for a map location (just outside the front door).
+function Layout.dropoff(id: string): CFrame?
+	local b = Layout.Buildings[id]
+	if b and b.points.door then
+		return b.cf * CFrame.new(b.points.door) * CFrame.new(0, 3.2, -8)
+	end
+	local loc = Layout.findLocation(id)
+	if loc then
+		return CFrame.new(loc.pos + Vector3.new(0, 3.2, 0))
+	end
+	return nil
+end
 
 function Layout.findLocation(id: string): MapLocation?
 	for _, loc in ipairs(Layout.MapLocations) do

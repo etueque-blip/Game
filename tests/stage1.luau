@@ -123,6 +123,36 @@ local p2 = Runtime.addPlayer("Alice")
 store["p_" .. p2.UserId] = saved
 Runtime.removePlayer(p2)
 
+T.section("plaza: daily reward + taxi")
+local carl = Runtime.addPlayer("Carl")
+local dc = State:Data(carl)
+local chest
+for _, a in ipairs(CS:GetTagged("CollectPoint")) do
+	if a:GetAttribute("Kind") == "daily" then chest = a end
+end
+T.check(chest ~= nil and chest:FindFirstChild("CollectPrompt") ~= nil, "daily chest has a prompt")
+Runtime.teleport(carl, chest.Position - Vector3.new(0, 2.6, 0))
+local before = dc.cash
+Runtime.triggerPrompt(chest.CollectPrompt, carl)
+T.check(dc.cash > before and dc.daily.streak == 1, "daily reward claimed: +" .. (dc.cash - before))
+local before2 = dc.cash
+Runtime.triggerPrompt(chest.CollectPrompt, carl)
+T.eq(dc.cash, before2, "daily reward cannot be claimed twice")
+Runtime.clock.t += 21 * 3600
+Runtime.triggerPrompt(chest.CollectPrompt, carl)
+T.check(dc.daily.streak == 2, "streak continues next day")
+local okT = Runtime.request(carl, "Taxi", { dest = "police" })
+T.check(not okT, "taxi needs a stand nearby")
+Runtime.teleport(carl, Layout.TaxiStands[1].pos)
+local cashT = dc.cash
+local okT2, msgT = Runtime.request(carl, "Taxi", { dest = "police" })
+Runtime.advance(1.2)
+local rootPos = carl.Character.HumanoidRootPart.Position
+T.check(okT2 and dc.cash < cashT and (rootPos - Layout.point("police", "door")).Magnitude < 15, "taxi ride works: " .. tostring(msgT))
+local okT3 = Runtime.request(carl, "Taxi", { dest = "nowhere" })
+T.check(not okT3, "unknown destination rejected")
+T.check(dc.stats.taxis == 1, "taxi stat counted")
+
 T.section("sync")
 local bob = Runtime.addPlayer("Bob")
 Runtime.clearOutbox()

@@ -89,6 +89,7 @@ function Clicker.init()
 		Parent = inner,
 	})
 	local scale = Lib.new("UIScale", { Parent = button })
+	Clicker.button = button
 
 	local valueLabel = Lib.label({
 		Text = "+$1 per click",

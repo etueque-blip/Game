@@ -655,6 +655,26 @@ function Layout.hasTrafficLight(k: number, l: number): boolean
 	return k >= 1 and k <= 5 and l >= 1 and l <= 5 and (k == 3 or l == 3)
 end
 
+-- Spawn plaza (in front of Sunset Apartments) ------------------------------------
+Layout.Plaza = {
+	center = at(1, 1, 0, -38),
+	arch = at(1, 1, 0, -72),
+	fountain = at(1, 1, -46, -40),
+	statue = at(1, 1, 36, -52),
+	carShow = at(1, 1, 56, -30),
+	daily = at(1, 1, -20, -24),
+	board = at(1, 1, -64, -30),
+	vendor = at(1, 1, -50, -66),
+}
+
+-- Taxi stands (fast travel). Each sits on a sidewalk next to a kerb.
+Layout.TaxiStands = {
+	{ id = "plaza", name = "Sunset Plaza", pos = at(1, 1, 40, -74), kerb = Layout.kerbSpot("x", 1, -245, 1) },
+	{ id = "downtown", name = "Empire Bank", pos = at(4, 2, -10, -74), kerb = Layout.kerbSpot("x", 2, 300, 1) },
+	{ id = "industrial", name = "Delivery Depot", pos = at(2, 3, -40, -74), kerb = Layout.kerbSpot("x", 3, -130, 1) },
+	{ id = "luxury", name = "Prestige Motors", pos = at(3, 3, 40, -74), kerb = Layout.kerbSpot("x", 3, 150, 1) },
+}
+
 -- Named locations for the map and GPS ------------------------------------
 export type MapLocation = { id: string, name: string, pos: Vector3, category: string }
 
@@ -678,6 +698,19 @@ Layout.MapLocations = {
 	{ id = "hotel", name = "Aurum Hotel", pos = Layout.point("hotel", "door"), category = "business" },
 	{ id = "hq", name = "Villa Moretti (Mafia HQ)", pos = Layout.point("hq", "door"), category = "mafia" },
 } :: { MapLocation }
+
+-- Where a taxi drops you for a map location (just outside the front door).
+function Layout.dropoff(id: string): CFrame?
+	local b = Layout.Buildings[id]
+	if b and b.points.door then
+		return b.cf * CFrame.new(b.points.door) * CFrame.new(0, 3.2, -8)
+	end
+	local loc = Layout.findLocation(id)
+	if loc then
+		return CFrame.new(loc.pos + Vector3.new(0, 3.2, 0))
+	end
+	return nil
+end
 
 function Layout.findLocation(id: string): MapLocation?
 	for _, loc in ipairs(Layout.MapLocations) do
@@ -772,6 +805,7 @@ local NPCs: { [string]: NPCDef } = {
 	broker_exchange = { name = "Broker Lou", title = "Glimmer Exchange", skin = SKIN[4], outfit = suit(Color3.fromRGB(70, 60, 90), Color3.fromRGB(190, 140, 255)) },
 	broker_lounge = { name = "Madame Celeste", title = "The Gilded Lounge", skin = SKIN[1], outfit = suit(Color3.fromRGB(20, 18, 16), Color3.fromRGB(212, 175, 55), { chain = true }) },
 	dealer = { name = "Sal Benedetto", title = "Prestige Motors", skin = SKIN[2], outfit = suit(Color3.fromRGB(30, 30, 36), Color3.fromRGB(212, 175, 55)) },
+	vendor = { name = "Hot Dog Hal", title = "Street Vendor", skin = SKIN[3], outfit = { torso = Color3.fromRGB(240, 240, 240), arms = Color3.fromRGB(240, 240, 240), legs = Color3.fromRGB(60, 60, 70), hat = "flatcap", hatColor = Color3.fromRGB(200, 40, 40) } },
 	concierge = { name = "Henri", title = "Aurum Concierge", skin = SKIN[2], outfit = suit(Color3.fromRGB(20, 20, 20), Color3.fromRGB(212, 175, 55)) },
 }
 
@@ -1439,8 +1473,10 @@ function Schema.default(): { [string]: any }
 			bribes = 0,
 			stops = 0,
 			playTime = 0,
+			taxis = 0,
 		},
 		settings = { outfit = true, music = true },
+		daily = { last = 0, streak = 0 },
 		firstJoin = 0,
 	}
 end
@@ -1903,6 +1939,7 @@ local ORDER = {
 	"AppearanceService",
 	"EnvironmentService",
 	"NPCService",
+	"PlazaService",
 }
 
 local services: { [string]: any } = {}
@@ -2783,7 +2820,7 @@ local function setupLighting()
 	Lighting.EnvironmentSpecularScale = 1
 	Lighting.GeographicLatitude = 32
 	Lighting.ExposureCompensation = 0.1
-	Lighting.ClockTime = 15.5
+	Lighting.ClockTime = 17.4 -- start at golden hour: sunset sky, lights switching on
 
 	atmosphere = getOrCreate("Atmosphere", "CityAtmosphere")
 	atmosphere.Density = 0.3
@@ -2827,11 +2864,6 @@ local function setNight(night: boolean)
 	for _, l in ipairs(CollectionService:GetTagged("NightLight")) do
 		if l:IsA("Light") then
 			l.Enabled = night
-		end
-	end
-	for _, p in ipairs(CollectionService:GetTagged("NightNeon")) do
-		if p:IsA("BasePart") then
-			p.Material = if night then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 	end
 	for _, p in ipairs(CollectionService:GetTagged("NightWindow")) do
@@ -2887,8 +2919,36 @@ function EnvironmentService:IsNight(): boolean
 	return isNight == true
 end
 
+local function setupTerrain()
+	local terrain = Workspace.Terrain
+	terrain.Decoration = true -- animated grass blades
+	terrain.WaterColor = Color3.fromRGB(28, 86, 108)
+	terrain.WaterReflectance = 0.7
+	terrain.WaterTransparency = 0.35
+	terrain.WaterWaveSize = 0.15
+	terrain.WaterWaveSpeed = 8
+	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.65
+	clouds.Color = Color3.fromRGB(255, 244, 236)
+	clouds.Parent = terrain
+	-- real grass terrain around the city (the city itself sits on parts)
+	local y, h = -1.8, 4.4
+	for _, r in ipairs({
+		{ 0, -820, 2000, 360 }, -- north
+		{ -820, 0, 360, 1284 }, -- west
+		{ 820, 0, 360, 1284 }, -- east
+	}) do
+		terrain:FillBlock(CFrame.new(r[1], y, r[2]), Vector3.new(r[3], h, r[4]), Enum.Material.Grass)
+	end
+end
+
 function EnvironmentService:Start()
 	setupLighting()
+	local okTerrain, terrErr = pcall(setupTerrain)
+	if not okTerrain then
+		warn("[Environment] terrain setup skipped: " .. tostring(terrErr))
+	end
 	Workspace:SetAttribute("Weather", "clear")
 	setNight(false)
 
@@ -2902,7 +2962,7 @@ function EnvironmentService:Start()
 		acc = 0
 		Lighting.ClockTime = (Lighting.ClockTime + step * 24 / (DAY_MINUTES * 60)) % 24
 		local c = Lighting.ClockTime
-		setNight(c >= 18.3 or c < 6.1)
+		setNight(c >= 17.6 or c < 6.4)
 		applyGrade()
 	end)
 
@@ -3130,6 +3190,232 @@ return NPCService
         </Item>
         <Item class="ModuleScript" referent="30">
           <Properties>
+            <string name="Name">PlazaService</string>
+            <string name="Source"><![CDATA[--!strict
+-- Spawn plaza features:
+--   * Daily Reward chest (physical collect, 7-day streak)
+--   * Taxi fast travel between stands and every landmark (paid, validated)
+--   * Live leaderboard board + Roblox player-list stats (leaderstats)
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
+local Ranks = require(ReplicatedStorage.Shared.Config.Ranks)
+local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Remote = require(script.Parent.Parent.Core.Remote)
+
+local PlazaService = {}
+
+local State: any
+local Economy: any
+local Progression: any
+local Collect: any
+
+local DAILY_COOLDOWN = 20 * 3600
+local STREAK_RESET = 48 * 3600
+
+function PlazaService:Init(services: any)
+	State = services.StateService
+	Economy = services.EconomyService
+	Progression = services.ProgressionService
+	Collect = services.CollectService
+end
+
+-- Daily reward ------------------------------------------------------------------
+function PlazaService.dailyReward(level: number, streak: number): number
+	return math.floor((300 + 120 * level) * (1 + 0.25 * (math.clamp(streak, 1, 7) - 1)))
+end
+
+local function claimDaily(player: Player): (number, string?)
+	local d = State:Data(player)
+	local now = os.time()
+	local since = now - d.daily.last
+	if d.daily.last > 0 and since < DAILY_COOLDOWN then
+		return 0, "Daily reward ready again in " .. Format.time(DAILY_COOLDOWN - since)
+	end
+	local streak = if d.daily.last > 0 and since < STREAK_RESET then d.daily.streak + 1 else 1
+	streak = math.min(streak, 7)
+	d.daily.last = now
+	d.daily.streak = streak
+	State:Mark(player, "daily")
+	local amount = PlazaService.dailyReward(d.level, streak)
+	Progression:AddXp(player, 40 * streak, "daily")
+	return amount, string.format("Daily reward! Day %d streak: %s", streak, Format.money(amount))
+end
+
+-- Taxi ------------------------------------------------------------------------------
+function PlazaService.fare(from: Vector3, to: Vector3): number
+	return 25 + math.floor((from - to).Magnitude * 0.06)
+end
+
+local function nearStand(player: Player): any?
+	for _, stand in ipairs(Layout.TaxiStands) do
+		if Remote.near(player, stand.pos, 14) then
+			return stand
+		end
+	end
+	return nil
+end
+
+local function taxi(player: Player, payload: any): (boolean, string?)
+	local p = Remote.V.table(payload)
+	local dest = p and Remote.V.str(p.dest, 32)
+	if not dest then
+		return false, "Pick a destination"
+	end
+	local drop = Layout.dropoff(dest)
+	local loc = Layout.findLocation(dest)
+	if not drop or not loc then
+		return false, "Unknown destination"
+	end
+	local stand = nearStand(player)
+	if not stand then
+		return false, "Walk to a TAXI stand first."
+	end
+	local session = State:Session(player)
+	if session and session.jailed then
+		return false, "Not from a jail cell."
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum or hum.Sit then
+		return false, "Get out of your seat first."
+	end
+	local fare = PlazaService.fare(stand.pos, loc.pos)
+	if not Economy:Spend(player, fare, true, "taxi") then
+		return false, "The ride costs " .. Format.money(fare) .. "."
+	end
+	local d = State:Data(player)
+	d.stats.taxis += 1
+	State:Mark(player, "stats")
+	task.delay(0.9, function()
+		if player.Character == char and char.Parent then
+			char:PivotTo(drop)
+		end
+	end)
+	return true, string.format("Taxi to %s (%s)", loc.name, Format.money(fare))
+end
+
+-- Leaderboard ------------------------------------------------------------------------
+local boardRows: { TextLabel } = {}
+
+local function setupBoard(part: Instance)
+	if not part:IsA("BasePart") then
+		return
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.MaxDistance = 140
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, 0, 0.16, 0)
+	title.Font = Enum.Font.Garamond
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(245, 215, 120)
+	title.Text = "RICHEST IN THE CITY"
+	title.Parent = gui
+	for i = 1, 8 do
+		local row = Instance.new("TextLabel")
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromScale(0.04, 0.17 + (i - 1) * 0.1)
+		row.Size = UDim2.new(0.92, 0, 0.09, 0)
+		row.Font = Enum.Font.GothamBold
+		row.TextScaled = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = if i == 1 then Color3.fromRGB(255, 215, 90) else Color3.fromRGB(235, 230, 220)
+		row.Text = ""
+		row.Parent = gui
+		table.insert(boardRows, row)
+	end
+	gui.Parent = part
+end
+
+local function updateBoard()
+	local list = {}
+	for player, s in pairs(State:Each()) do
+		table.insert(list, { name = player.DisplayName, worth = s.data.cash + s.data.bank, rank = s.data.rank, level = s.data.level })
+	end
+	table.sort(list, function(a, b)
+		return a.worth > b.worth
+	end)
+	for i, row in ipairs(boardRows) do
+		local e = list[((i - 1) % 8) + 1]
+		if i <= #list and e then
+			row.Text = string.format("%d. %s  •  %s  •  %s", i, e.name, Ranks[e.rank].name, Format.money(e.worth))
+		else
+			row.Text = if i == 1 and #list == 0 then "No one yet..." else ""
+		end
+	end
+end
+
+local function setupLeaderstats(player: Player)
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	local level = Instance.new("IntValue")
+	level.Name = "Level"
+	level.Parent = folder
+	local rank = Instance.new("StringValue")
+	rank.Name = "Rank"
+	rank.Parent = folder
+	local cash = Instance.new("StringValue")
+	cash.Name = "Cash"
+	cash.Parent = folder
+	folder.Parent = player :: any
+end
+
+local function updateLeaderstats()
+	for player, s in pairs(State:Each()) do
+		local folder = (player :: any):FindFirstChild("leaderstats")
+		if folder then
+			local level = folder:FindFirstChild("Level") :: IntValue?
+			local rank = folder:FindFirstChild("Rank") :: StringValue?
+			local cash = folder:FindFirstChild("Cash") :: StringValue?
+			if level then
+				level.Value = s.data.level
+			end
+			if rank then
+				rank.Value = Ranks[s.data.rank].name
+			end
+			if cash then
+				cash.Value = Format.money(s.data.cash + s.data.bank)
+			end
+		end
+	end
+end
+
+function PlazaService:Start()
+	Collect:Register("daily", function(player)
+		local amount, msg = claimDaily(player)
+		return amount, msg
+	end)
+	Remote.on("Taxi", taxi, { rate = 1, burst = 3 })
+
+	for _, part in ipairs(CollectionService:GetTagged("Leaderboard")) do
+		setupBoard(part)
+	end
+	State.PlayerReady:Connect(function(player)
+		pcall(setupLeaderstats, player)
+	end)
+	task.spawn(function()
+		while true do
+			pcall(updateLeaderstats)
+			pcall(updateBoard)
+			task.wait(5)
+		end
+	end)
+	local _ = Players
+end
+
+return PlazaService
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="31">
+          <Properties>
             <string name="Name">ProgressionService</string>
             <string name="Source"><![CDATA[--!strict
 -- XP, levels and the 12-rank mafia ladder (server-authoritative).
@@ -3261,7 +3547,7 @@ return ProgressionService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">PromptService</string>
             <string name="Source"><![CDATA[--!strict
@@ -3275,6 +3561,7 @@ local PromptService = {}
 -- Only menus that are fully implemented get prompts.
 PromptService.Enabled = {
 	atm = true,
+	taxi = true,
 } :: { [string]: boolean }
 
 local function setup(anchor: Instance)
@@ -3337,7 +3624,7 @@ return PromptService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">StateService</string>
             <string name="Source"><![CDATA[--!strict
@@ -3499,11 +3786,11 @@ return StateService
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="33">
+      <Item class="Folder" referent="34">
         <Properties>
           <string name="Name">World</string>
         </Properties>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">Buildings</string>
             <string name="Source"><![CDATA[--!strict
@@ -4505,7 +4792,7 @@ return Buildings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">CityBuilder</string>
             <string name="Source"><![CDATA[--!strict
@@ -4518,6 +4805,7 @@ local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
 local Kit = require(script.Parent.Kit)
 local Props = require(script.Parent.Props)
 local Buildings = require(script.Parent.Buildings)
+local SpawnPlaza = require(script.Parent.SpawnPlaza)
 
 local CityBuilder = {}
 local C = Kit.C
@@ -4749,12 +5037,7 @@ local function residentialFill(m: Model, i: number, j: number)
 		Props.apartment(m, "Apartments", CFrame.new(c.X + 36, LOT, c.Z + 30) * CFrame.Angles(0, math.pi, 0), 52, 60, 40, Color3.fromRGB(170, 160, 140))
 		Props.apartment(m, "Apartments", CFrame.new(c.X - 34, LOT, c.Z + 40) * CFrame.Angles(0, math.pi, 0), 50, 40, 36, Color3.fromRGB(120, 80, 70))
 	elseif i == 1 and j == 1 then
-		-- Sunset Apartments block: parking lot + playground
-		for n = 0, 5 do
-			Kit.deco(m, Vector3.new(0.4, 0.06, 16), CFrame.new(c.X + 44 + (n % 3) * 10, LOT + 0.12, c.Z - 50 + math.floor(n / 3) * 22), C.white, M("SmoothPlastic"))
-		end
-		Props.car(m, CFrame.new(c.X + 49, LOT, c.Z - 50), Color3.fromRGB(130, 30, 30))
-		Props.car(m, CFrame.new(c.X + 59, LOT, c.Z - 28), Color3.fromRGB(40, 60, 110))
+		-- Sunset Apartments block: the spawn plaza is built by SpawnPlaza
 		Props.apartment(m, "Apartments", CFrame.new(c.X, LOT, c.Z + 56) * CFrame.Angles(0, math.pi, 0), 110, 30, 24, Color3.fromRGB(165, 150, 130))
 	elseif i == 2 and j == 1 then
 		Buildings.storefront(m, CFrame.new(c.X - 5, LOT, c.Z - 45), 30, 28, 14, "Lucky Wash", Color3.fromRGB(110, 70, 60), Color3.fromRGB(40, 120, 180))
@@ -4998,6 +5281,8 @@ function CityBuilder.build(): Model
 		fn(key)
 	end
 
+	SpawnPlaza.build(key)
+
 	local turf = Kit.folder(city, "Turf")
 	for _, d in ipairs(Layout.DistrictOrder) do
 		turfPoint(turf, d)
@@ -5011,7 +5296,7 @@ return CityBuilder
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">Kit</string>
             <string name="Source"><![CDATA[--!strict
@@ -5300,7 +5585,7 @@ return Kit
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">Props</string>
             <string name="Source"><![CDATA[--!strict
@@ -5677,22 +5962,293 @@ return Props
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="39">
+          <Properties>
+            <string name="Name">SpawnPlaza</string>
+            <string name="Source"><![CDATA[--!strict
+-- Sunset Plaza: the spawn showcase in front of the Hideout.
+-- Gold arch, fountain, Don statue, string lights, red carpet, car showcase,
+-- Daily Reward chest, live leaderboard, taxi stands, hot-dog vendor.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
+local Kit = require(script.Parent.Kit)
+local Props = require(script.Parent.Props)
+local Buildings = require(script.Parent.Buildings)
+
+local SpawnPlaza = {}
+local C = Kit.C
+local M = Kit.mat
+local LOT = Layout.LOT_Y
+local GOLD = Color3.fromRGB(255, 200, 70)
+
+local function glowSpot(parent: Instance, pos: Vector3, color: Color3, aimUp: boolean?)
+	local fixture = Kit.deco(parent, Vector3.new(1.2, 0.6, 1.2), CFrame.new(pos + Vector3.new(0, 0.3, 0)), C.black, M("Metal"))
+	Kit.spotLight(fixture, 40, 4, 40, if aimUp == false then Enum.NormalId.Bottom else Enum.NormalId.Top, color)
+	return fixture
+end
+
+local function arch(parent: Instance)
+	local p = Layout.Plaza.arch
+	local m = Kit.model(parent, "MafiaArch")
+	local stone = Color3.fromRGB(28, 26, 24)
+	for _, x in ipairs({ -20, 20 }) do
+		local base = Vector3.new(p.X + x, LOT, p.Z)
+		Kit.part(m, Vector3.new(5, 22, 5), CFrame.new(base + Vector3.new(0, 11, 0)), stone, M("Marble"))
+		Kit.part(m, Vector3.new(6, 1.2, 6), CFrame.new(base + Vector3.new(0, 0.6, 0)), C.gold, M("Metal"))
+		Kit.part(m, Vector3.new(6, 1.2, 6), CFrame.new(base + Vector3.new(0, 21.6, 0)), C.gold, M("Metal"))
+		local lampTop = Kit.ball(m, 2.4, base + Vector3.new(0, 23.6, 0), GOLD, Enum.Material.Neon, false)
+		Kit.pointLight(lampTop, 26, 2, GOLD)
+	end
+	local beam = Kit.part(m, Vector3.new(46, 6, 3), CFrame.new(p.X, LOT + 25, p.Z), stone, M("Marble"))
+	local _ = beam
+	local sign = Kit.deco(m, Vector3.new(40, 4.4, 0.5), CFrame.new(p.X, LOT + 25, p.Z - 1.6), Color3.fromRGB(20, 16, 8), Enum.Material.SmoothPlastic)
+	Kit.signText(sign, "MAFIA EMPIRE", GOLD, Enum.Font.Garamond)
+	local back = Kit.deco(m, Vector3.new(40, 4.4, 0.5), CFrame.new(p.X, LOT + 25, p.Z + 1.6) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(20, 16, 8), Enum.Material.SmoothPlastic)
+	Kit.signText(back, "WELCOME HOME", GOLD, Enum.Font.Garamond)
+	for _, y in ipairs({ 22.2, 27.8 }) do
+		local trim = Kit.deco(m, Vector3.new(46.2, 0.4, 3.2), CFrame.new(p.X, LOT + y, p.Z), GOLD, Enum.Material.Neon)
+		local _2 = trim
+	end
+	glowSpot(m, Vector3.new(p.X - 10, LOT, p.Z + 4), GOLD)
+	glowSpot(m, Vector3.new(p.X + 10, LOT, p.Z + 4), GOLD)
+end
+
+local function fountain(parent: Instance)
+	local p = Layout.Plaza.fountain
+	local m = Kit.model(parent, "PlazaFountain")
+	local marble = Color3.fromRGB(235, 230, 220)
+	Kit.pillar(m, p, 1.4, 20, marble, M("Marble"))
+	local water = Kit.cyl(m, 0.3, 18.4, CFrame.new(p + Vector3.new(0, 1.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(50, 150, 210), M("Glass"), false)
+	water.Transparency = 0.25
+	water.Reflectance = 0.3
+	Kit.pointLight(water, 18, 1.5, Color3.fromRGB(80, 180, 255))
+	Kit.pillar(m, p + Vector3.new(0, 1.4, 0), 4, 3, marble, M("Marble"))
+	Kit.pillar(m, p + Vector3.new(0, 5.4, 0), 0.6, 8, marble, M("Marble"))
+	Kit.pillar(m, p + Vector3.new(0, 6, 0), 2.5, 1.6, C.gold, M("Metal"))
+	local nozzle = Kit.deco(m, Vector3.new(1, 1, 1), CFrame.new(p + Vector3.new(0, 9, 0)), C.white, M("SmoothPlastic"), { Transparency = 1 })
+	local spray = Instance.new("ParticleEmitter")
+	spray.Rate = 60
+	spray.Lifetime = NumberRange.new(1.1, 1.5)
+	spray.Speed = NumberRange.new(12, 16)
+	spray.SpreadAngle = Vector2.new(14, 14)
+	spray.Acceleration = Vector3.new(0, -32, 0)
+	spray.Size = NumberSequence.new(0.6, 0.25)
+	spray.Color = ColorSequence.new(Color3.fromRGB(210, 235, 255))
+	spray.Transparency = NumberSequence.new(0.25, 0.9)
+	spray.LightEmission = 0.3
+	spray.Parent = nozzle
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		glowSpot(m, p + Vector3.new(math.cos(a) * 8.5, 1.1, math.sin(a) * 8.5), Color3.fromRGB(120, 200, 255))
+	end
+end
+
+local function statue(parent: Instance)
+	local p = Layout.Plaza.statue
+	local m = Kit.model(parent, "DonStatue")
+	local gold = Color3.fromRGB(205, 165, 60)
+	Kit.part(m, Vector3.new(9, 5, 9), CFrame.new(p + Vector3.new(0, 2.5, 0)), Color3.fromRGB(30, 28, 26), M("Marble"))
+	local plaque = Kit.deco(m, Vector3.new(7, 2, 0.2), CFrame.new(p + Vector3.new(0, 2.6, -4.6)), C.gold, M("Metal"))
+	Kit.signText(plaque, "EVERY DON STARTED AS A NOBODY", Color3.fromRGB(30, 22, 8), Enum.Font.Garamond)
+	local base = p + Vector3.new(0, 5, 0)
+	local cf = CFrame.new(base) * CFrame.Angles(0, math.pi, 0)
+	local function g(size: Vector3, off: Vector3, shape: Enum.PartType?)
+		local part = Kit.part(m, size, cf * CFrame.new(off), gold, M("Foil"), { Reflectance = 0.25 })
+		if shape then
+			part.Shape = shape
+		end
+		return part
+	end
+	g(Vector3.new(1.6, 5, 1.6), Vector3.new(-1, 2.5, 0))
+	g(Vector3.new(1.6, 5, 1.6), Vector3.new(1, 2.5, 0))
+	g(Vector3.new(4.4, 5, 2.4), Vector3.new(0, 7.5, 0))
+	g(Vector3.new(1.4, 4.6, 1.4), Vector3.new(-2.9, 7.6, 0))
+	g(Vector3.new(1.4, 4.6, 1.4), Vector3.new(2.9, 7.6, -0.8))
+	g(Vector3.new(2.4, 2.4, 2.4), Vector3.new(0, 11.3, 0), Enum.PartType.Ball)
+	g(Vector3.new(0.3, 5, 5), Vector3.new(0, 12.4, 0), Enum.PartType.Cylinder).CFrame = cf * CFrame.new(0, 12.4, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	g(Vector3.new(1.4, 2.8, 2.8), Vector3.new(0, 13.2, 0), Enum.PartType.Cylinder).CFrame = cf * CFrame.new(0, 13.2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	glowSpot(m, p + Vector3.new(0, 0, -7), GOLD)
+	glowSpot(m, p + Vector3.new(6, 0, 4), GOLD)
+end
+
+local function stringLights(parent: Instance)
+	local c = Layout.Plaza.center
+	local m = Kit.model(parent, "StringLights")
+	local corners = {
+		Vector3.new(c.X - 66, LOT, c.Z - 32),
+		Vector3.new(c.X + 66, LOT, c.Z - 32),
+		Vector3.new(c.X + 66, LOT, c.Z + 22),
+		Vector3.new(c.X - 66, LOT, c.Z + 22),
+	}
+	for _, p in ipairs(corners) do
+		Kit.pillar(m, p, 14, 0.5, Color3.fromRGB(30, 30, 30), M("Metal"))
+	end
+	local colors = { GOLD, Color3.fromRGB(255, 120, 80), Color3.fromRGB(255, 230, 160) }
+	for i = 1, 4 do
+		local a = corners[i] + Vector3.new(0, 13.6, 0)
+		local b = corners[i % 4 + 1] + Vector3.new(0, 13.6, 0)
+		local n = math.floor((b - a).Magnitude / 6)
+		for k = 0, n do
+			local t = k / n
+			local sag = math.sin(t * math.pi) * 2.2
+			local pos = a:Lerp(b, t) - Vector3.new(0, sag, 0)
+			local bulb = Kit.ball(m, 0.7, pos, colors[k % #colors + 1], Enum.Material.Neon, false)
+			if k % 4 == 2 then
+				Kit.pointLight(bulb, 12, 0.9, colors[k % #colors + 1])
+			end
+		end
+	end
+end
+
+local function carShow(parent: Instance)
+	local p = Layout.Plaza.carShow
+	local m = Kit.model(parent, "CarShowcase")
+	Kit.cyl(m, 0.8, 20, CFrame.new(p + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(20, 20, 22), M("Marble"))
+	local ring = Kit.cyl(m, 0.82, 20.6, CFrame.new(p + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.Neon, false)
+	ring.Transparency = 0.5
+	Props.car(m, CFrame.new(p + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, math.rad(35), 0), Color3.fromRGB(15, 15, 18))
+	local sign = Kit.sign(m, "THE DON'S RIDE  •  EARN IT", Vector3.new(14, 2, 0.4), CFrame.new(p + Vector3.new(0, 1.6, -10.6)), Color3.fromRGB(15, 12, 8), GOLD, Enum.Font.GothamBold, false)
+	local _ = sign
+	glowSpot(m, p + Vector3.new(-9, 0.8, -9), Color3.fromRGB(255, 250, 235))
+	glowSpot(m, p + Vector3.new(9, 0.8, 9), Color3.fromRGB(255, 250, 235))
+end
+
+local function dailyChest(parent: Instance)
+	local p = Layout.Plaza.daily
+	local m = Kit.model(parent, "DailyReward")
+	Kit.part(m, Vector3.new(7, 1.6, 7), CFrame.new(p + Vector3.new(0, 0.8, 0)), Color3.fromRGB(30, 26, 22), M("Marble"))
+	local wood = Color3.fromRGB(110, 60, 30)
+	Kit.part(m, Vector3.new(5, 2.6, 3.4), CFrame.new(p + Vector3.new(0, 2.9, 0)), wood, M("WoodPlanks"))
+	Kit.cyl(m, 5, 3.4, CFrame.new(p + Vector3.new(0, 4.2, 0)), wood, M("WoodPlanks"))
+	for _, x in ipairs({ -2.2, 0, 2.2 }) do
+		Kit.deco(m, Vector3.new(0.4, 4.2, 3.6), CFrame.new(p + Vector3.new(x, 3.6, 0)), C.gold, M("Metal"))
+	end
+	local lock = Kit.deco(m, Vector3.new(0.9, 1.1, 0.3), CFrame.new(p + Vector3.new(0, 3.6, -1.85)), GOLD, Enum.Material.Neon)
+	Kit.pointLight(lock, 16, 1.8, GOLD)
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Rate = 8
+	sparkle.Lifetime = NumberRange.new(1, 2)
+	sparkle.Speed = NumberRange.new(1, 3)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new(0.35, 0)
+	sparkle.LightEmission = 1
+	sparkle.Color = ColorSequence.new(GOLD)
+	sparkle.Parent = lock
+	local a = Buildings.collectPoint(m, CFrame.new(p + Vector3.new(0, 0, -5)) * CFrame.Angles(0, 0, 0), "daily", "daily", "Daily Reward", "box")
+	-- hide the generic safe model parts that collectPoint adds; the chest replaces them
+	local safeModel = a.Parent
+	if safeModel then
+		for _, ch in ipairs(safeModel:GetChildren()) do
+			if ch:IsA("BasePart") and ch ~= a and ch.Name ~= "CashPallet" then
+				ch:Destroy()
+			end
+		end
+		local pallet = safeModel:FindFirstChild("CashPallet")
+		if pallet then
+			pallet:Destroy()
+		end
+	end
+end
+
+local function leaderboard(parent: Instance)
+	local p = Layout.Plaza.board
+	local m = Kit.model(parent, "Leaderboard")
+	local cf = CFrame.new(p + Vector3.new(0, 0, 0)) * CFrame.Angles(0, -math.pi / 2, 0)
+	for _, x in ipairs({ -7, 7 }) do
+		Kit.part(m, Vector3.new(0.8, 18, 0.8), cf * CFrame.new(x, 9, 0.6), Color3.fromRGB(25, 25, 25), M("Metal"))
+	end
+	local board = Kit.part(m, Vector3.new(16, 12, 0.6), cf * CFrame.new(0, 11, 0), Color3.fromRGB(12, 11, 10), M("SmoothPlastic"), { Name = "LeaderboardScreen" })
+	Kit.deco(m, Vector3.new(16.6, 12.6, 0.4), cf * CFrame.new(0, 11, 0.2), C.gold, M("Metal"))
+	Kit.tag(board, "Leaderboard")
+	glowSpot(m, (cf * CFrame.new(0, 0, -5)).Position, Color3.fromRGB(255, 240, 210))
+end
+
+local function vendor(parent: Instance)
+	local p = Layout.Plaza.vendor
+	local m = Kit.model(parent, "HotDogStand")
+	Kit.part(m, Vector3.new(8, 4, 4), CFrame.new(p + Vector3.new(0, 2, 0)), Color3.fromRGB(200, 40, 40), M("Metal"))
+	Kit.deco(m, Vector3.new(9, 0.4, 6), CFrame.new(p + Vector3.new(0, 8.4, 0)), Color3.fromRGB(240, 200, 40), M("Fabric"))
+	for _, x in ipairs({ -4, 4 }) do
+		Kit.deco(m, Vector3.new(0.3, 4.4, 0.3), CFrame.new(p + Vector3.new(x, 6.2, 0)), C.metal, M("Metal"))
+	end
+	local s = Kit.sign(m, "HOT DOGS", Vector3.new(6, 1.4, 0.3), CFrame.new(p + Vector3.new(0, 3, -2.2)), Color3.fromRGB(240, 200, 40), Color3.fromRGB(150, 20, 20), Enum.Font.FredokaOne, false)
+	local _ = s
+	local bulb = Kit.deco(m, Vector3.new(6, 0.3, 0.3), CFrame.new(p + Vector3.new(0, 8, -2.8)), GOLD, Enum.Material.Neon)
+	Kit.pointLight(bulb, 14, 1, GOLD)
+	Buildings.npcSpot(m, CFrame.new(p + Vector3.new(0, 0, 3.2)) * CFrame.Angles(0, math.pi, 0), "vendor")
+end
+
+function SpawnPlaza.taxiStand(parent: Instance, stand: any)
+	local m = Kit.model(parent, "Taxi_" .. stand.id)
+	local p = stand.pos
+	Kit.pillar(m, p, 10, 0.4, Color3.fromRGB(30, 30, 30), M("Metal"))
+	local sign = Kit.sign(m, "TAXI", Vector3.new(4, 2, 0.4), CFrame.new(p + Vector3.new(0, 9.4, 0)), Color3.fromRGB(240, 200, 30), Color3.fromRGB(20, 20, 20), Enum.Font.GothamBlack, false)
+	local _ = sign
+	local back = Kit.deco(m, Vector3.new(4, 2, 0.1), CFrame.new(p + Vector3.new(0, 9.4, 0.25)) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(240, 200, 30), M("SmoothPlastic"))
+	Kit.signText(back, "TAXI", Color3.fromRGB(20, 20, 20), Enum.Font.GothamBlack)
+	local glow = Kit.deco(m, Vector3.new(4.2, 0.2, 0.6), CFrame.new(p + Vector3.new(0, 8.2, 0)), Color3.fromRGB(255, 220, 60), Enum.Material.Neon)
+	Kit.pointLight(glow, 12, 1, Color3.fromRGB(255, 220, 60))
+	Props.bench(m, CFrame.new(p + Vector3.new(4, 0, 0.5)))
+	-- parked yellow cab (decoration; the ride itself is instant travel)
+	local cab = Props.car(m, stand.kerb * CFrame.new(0, -2.15, 0) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(240, 190, 30))
+	local roof = Kit.sign(cab, "TAXI", Vector3.new(2.6, 0.8, 1.2), stand.kerb * CFrame.new(0, 3, 0), Color3.fromRGB(250, 250, 240), Color3.fromRGB(20, 20, 20), Enum.Font.GothamBlack, true)
+	local _2 = roof
+	Buildings.uiPrompt(m, p, "taxi", stand.id, "Call a Taxi", stand.name .. " Taxi Stand", 10)
+end
+
+function SpawnPlaza.build(parent: Instance)
+	local f = Kit.folder(parent, "SunsetPlaza")
+	local c = Layout.Plaza.center
+	-- marble plaza floor + red carpet to the Hideout door
+	Kit.part(f, Vector3.new(136, 0.1, 58), CFrame.new(c.X, LOT + 0.1, c.Z - 4), Color3.fromRGB(205, 198, 186), M("Marble"))
+	Kit.deco(f, Vector3.new(8, 0.06, 40), CFrame.new(c.X, LOT + 0.18, c.Z + 6), Color3.fromRGB(140, 15, 25), M("Fabric"))
+	for _, x in ipairs({ -4.2, 4.2 }) do
+		Kit.deco(f, Vector3.new(0.4, 0.07, 40), CFrame.new(c.X + x, LOT + 0.19, c.Z + 6), C.gold, M("Metal"))
+	end
+	for i = 0, 3 do
+		local z = c.Z - 8 + i * 9
+		for _, x in ipairs({ -7, 7 }) do
+			Kit.pillar(f, Vector3.new(c.X + x, LOT, z), 3.2, 0.5, C.gold, M("Metal"))
+		end
+	end
+	arch(f)
+	fountain(f)
+	statue(f)
+	stringLights(f)
+	carShow(f)
+	dailyChest(f)
+	leaderboard(f)
+	vendor(f)
+	for _, stand in ipairs(Layout.TaxiStands) do
+		SpawnPlaza.taxiStand(f, stand)
+	end
+	for _, o in ipairs({ { -40, 14 }, { 40, 14 }, { -22, -24 }, { 22, -24 } }) do
+		Props.planter(f, Vector3.new(c.X + o[1], LOT, c.Z + o[2]))
+	end
+	return f
+end
+
+return SpawnPlaza
+]]></string>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="38">
+  <Item class="SoundService" referent="40">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterGui" referent="39">
+  <Item class="StarterGui" referent="41">
     <Properties>
       <string name="Name">StarterGui</string>
       <bool name="ResetPlayerGuiOnSpawn">false</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="40">
+  <Item class="StarterPlayer" referent="42">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <float name="CameraMaxZoomDistance">90</float>
@@ -5705,19 +6261,19 @@ return Props
       <bool name="EnableMouseLockOption">true</bool>
       <bool name="LoadCharacterAppearance">true</bool>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="41">
+    <Item class="StarterPlayerScripts" referent="43">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="42">
+      <Item class="Folder" referent="44">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="Folder" referent="43">
+        <Item class="Folder" referent="45">
           <Properties>
             <string name="Name">Controllers</string>
           </Properties>
-          <Item class="ModuleScript" referent="44">
+          <Item class="ModuleScript" referent="46">
             <Properties>
               <string name="Name">Clicker</string>
               <string name="Source"><![CDATA[--!strict
@@ -5811,6 +6367,7 @@ function Clicker.init()
 		Parent = inner,
 	})
 	local scale = Lib.new("UIScale", { Parent = button })
+	Clicker.button = button
 
 	local valueLabel = Lib.label({
 		Text = "+$1 per click",
@@ -5921,7 +6478,7 @@ return Clicker
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="45">
+          <Item class="ModuleScript" referent="47">
             <Properties>
               <string name="Name">Effects</string>
               <string name="Source"><![CDATA[--!strict
@@ -6312,12 +6869,14 @@ return Effects
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="46">
+          <Item class="ModuleScript" referent="48">
             <Properties>
               <string name="Name">Guide</string>
               <string name="Source"><![CDATA[--!strict
--- "First Steps" guide: a short checklist that teaches the core loop, with a 3D
--- waypoint (glowing beam + marker) that leads the player to the next place to go.
+-- "First Steps" guide for beginners. Every step has an arrow:
+--   * screen arrows that bounce over the exact button to press (HUSTLE, UPGRADES, RANK)
+--   * world steps get a glowing gold beam + marker and a compass arrow at the top
+--     of the screen that always points the way, with the distance.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -6330,54 +6889,110 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 local Root = require(script.Parent.Parent.UI.Root)
 local Store = require(script.Parent.Parent.Store)
 local Sound = require(script.Parent.Sound)
+local HUD = require(script.Parent.HUD)
+local Clicker = require(script.Parent.Clicker)
+local Panels = require(script.Parent.Panels)
 
 local Guide = {}
 local C = Theme.Colors
 local F = Theme.Fonts
 
-type Step = { text: string, done: () -> boolean, target: Vector3? }
+type Step = {
+	text: string,
+	hint: string?,
+	done: () -> boolean,
+	target: Vector3?,
+	gui: (() -> GuiObject?)?,
+}
+
+local function stats(): { [string]: number }
+	return Store.get("stats") or {}
+end
+local function ups(): { [string]: number }
+	return Store.get("upgrades") or {}
+end
+local function nav(id: string): () -> GuiObject?
+	return function()
+		if Panels.isOpen(id) then
+			return nil
+		end
+		return HUD.navButtons[id]
+	end
+end
+local hustle = function(): GuiObject?
+	return Clicker.button
+end
 
 local STEPS: { Step } = {
 	{
-		text = "Tap HUSTLE 25 times to earn cash",
+		text = "Open the gold DAILY REWARD chest",
+		hint = "Follow the gold beam and press E (or tap)",
 		done = function()
-			local s = Store.get("stats")
-			return s ~= nil and s.clicks >= 25
+			local d = Store.get("daily")
+			return d ~= nil and d.last > 0
 		end,
+		target = Layout.Plaza.daily,
+	},
+	{
+		text = "Tap HUSTLE 25 times to earn cash",
+		hint = "The big gold $ button",
+		done = function()
+			return (stats().clicks or 0) >= 25
+		end,
+		gui = hustle,
 	},
 	{
 		text = "Open UPGRADES and buy Money per Click",
+		hint = "More cash on every hustle",
 		done = function()
-			local u = Store.get("upgrades")
-			return u ~= nil and u.clickValue >= 1
+			return (ups().clickValue or 0) >= 1
 		end,
+		gui = nav("upgrades"),
 	},
 	{
 		text = "Buy Street Network (passive income)",
+		hint = "It fills your Stash while you play",
 		done = function()
-			local u = Store.get("upgrades")
-			return u ~= nil and u.passive >= 1
+			return (ups().passive or 0) >= 1
 		end,
+		gui = nav("upgrades"),
 	},
 	{
-		text = "Walk to your Hideout STASH and collect it",
+		text = "Collect your STASH inside the Hideout",
+		hint = "Walk to the green safe and press E",
 		done = function()
-			local s = Store.get("stats")
-			return s ~= nil and s.collected > 0
+			return (stats().collected or 0) > 0
 		end,
 		target = Layout.point("hideout", "stash"),
 	},
 	{
-		text = "Put money in the bank at the ATM",
+		text = "Deposit cash at the ATM",
+		hint = "Bank money is safe from the police",
 		done = function()
 			return (Store.get("bank") or 0) > 0
 		end,
 		target = Layout.point("hideout", "atm"),
 	},
 	{
-		text = "Reach Level 3, then PROMOTE in the Rank menu",
+		text = "Take a TAXI anywhere in the city",
+		hint = "Fast travel from any yellow TAXI sign",
+		done = function()
+			return (stats().taxis or 0) > 0
+		end,
+		target = Layout.TaxiStands[1].pos,
+	},
+	{
+		text = "Reach Level 3 and PROMOTE in the Rank menu",
+		hint = "Earn XP by hustling and collecting money",
 		done = function()
 			return (Store.get("rank") or 1) >= 2
+		end,
+		gui = function()
+			local nextNeeded = 3
+			if (Store.get("level") or 1) >= nextNeeded then
+				return nav("rank")()
+			end
+			return Clicker.button
 		end,
 	},
 }
@@ -6385,11 +7000,15 @@ local STEPS: { Step } = {
 local panel: Frame
 local stepLabel: TextLabel
 local counter: TextLabel
-local distLabel: TextLabel
+local hintLabel: TextLabel
 local current = 0
+local finished = false
 local marker: Part?
-local beam: Beam?
 local att0: Attachment?
+local uiArrow: Frame
+local compass: Frame
+local compassArrow: TextLabel
+local compassDist: TextLabel
 
 local function clearWaypoint()
 	if marker then
@@ -6400,7 +7019,6 @@ local function clearWaypoint()
 		att0:Destroy()
 		att0 = nil
 	end
-	beam = nil
 end
 
 local function setWaypoint(pos: Vector3)
@@ -6416,38 +7034,37 @@ local function setWaypoint(pos: Vector3)
 		Color = C.gold,
 		Material = Enum.Material.Neon,
 		Transparency = 0.45,
-		CFrame = CFrame.new(pos + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2),
 		Parent = Workspace,
 	})
-	local top = Lib.new("Attachment", { Position = Vector3.new(0, 0, 0), Parent = m })
+	local top = Lib.new("Attachment", { Parent = m })
 	local gui = Lib.new("BillboardGui", {
-		Size = UDim2.fromOffset(90, 90),
-		StudsOffsetWorldSpace = Vector3.new(0, 7, 0),
+		Size = UDim2.fromOffset(100, 100),
+		StudsOffsetWorldSpace = Vector3.new(0, 8, 0),
 		AlwaysOnTop = true,
 		LightInfluence = 0,
 		Parent = m,
 	})
-	Lib.label({ Text = "▼", Font = F.heading, TextSize = 60, TextColor3 = C.goldLight, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = gui })
-	Lib.new("PointLight", { Color = C.gold, Range = 14, Brightness = 2, Parent = m })
+	local arrow = Lib.label({ Text = "▼", Font = F.heading, TextSize = 70, TextColor3 = C.goldLight, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = gui })
+	local _ = arrow
+	Lib.new("PointLight", { Color = C.gold, Range = 16, Brightness = 2.5, Parent = m })
 	marker = m
 	local char = Players.LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		local a = Lib.new("Attachment", { Name = "GuideAttachment", Position = Vector3.new(0, -2.5, 0), Parent = root })
 		att0 = a
-		beam = Lib.new("Beam", {
+		Lib.new("Beam", {
 			Attachment0 = a,
 			Attachment1 = top,
 			Color = ColorSequence.new(C.goldLight),
 			LightEmission = 1,
 			LightInfluence = 0,
-			Width0 = 0.6,
-			Width1 = 0.6,
+			Width0 = 0.7,
+			Width1 = 0.7,
 			FaceCamera = true,
 			Segments = 12,
-			CurveSize0 = 0,
-			CurveSize1 = 0,
-			Transparency = NumberSequence.new(0.35),
+			Transparency = NumberSequence.new(0.3),
 			Texture = "rbxasset://textures/particles/sparkles_main.dds",
 			TextureSpeed = 2,
 			TextureLength = 4,
@@ -6457,34 +7074,46 @@ local function setWaypoint(pos: Vector3)
 end
 
 local function refresh()
-	local next = 0
+	if finished then
+		return
+	end
+	local nextStep = 0
 	for i, step in ipairs(STEPS) do
 		if not step.done() then
-			next = i
+			nextStep = i
 			break
 		end
 	end
-	if next == 0 then
-		if panel.Visible then
-			Sound.play("Sparkle")
-			stepLabel.Text = "Basics complete! You're on your way up."
-			counter.Text = "FIRST STEPS  6/6"
-			clearWaypoint()
-			task.delay(6, function()
-				panel.Visible = false
-			end)
-		end
-		current = 0
+	if nextStep == 0 then
+		finished = true
+		Sound.play("LevelUp")
+		stepLabel.Text = "Basics complete! You're on your way to Godfather."
+		hintLabel.Text = "Keep hustling, upgrading and ranking up."
+		counter.Text = string.format("FIRST STEPS  %d/%d  ✓", #STEPS, #STEPS)
+		clearWaypoint()
+		uiArrow.Visible = false
+		compass.Visible = false
+		task.delay(8, function()
+			Lib.tween(panel, 0.5, { BackgroundTransparency = 1 })
+			task.wait(0.5)
+			panel.Visible = false
+		end)
 		return
 	end
-	if next ~= current then
+	if nextStep ~= current then
 		if current ~= 0 then
 			Sound.play("Sparkle")
 		end
-		current = next
-		local step = STEPS[next]
+		current = nextStep
+		local step = STEPS[nextStep]
 		stepLabel.Text = step.text
-		counter.Text = string.format("FIRST STEPS  %d/%d", next - 1, #STEPS)
+		hintLabel.Text = step.hint or ""
+		counter.Text = string.format("FIRST STEPS  %d/%d", nextStep - 1, #STEPS)
+		local scale = panel:FindFirstChildOfClass("UIScale")
+		if scale then
+			scale.Scale = 1.08
+			Lib.tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
 		if step.target then
 			setWaypoint(step.target)
 		else
@@ -6497,45 +7126,80 @@ function Guide.init()
 	panel = Lib.new("Frame", {
 		Name = "Guide",
 		Position = UDim2.fromOffset(16, 154),
-		Size = UDim2.fromOffset(300, 74),
+		Size = UDim2.fromOffset(300, 86),
 		BackgroundColor3 = C.panel,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0.1,
 		Parent = Root.layers.hud,
-	}, { Lib.corner(12), Lib.stroke(C.gold, 1, 0.45), Lib.padding(12, 8) })
+	}, { Lib.corner(12), Lib.stroke(C.gold, 1.4, 0.3), Lib.padding(12, 8), Lib.new("UIScale", {}) })
 	counter = Lib.label({ Font = F.heading, TextSize = 12, TextColor3 = C.gold, Size = UDim2.new(1, 0, 0, 14), Parent = panel })
-	stepLabel = Lib.label({ Font = F.bold, TextSize = 15, TextColor3 = C.text, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 36), Parent = panel })
-	distLabel = Lib.label({ Font = F.body, TextSize = 12, TextColor3 = C.muted, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 14), Parent = panel })
+	stepLabel = Lib.label({ Font = F.bold, TextSize = 16, TextColor3 = C.text, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), Parent = panel })
+	hintLabel = Lib.label({ Font = F.body, TextSize = 12, TextColor3 = C.muted, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 16), Parent = panel })
 
-	for _, key in ipairs({ "stats", "upgrades", "bank", "rank" }) do
+	-- bouncing arrow that hovers over the button to press
+	uiArrow = Lib.new("Frame", { Name = "GuideArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 70), BackgroundTransparency = 1, Visible = false, ZIndex = 45, Parent = Root.layers.effects })
+	Lib.label({ Text = "TAP HERE", Font = F.heading, TextSize = 15, TextColor3 = C.goldLight, TextStrokeTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 18), ZIndex = 45, Parent = uiArrow })
+	Lib.label({ Text = "▼", Font = F.heading, TextSize = 46, TextColor3 = C.gold, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 50), ZIndex = 45, Parent = uiArrow })
+
+	-- compass for world targets
+	compass = Lib.new("Frame", { Name = "GuideCompass", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(120, 84), BackgroundTransparency = 1, Visible = false, Parent = Root.layers.hud })
+	compassArrow = Lib.label({ Text = "▲", Font = F.heading, TextSize = 54, TextColor3 = C.goldLight, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(60, 30), Size = UDim2.fromOffset(60, 60), Parent = compass })
+	compassDist = Lib.label({ Font = F.heading, TextSize = 15, TextColor3 = C.text, TextStrokeTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 18), Parent = compass })
+
+	for _, key in ipairs({ "stats", "upgrades", "bank", "rank", "level", "daily" }) do
 		Store.watch(key, function()
 			refresh()
 		end)
 	end
 	refresh()
 
-	-- re-attach the beam after respawning
 	Players.LocalPlayer.CharacterAdded:Connect(function()
 		task.wait(1)
 		local step = STEPS[current]
-		if step and step.target then
+		if step and step.target and not finished then
 			setWaypoint(step.target)
 		end
 	end)
 
-	local acc = 0
+	local t = 0
 	RunService.RenderStepped:Connect(function(dt)
-		acc += dt
-		if acc < 0.3 then
+		t += dt
+		local step = STEPS[current]
+		if finished or not step then
 			return
 		end
-		acc = 0
-		local step = STEPS[current]
+		-- screen arrow over the button
+		local target = if step.gui then step.gui() else nil
+		if target and target.Visible and target.AbsoluteSize.X > 0 then
+			local p = (target.AbsolutePosition + Vector2.new(target.AbsoluteSize.X / 2, 0)) / Root.scale
+			uiArrow.Position = UDim2.fromOffset(p.X, p.Y - 4 - math.abs(math.sin(t * 4)) * 14)
+			uiArrow.Visible = true
+		else
+			uiArrow.Visible = false
+		end
+		-- compass toward world targets
 		local char = Players.LocalPlayer.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if step and step.target and root then
-			distLabel.Text = "Follow the gold beam  •  " .. Format.distance((root.Position - step.target).Magnitude)
+		local cam = Workspace.CurrentCamera
+		if step.target and root and cam then
+			local to = step.target - root.Position
+			local flat = Vector3.new(to.X, 0, to.Z)
+			local dist = flat.Magnitude
+			if dist > 12 then
+				local look = cam.CFrame.LookVector
+				local fwd = Vector3.new(look.X, 0, look.Z)
+				if fwd.Magnitude > 1e-3 and dist > 1e-3 then
+					fwd = fwd.Unit
+					local dir = flat.Unit
+					local angle = math.atan2(fwd.X * dir.Z - fwd.Z * dir.X, fwd.X * dir.X + fwd.Z * dir.Z)
+					compassArrow.Rotation = math.deg(angle)
+				end
+				compassDist.Text = Format.distance(dist)
+				compass.Visible = true
+			else
+				compass.Visible = false
+			end
 		else
-			distLabel.Text = if Root.isMobile then "Drag the screen to look around" else "Hold right mouse button to look around"
+			compass.Visible = false
 		end
 	end)
 end
@@ -6544,7 +7208,7 @@ return Guide
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="47">
+          <Item class="ModuleScript" referent="49">
             <Properties>
               <string name="Name">HUD</string>
               <string name="Source"><![CDATA[--!strict
@@ -6833,7 +7497,7 @@ return HUD
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="48">
+          <Item class="ModuleScript" referent="50">
             <Properties>
               <string name="Name">Notify</string>
               <string name="Source"><![CDATA[--!strict
@@ -6933,7 +7597,7 @@ return Notify
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="49">
+          <Item class="ModuleScript" referent="51">
             <Properties>
               <string name="Name">Panels</string>
               <string name="Source"><![CDATA[--!strict
@@ -7135,7 +7799,7 @@ return Panels
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="50">
+          <Item class="ModuleScript" referent="52">
             <Properties>
               <string name="Name">Sound</string>
               <string name="Source"><![CDATA[--!strict
@@ -7214,7 +7878,7 @@ return Sound
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="51">
+          <Item class="ModuleScript" referent="53">
             <Properties>
               <string name="Name">World</string>
               <string name="Source"><![CDATA[--!strict
@@ -7241,7 +7905,7 @@ local C = Theme.Colors
 local F = Theme.Fonts
 
 -- kind -> function(id) -> (amount, cap, isUnits) for the local player's billboards
-World.collectGetters = {} :: { [string]: (string) -> (number?, number?, boolean?) }
+World.collectGetters = {} :: { [string]: (string) -> (number?, number?, boolean?, string?) }
 
 -- ui kind -> function(id, prompt)
 World.uiHandlers = {} :: { [string]: (string, ProximityPrompt) -> () }
@@ -7321,7 +7985,14 @@ local function refreshBoards()
 			b.sub.Text = ""
 			continue
 		end
-		local amount, cap, units = getter(id)
+		local amount, cap, units, text = getter(id)
+		if text then
+			b.label.Text = text
+			b.label.TextColor3 = C.goldLight
+			b.sub.Text = if typeof(anchor:GetAttribute("Label")) == "string" then string.upper(anchor:GetAttribute("Label")) else ""
+			setStacks(b, 0, false)
+			continue
+		end
 		if amount == nil then
 			b.label.Text = ""
 			b.sub.Text = if typeof(anchor:GetAttribute("Label")) == "string" then string.upper(anchor:GetAttribute("Label")) else ""
@@ -7458,6 +8129,9 @@ function World.init()
 	World.registerUI("atm", function()
 		Panels.open("atm")
 	end)
+	World.registerUI("taxi", function(id)
+		Panels.open("taxi", id)
+	end)
 
 	-- collect billboards (streaming-safe: boards are created as anchors stream in)
 	for _, a in ipairs(CollectionService:GetTagged("CollectPoint")) do
@@ -7477,6 +8151,20 @@ function World.init()
 		local rate = Formulas.passivePerMinute(up, rank)
 		local cap = Formulas.stashCap(up, rank)
 		return Formulas.accrue(stash.stored, stash.t, Store.now(), rate, cap), cap, false
+	end
+
+	World.collectGetters.daily = function()
+		local daily = Store.get("daily")
+		if not daily then
+			return nil
+		end
+		local wait = daily.last + 20 * 3600 - Store.now()
+		if daily.last > 0 and wait > 0 then
+			return nil, nil, nil, "NEXT IN " .. Format.time(wait)
+		end
+		local streak = if daily.last > 0 and Store.now() - daily.last < 48 * 3600 then math.min(7, daily.streak + 1) else 1
+		local level = Store.get("level") or 1
+		return math.floor((300 + 120 * level) * (1 + 0.25 * (streak - 1))), nil, false
 	end
 
 	setupRain()
@@ -7502,7 +8190,7 @@ return World
             </Properties>
           </Item>
         </Item>
-        <Item class="LocalScript" referent="52">
+        <Item class="LocalScript" referent="54">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[--!strict
@@ -7530,6 +8218,7 @@ Panels.init()
 Panels.register("upgrades", require(script.Parent.Panels.Upgrades) :: any)
 Panels.register("rank", require(script.Parent.Panels.Rank) :: any)
 Panels.register("atm", require(script.Parent.Panels.ATM) :: any)
+Panels.register("taxi", require(script.Parent.Panels.Taxi) :: any)
 
 local function start()
 	HUD.init()
@@ -7557,11 +8246,11 @@ end
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="53">
+        <Item class="Folder" referent="55">
           <Properties>
             <string name="Name">Panels</string>
           </Properties>
-          <Item class="ModuleScript" referent="54">
+          <Item class="ModuleScript" referent="56">
             <Properties>
               <string name="Name">ATM</string>
               <string name="Source"><![CDATA[--!strict
@@ -7651,7 +8340,7 @@ return {
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="55">
+          <Item class="ModuleScript" referent="57">
             <Properties>
               <string name="Name">Rank</string>
               <string name="Source"><![CDATA[--!strict
@@ -7738,7 +8427,113 @@ return {
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="56">
+          <Item class="ModuleScript" referent="58">
+            <Properties>
+              <string name="Name">Taxi</string>
+              <string name="Source"><![CDATA[--!strict
+-- Taxi stand menu: fast travel to every landmark.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Layout = require(ReplicatedStorage.Shared.Config.CityLayout)
+local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Lib = require(script.Parent.Parent.UI.Lib)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Root = require(script.Parent.Parent.UI.Root)
+local Store = require(script.Parent.Parent.Store)
+local Panels = require(script.Parent.Parent.Controllers.Panels)
+local Notify = require(script.Parent.Parent.Controllers.Notify)
+local Sound = require(script.Parent.Parent.Controllers.Sound)
+
+local C = Theme.Colors
+local F = Theme.Fonts
+
+local CATEGORY_ICON: { [string]: string } = {
+	home = "⌂",
+	business = "$",
+	police = "★",
+	government = "♜",
+	bank = "₿",
+	job = "⚒",
+	crime = "☠",
+	trade = "◆",
+	vehicles = "◉",
+	mafia = "♛",
+}
+
+local function fadeRide(destName: string)
+	local overlay = Lib.new("Frame", {
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 60,
+		Parent = Root.layers.effects,
+	})
+	local label = Lib.label({
+		Text = "TAXI TO " .. string.upper(destName) .. "...",
+		Font = F.title,
+		TextSize = 40,
+		TextColor3 = C.goldLight,
+		TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 61,
+		Parent = overlay,
+	})
+	Lib.tween(overlay, 0.5, { BackgroundTransparency = 0 })
+	Lib.tween(label, 0.5, { TextTransparency = 0 })
+	task.delay(1.6, function()
+		Lib.tween(overlay, 0.6, { BackgroundTransparency = 1 })
+		Lib.tween(label, 0.6, { TextTransparency = 1 })
+		task.wait(0.65)
+		overlay:Destroy()
+	end)
+end
+
+local function build(body: ScrollingFrame, api: Panels.Api)
+	local standId = api.context
+	local here: Vector3? = nil
+	for _, s in ipairs(Layout.TaxiStands) do
+		if s.id == standId then
+			here = s.pos
+		end
+	end
+	if not here then
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		here = if root then root.Position else Vector3.zero
+	end
+	for i, loc in ipairs(Layout.MapLocations) do
+		local fare = 25 + math.floor(((here :: Vector3) - loc.pos).Magnitude * 0.06)
+		local card = Lib.card({ Size = UDim2.new(1, -4, 0, 52), LayoutOrder = i, Parent = body })
+		Lib.padding(12, 6).Parent = card
+		Lib.label({ Text = CATEGORY_ICON[loc.category] or "•", Font = F.heading, TextSize = 22, TextColor3 = C.gold, Size = UDim2.fromOffset(30, 40), TextXAlignment = Enum.TextXAlignment.Center, Parent = card })
+		Lib.label({ Text = loc.name, Font = F.bold, TextSize = 15, Position = UDim2.fromOffset(38, 2), Size = UDim2.new(1, -200, 0, 20), Parent = card })
+		Lib.label({ Text = Layout.Districts[Layout.districtAt(loc.pos)].name, TextSize = 12, TextColor3 = C.muted, Position = UDim2.fromOffset(38, 22), Size = UDim2.new(1, -200, 0, 16), Parent = card })
+		Lib.button({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(140, 36), Text = "GO  " .. Format.money(fare), Parent = card }, "gold", function()
+			local ok, msg = Store.request("Taxi", { dest = loc.id })
+			if ok then
+				Sound.play("CallAccept")
+				Panels.close()
+				fadeRide(loc.name)
+			else
+				Notify.show(msg or "No ride", "error")
+			end
+		end)
+	end
+end
+
+return {
+	title = "Taxi",
+	subtitle = "Ride anywhere in the city. Pay with cash or bank.",
+	width = 600,
+	height = 520,
+	build = build,
+}
+]]></string>
+            </Properties>
+          </Item>
+          <Item class="ModuleScript" referent="59">
             <Properties>
               <string name="Name">Upgrades</string>
               <string name="Source"><![CDATA[--!strict
@@ -7846,7 +8641,7 @@ return {
             </Properties>
           </Item>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="60">
           <Properties>
             <string name="Name">Store</string>
             <string name="Source"><![CDATA[--!strict
@@ -7975,11 +8770,11 @@ return Store
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="58">
+        <Item class="Folder" referent="61">
           <Properties>
             <string name="Name">UI</string>
           </Properties>
-          <Item class="ModuleScript" referent="59">
+          <Item class="ModuleScript" referent="62">
             <Properties>
               <string name="Name">Lib</string>
               <string name="Source"><![CDATA[--!strict
@@ -8223,7 +9018,7 @@ return Lib
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="60">
+          <Item class="ModuleScript" referent="63">
             <Properties>
               <string name="Name">Root</string>
               <string name="Source"><![CDATA[--!strict
@@ -8320,7 +9115,7 @@ return Root
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="61">
+          <Item class="ModuleScript" referent="64">
             <Properties>
               <string name="Name">Theme</string>
               <string name="Source"><![CDATA[--!strict
@@ -8374,7 +9169,7 @@ return Theme
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="62">
+  <Item class="Workspace" referent="65">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

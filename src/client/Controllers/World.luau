@@ -22,7 +22,7 @@ local C = Theme.Colors
 local F = Theme.Fonts
 
 -- kind -> function(id) -> (amount, cap, isUnits) for the local player's billboards
-World.collectGetters = {} :: { [string]: (string) -> (number?, number?, boolean?) }
+World.collectGetters = {} :: { [string]: (string) -> (number?, number?, boolean?, string?) }
 
 -- ui kind -> function(id, prompt)
 World.uiHandlers = {} :: { [string]: (string, ProximityPrompt) -> () }
@@ -102,7 +102,14 @@ local function refreshBoards()
 			b.sub.Text = ""
 			continue
 		end
-		local amount, cap, units = getter(id)
+		local amount, cap, units, text = getter(id)
+		if text then
+			b.label.Text = text
+			b.label.TextColor3 = C.goldLight
+			b.sub.Text = if typeof(anchor:GetAttribute("Label")) == "string" then string.upper(anchor:GetAttribute("Label")) else ""
+			setStacks(b, 0, false)
+			continue
+		end
 		if amount == nil then
 			b.label.Text = ""
 			b.sub.Text = if typeof(anchor:GetAttribute("Label")) == "string" then string.upper(anchor:GetAttribute("Label")) else ""
@@ -239,6 +246,9 @@ function World.init()
 	World.registerUI("atm", function()
 		Panels.open("atm")
 	end)
+	World.registerUI("taxi", function(id)
+		Panels.open("taxi", id)
+	end)
 
 	-- collect billboards (streaming-safe: boards are created as anchors stream in)
 	for _, a in ipairs(CollectionService:GetTagged("CollectPoint")) do
@@ -258,6 +268,20 @@ function World.init()
 		local rate = Formulas.passivePerMinute(up, rank)
 		local cap = Formulas.stashCap(up, rank)
 		return Formulas.accrue(stash.stored, stash.t, Store.now(), rate, cap), cap, false
+	end
+
+	World.collectGetters.daily = function()
+		local daily = Store.get("daily")
+		if not daily then
+			return nil
+		end
+		local wait = daily.last + 20 * 3600 - Store.now()
+		if daily.last > 0 and wait > 0 then
+			return nil, nil, nil, "NEXT IN " .. Format.time(wait)
+		end
+		local streak = if daily.last > 0 and Store.now() - daily.last < 48 * 3600 then math.min(7, daily.streak + 1) else 1
+		local level = Store.get("level") or 1
+		return math.floor((300 + 120 * level) * (1 + 0.25 * (streak - 1))), nil, false
 	end
 
 	setupRain()

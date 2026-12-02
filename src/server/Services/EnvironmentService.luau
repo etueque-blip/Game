@@ -33,7 +33,7 @@ local function setupLighting()
 	Lighting.EnvironmentSpecularScale = 1
 	Lighting.GeographicLatitude = 32
 	Lighting.ExposureCompensation = 0.1
-	Lighting.ClockTime = 15.5
+	Lighting.ClockTime = 17.4 -- start at golden hour: sunset sky, lights switching on
 
 	atmosphere = getOrCreate("Atmosphere", "CityAtmosphere")
 	atmosphere.Density = 0.3
@@ -77,11 +77,6 @@ local function setNight(night: boolean)
 	for _, l in ipairs(CollectionService:GetTagged("NightLight")) do
 		if l:IsA("Light") then
 			l.Enabled = night
-		end
-	end
-	for _, p in ipairs(CollectionService:GetTagged("NightNeon")) do
-		if p:IsA("BasePart") then
-			p.Material = if night then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 	end
 	for _, p in ipairs(CollectionService:GetTagged("NightWindow")) do
@@ -137,8 +132,36 @@ function EnvironmentService:IsNight(): boolean
 	return isNight == true
 end
 
+local function setupTerrain()
+	local terrain = Workspace.Terrain
+	terrain.Decoration = true -- animated grass blades
+	terrain.WaterColor = Color3.fromRGB(28, 86, 108)
+	terrain.WaterReflectance = 0.7
+	terrain.WaterTransparency = 0.35
+	terrain.WaterWaveSize = 0.15
+	terrain.WaterWaveSpeed = 8
+	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.65
+	clouds.Color = Color3.fromRGB(255, 244, 236)
+	clouds.Parent = terrain
+	-- real grass terrain around the city (the city itself sits on parts)
+	local y, h = -1.8, 4.4
+	for _, r in ipairs({
+		{ 0, -820, 2000, 360 }, -- north
+		{ -820, 0, 360, 1284 }, -- west
+		{ 820, 0, 360, 1284 }, -- east
+	}) do
+		terrain:FillBlock(CFrame.new(r[1], y, r[2]), Vector3.new(r[3], h, r[4]), Enum.Material.Grass)
+	end
+end
+
 function EnvironmentService:Start()
 	setupLighting()
+	local okTerrain, terrErr = pcall(setupTerrain)
+	if not okTerrain then
+		warn("[Environment] terrain setup skipped: " .. tostring(terrErr))
+	end
 	Workspace:SetAttribute("Weather", "clear")
 	setNight(false)
 
@@ -152,7 +175,7 @@ function EnvironmentService:Start()
 		acc = 0
 		Lighting.ClockTime = (Lighting.ClockTime + step * 24 / (DAY_MINUTES * 60)) % 24
 		local c = Lighting.ClockTime
-		setNight(c >= 18.3 or c < 6.1)
+		setNight(c >= 17.6 or c < 6.4)
 		applyGrade()
 	end)
 

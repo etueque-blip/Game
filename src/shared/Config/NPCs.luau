@@ -75,6 +75,7 @@ local NPCs: { [string]: NPCDef } = {
 	broker_exchange = { name = "Broker Lou", title = "Glimmer Exchange", skin = SKIN[4], outfit = suit(Color3.fromRGB(70, 60, 90), Color3.fromRGB(190, 140, 255)) },
 	broker_lounge = { name = "Madame Celeste", title = "The Gilded Lounge", skin = SKIN[1], outfit = suit(Color3.fromRGB(20, 18, 16), Color3.fromRGB(212, 175, 55), { chain = true }) },
 	dealer = { name = "Sal Benedetto", title = "Prestige Motors", skin = SKIN[2], outfit = suit(Color3.fromRGB(30, 30, 36), Color3.fromRGB(212, 175, 55)) },
+	vendor = { name = "Hot Dog Hal", title = "Street Vendor", skin = SKIN[3], outfit = { torso = Color3.fromRGB(240, 240, 240), arms = Color3.fromRGB(240, 240, 240), legs = Color3.fromRGB(60, 60, 70), hat = "flatcap", hatColor = Color3.fromRGB(200, 40, 40) } },
 	concierge = { name = "Henri", title = "Aurum Concierge", skin = SKIN[2], outfit = suit(Color3.fromRGB(20, 20, 20), Color3.fromRGB(212, 175, 55)) },
 }
 
