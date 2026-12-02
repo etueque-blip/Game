@@ -53,7 +53,7 @@ local function buildOverview(container)
 		top[2].value.Text = Format.money(data.cash)
 		top[3].caption.Text = "INCOME / SEC"
 		top[3].value.Text = Format.money(calc.income)
-		top[4].caption.Text = "PROFIT / MIN"
+		top[4].caption.Text = "CASH FLOW / MIN" -- income minus spending (purchases included)
 		local l = calc.ledger
 		local perMin = (l.recentIncome - l.recentExpense) / l.recentMinutes
 		top[4].value.Text = Format.money(perMin)

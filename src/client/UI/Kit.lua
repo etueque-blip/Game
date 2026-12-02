@@ -294,8 +294,8 @@ function Kit.item(parent: Instance?, opts)
 	local icon = nil
 	local textX = 0
 	if opts.preview then
-		-- live 3D model preview instead of an emoji icon
-		local backdrop = Kit.frame(left, { Size = UDim2.new(0, 132, 1, 0), BackgroundColor3 = Color3.fromRGB(12, 11, 10) })
+		-- live 3D model preview instead of an emoji icon (white base: UIGradient multiplies it)
+		local backdrop = Kit.frame(left, { Size = UDim2.new(0, 132, 1, 0), BackgroundColor3 = Color3.new(1, 1, 1) })
 		Kit.corner(backdrop, 8)
 		Kit.new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(60, 52, 38), Color3.fromRGB(10, 10, 11)), Rotation = 90, Parent = backdrop })
 		require(script.Parent.Preview).attach(backdrop, opts.preview, UDim2.fromScale(1, 1))

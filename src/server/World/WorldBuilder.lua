@@ -594,7 +594,7 @@ local function buildDealer(parent)
 		Kit.box(m, Vector3.new(2, 22, 106), CFrame.new(c + Vector3.new(x, 11, 0)), Color3.fromRGB(160, 200, 230), Enum.Material.Glass, { Transparency = 0.5 })
 	end
 	Kit.box(m, Vector3.new(86, 22, 2), CFrame.new(c + Vector3.new(0, 11, -52)), Color3.fromRGB(160, 200, 230), Enum.Material.Glass, { Transparency = 0.5 })
-	local banner = Kit.box(m, Vector3.new(70, 8, 1), CFrame.new(c + Vector3.new(0, 28, 53)), Color3.fromRGB(150, 20, 30), Enum.Material.SmoothPlastic)
+	local banner = Kit.box(m, Vector3.new(70, 8, 1), CFrame.new(c + Vector3.new(0, 27, 53)), Color3.fromRGB(150, 20, 30), Enum.Material.SmoothPlastic)
 	landmarkSign(banner, Enum.NormalId.Back, "EMIRATES MOTORS")
 	local desk = Kit.box(m, Vector3.new(16, 4, 4), CFrame.new(c + Vector3.new(0, 3, 44)), C.gold, Enum.Material.Marble)
 	Kit.prompt(desk, "Browse Cars", "Emirates Motors", { attributes = { OpenPanel = "shop", OpenTab = "car" }, distance = 16 })
@@ -609,7 +609,7 @@ local function buildExchange(parent)
 	local m = Kit.model("OilExchange", parent)
 	local c = Vector3.new(-630, LAND, 210)
 	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "box")
-	local ticker = Kit.box(m, Vector3.new(70, 10, 1), CFrame.new(c + Vector3.new(0, 30, 16)), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
+	local ticker = Kit.box(m, Vector3.new(70, 10, 1), CFrame.new(c + Vector3.new(0, 30, 15.4)), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
 	local _, label = Kit.sign(ticker, Enum.NormalId.Back, "DUBAI OIL EXCHANGE", {
 		pps = 8,
 		color = Color3.fromRGB(80, 255, 120),
@@ -629,7 +629,7 @@ local function buildBusinessBay(parent)
 	glassTower(m, c.X + 22, c.Z - 15, 34, 34, 200, "box")
 	Kit.box(m, Vector3.new(14, 6, 34), CFrame.new(c + Vector3.new(0, 140, -15)), C.glassSilver, Enum.Material.Glass, { Reflectance = 0.3 })
 	local door = Kit.box(m, Vector3.new(24, 12, 2), CFrame.new(c + Vector3.new(0, 6, 9)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.3 })
-	local banner = Kit.box(m, Vector3.new(50, 6, 1), CFrame.new(c + Vector3.new(0, 16, 9)), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	local banner = Kit.box(m, Vector3.new(50, 6, 1), CFrame.new(c + Vector3.new(0, 14, 8.5)), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
 	landmarkSign(banner, Enum.NormalId.Back, "BUSINESS BAY CENTER")
 	Kit.prompt(door, "Invest", "Business Bay Center", { attributes = { OpenPanel = "business" }, distance = 18 })
 end
@@ -837,7 +837,7 @@ local function buildMarina(parent)
 	Kit.wedge(club, Vector3.new(50, 8, 40), CFrame.new(-520, LAND + 20, -700) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(30, 90, 150), Enum.Material.SmoothPlastic)
 	local desk = Kit.box(club, Vector3.new(4, 10, 16), CFrame.new(-541, LAND + 5, -700), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2 })
 	Kit.prompt(desk, "Yacht Sales", "Marina Yacht Club", { attributes = { OpenPanel = "shop", OpenTab = "yacht" }, distance = 16 })
-	local banner = Kit.box(club, Vector3.new(1, 5, 30), CFrame.new(-541, LAND + 13, -700), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
+	local banner = Kit.box(club, Vector3.new(1, 5, 30), CFrame.new(-540.4, LAND + 13, -700), Color3.fromRGB(20, 40, 70), Enum.Material.SmoothPlastic)
 	landmarkSign(banner, Enum.NormalId.Left, "MARINA YACHT CLUB")
 	-- wooden docks in the basin
 	for i = 0, 2 do

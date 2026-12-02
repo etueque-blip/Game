@@ -221,6 +221,13 @@ function PlotModels.refinery(parent: Instance, cf: CFrame, index: number): Model
 	for i = 0, 2 do
 		Kit.cyl(m, 22, 1, rel(cf, 0, 3 + i * 1.4, 3) * CFrame.Angles(0, math.pi / 2, 0), STEEL, Enum.Material.Metal, { CanCollide = false })
 	end
+	-- pipe rack supports
+	for _, z in ipairs({ -4, 3, 10 }) do
+		Kit.box(m, Vector3.new(1.4, 6.6, 0.6), rel(cf, 0, 3.8, z), DARK, Enum.Material.Metal)
+	end
+	for _, x in ipairs({ -8, 0, 8 }) do
+		Kit.box(m, Vector3.new(0.6, 14, 0.6), rel(cf, x, 7.5, -8), DARK, Enum.Material.Metal, { CanCollide = false })
+	end
 	local tip = flare(m, rel(cf, 16, 0, -18), 30)
 	local smoke = Instance.new("Smoke")
 	smoke.Color = Color3.fromRGB(120, 120, 120)
@@ -246,7 +253,7 @@ function PlotModels.hq(parent: Instance, cf: CFrame, floors: number, title: stri
 		Kit.box(m, Vector3.new(fw + 0.6, 0.6, fw + 0.6), rel(cf, 0, 1 + (f + 1) * floorH - 0.3, 0), Color3.fromRGB(230, 230, 235), Enum.Material.Concrete)
 	end
 	local top = 1 + floors * floorH
-	local sign = Kit.box(m, Vector3.new(26, 5, 1), rel(cf, 0, top + 3, -10), Color3.fromRGB(15, 15, 20), Enum.Material.SmoothPlastic)
+	local sign = Kit.box(m, Vector3.new(26, 5, 1), rel(cf, 0, top + 2.5, -10), Color3.fromRGB(15, 15, 20), Enum.Material.SmoothPlastic)
 	Kit.sign(sign, Enum.NormalId.Front, title, { pps = 10, color = GOLD })
 	Kit.sign(sign, Enum.NormalId.Back, title, { pps = 10, color = GOLD })
 	if helipad then

@@ -44,12 +44,13 @@ local function sofa(m, cf: CFrame, color: Color3)
 	Kit.box(m, Vector3.new(0.8, 2, 3), at(cf, 4, 1.8, 0), color, Enum.Material.Fabric)
 end
 
-local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
+local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean, ceilingHeight: number?)
 	local accent = luxury and GOLD or Color3.fromRGB(70, 70, 80)
 	sofa(m, at(cf, -w * 0.2, 0.6, d * 0.15), luxury and Color3.fromRGB(110, 20, 40) or Color3.fromRGB(220, 215, 205))
 	Kit.box(m, Vector3.new(5, 1, 3), at(cf, -w * 0.2, 1.1, d * 0.15 - 4.5), accent, Enum.Material.Marble)
-	-- TV wall
-	Kit.box(m, Vector3.new(10, 5, 0.4), at(cf, -w * 0.2, 5, -d * 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.Glass)
+	-- TV on a media console
+	Kit.box(m, Vector3.new(11, 2.2, 1.6), at(cf, -w * 0.2, 1.7, -d * 0.1), Color3.fromRGB(40, 32, 26), Enum.Material.Wood)
+	Kit.box(m, Vector3.new(10, 5, 0.4), at(cf, -w * 0.2, 5.3, -d * 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.Glass)
 	-- dining table
 	Kit.box(m, Vector3.new(8, 0.5, 4), at(cf, w * 0.22, 3, d * 0.1), Color3.fromRGB(230, 230, 230), Enum.Material.Marble)
 	Kit.box(m, Vector3.new(1, 2.4, 1), at(cf, w * 0.22, 1.6, d * 0.1), accent, Enum.Material.Metal)
@@ -60,8 +61,10 @@ local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
 		Kit.ball(m, 3, at(cf, x, 3.6, d / 2 - 3), GRASS, Enum.Material.Grass, { CanCollide = false })
 	end
 	if luxury then
-		local chandelier = Kit.ball(m, 2.4, at(cf, 0, 8.5, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, { CanCollide = false })
+		local ceiling = ceilingHeight or 10
+		local chandelier = Kit.ball(m, 2.4, at(cf, 0, ceiling - 3, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, { CanCollide = false })
 		Kit.light(chandelier, Color3.fromRGB(255, 230, 180), 30, 1.2)
+		Kit.vcyl(m, 2.2, 0.2, at(cf, 0, ceiling - 1.1, 0), GOLD, Enum.Material.Metal, { CanCollide = false })
 	end
 end
 
@@ -86,6 +89,9 @@ end
 local function sign(m, cf: CFrame, text: string)
 	local post = Kit.box(m, Vector3.new(10, 3, 0.6), at(cf, 0, 2.5, 0), DARK, Enum.Material.SmoothPlastic)
 	post.Name = "LotSign"
+	for _, x in ipairs({ -4, 4 }) do
+		Kit.box(m, Vector3.new(0.5, 1.2, 0.5), at(cf, x, 0.5, 0), GOLD, Enum.Material.Metal)
+	end
 	local _, label = Kit.sign(post, Enum.NormalId.Front, text, { pps = 14, color = GOLD })
 	return post, label
 end
@@ -111,7 +117,7 @@ function PropertyModels.mansion(parent: Instance, lot: CFrame, tier: number, pal
 		pool(m, at(lot, 0, 0.4, -18), 36, 8)
 	elseif tier == 3 then
 		room(m, at(lot, 0, 0.4, 6), 50, 32, 12, CREAM)
-		furniture(m, at(lot, 0, 0.4, 6), 50, 32, true)
+		furniture(m, at(lot, 0, 0.4, 6), 50, 32, true, 12)
 		Kit.box(m, Vector3.new(44, 11, 28), at(lot, 0, 18.5, 8), WHITE, Enum.Material.SmoothPlastic)
 		Kit.box(m, Vector3.new(44.2, 3, 28.2), at(lot, 0, 18, 8), GLASS, Enum.Material.Glass, { Transparency = 0.3 })
 		Kit.box(m, Vector3.new(30, 9, 20), at(lot, 0, 28.5, 10), CREAM, Enum.Material.SmoothPlastic)
@@ -123,7 +129,7 @@ function PropertyModels.mansion(parent: Instance, lot: CFrame, tier: number, pal
 	else
 		-- Royal Palace
 		room(m, at(lot, 0, 0.4, 6), 54, 36, 14, Color3.fromRGB(245, 235, 210))
-		furniture(m, at(lot, 0, 0.4, 6), 54, 36, true)
+		furniture(m, at(lot, 0, 0.4, 6), 54, 36, true, 14)
 		-- throne
 		Kit.box(m, Vector3.new(5, 7, 3), at(lot, 0, 4.4, 21), GOLD, Enum.Material.Foil)
 		Kit.box(m, Vector3.new(4, 1.5, 4), at(lot, 0, 1.6, 19.5), Color3.fromRGB(140, 20, 40), Enum.Material.Fabric)
@@ -178,7 +184,7 @@ function PropertyModels.islandEstate(parent: Instance, center: CFrame, tier: num
 		pool(m, at(center, 0, 0, -24), 16, 8)
 	else
 		room(m, at(center, 0, 0, 0), 48, 34, 13, Color3.fromRGB(245, 235, 210))
-		furniture(m, at(center, 0, 0, 0), 48, 34, true)
+		furniture(m, at(center, 0, 0, 0), 48, 34, true, 13)
 		Kit.box(m, Vector3.new(44, 10, 30), at(center, 0, 19, 2), Color3.fromRGB(245, 235, 210), Enum.Material.Limestone)
 		Kit.ball(m, 18, at(center, 0, 26, 2), GOLD, Enum.Material.Foil)
 		for _, p in ipairs({ { -22, -16 }, { 22, -16 } }) do
@@ -198,7 +204,7 @@ function PropertyModels.penthouse(parent: Instance, floor: CFrame, tier: number,
 	local m = Kit.model("Penthouse_T" .. tier, parent)
 	local luxury = tier >= 2
 	Kit.box(m, Vector3.new(size - 1, 0.2, size - 1), at(floor, 0, 0.1, 0), luxury and Color3.fromRGB(240, 235, 225) or Color3.fromRGB(205, 190, 165), luxury and Enum.Material.Marble or Enum.Material.WoodPlanks)
-	furniture(m, at(floor, 0, 0, 4), size * 0.8, size * 0.6, luxury)
+	furniture(m, at(floor, 0, 0, 4), size * 0.8, size * 0.6, luxury, 26)
 	-- bedroom
 	Kit.box(m, Vector3.new(10, 2, 12), at(floor, size * 0.3, 1.2, -size * 0.3), Color3.fromRGB(240, 240, 245), Enum.Material.Fabric)
 	Kit.box(m, Vector3.new(10, 4, 1), at(floor, size * 0.3, 2.5, -size * 0.3 + 6.5), luxury and GOLD or WOOD, Enum.Material.SmoothPlastic)

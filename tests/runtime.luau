@@ -543,6 +543,19 @@ method("DataStoreService", "GetOrderedDataStore", function(_, name)
 	return makeStore(name)
 end)
 
+function Runtime.tagsOf(inst)
+	local id = inst:GetAttribute("__mockId")
+	local out = {}
+	if id then
+		for tag, members in pairs(tags) do
+			if members[id] then
+				table.insert(out, tag)
+			end
+		end
+	end
+	return out
+end
+
 -- Datatype shims ---------------------------------------------------------------------------
 local RandomClass = {}
 RandomClass.__index = RandomClass
@@ -644,6 +657,9 @@ local globals = {
 		obj[k] = v
 		if k == "CFrame" and typeof(obj) == "Instance" and obj:IsA("BasePart") then
 			obj.Position = v.Position
+		elseif k == "Font" and typeof(obj) == "Instance" and typeof(v) == "EnumItem" then
+			-- Lune cannot read Font back; keep the name for UI exports
+			obj:SetAttribute("__font", v.Name)
 		end
 	end,
 	warn = function(...)

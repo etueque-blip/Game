@@ -387,7 +387,9 @@ local function buildJet(m: Model, def, color: Color3, anchored: boolean)
 		local cf = CFrame.new(side * span / 2, y - dia * 0.2, length * 0.06) * CFrame.Angles(0, side * math.rad(-22), 0)
 		Kit.box(m, Vector3.new(span, 0.7 * k, 10 * k), cf, WHITE, nil, { CanCollide = false })
 		-- engines
-		local enginePos = CFrame.new(side * span * 0.42, y - dia * 0.55, length * 0.02)
+		local enginePos = CFrame.new(side * span * 0.42, y - dia * 0.45, length * 0.02)
+		-- engine pylon
+		Kit.box(m, Vector3.new(0.6, dia * 0.3, 4 * k), CFrame.new(side * span * 0.42, y - dia * 0.28, length * 0.02), WHITE, nil, { CanCollide = false })
 		Kit.cyl(m, 9 * k, 3.4 * k, enginePos * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })
 		if def.style == "jumbo" then
 			Kit.cyl(m, 9 * k, 3.4 * k, CFrame.new(side * span * 0.8, y - dia * 0.45, length * 0.12) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(180, 180, 185), Enum.Material.Metal, { CanCollide = false })

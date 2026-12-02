@@ -4,6 +4,26 @@ A multiplayer Roblox luxury business simulator. Strike oil in the Dubai desert, 
 
 The whole game, including the map, the models and the UI, is generated from Luau code. There are no external asset IDs to break.
 
+![Downtown at sunset](docs/screenshots/world_downtown_sunset.jpg)
+
+## Screenshots
+
+> **What these pictures are.** They are made from the game's own code, but they are **not Roblox engine screenshots**. The world shots are Blender Cycles renders of the exact parts and terrain that the game generates (`tests/scene_dump.luau` → `tests/render/blender_render.py`). The UI shots re-draw the live `PlayerGui` tree in Chromium (`tests/ui_dump.luau` → `tests/render/ui_render.js`): every size, position, colour, gradient and text comes from the running UI code. In Studio, Roblox's own lighting, materials and fonts will look somewhat different. Builder Sans is shown here with the similar Figtree font.
+
+| | |
+|---|---|
+| ![HUD](docs/screenshots/ui_hud.jpg) HUD with the **EXTRACT OIL** button, live oil price and toasts | ![Downtown at night](docs/screenshots/world_downtown_night.jpg) Downtown at night: window lights and street lamps |
+| ![Oil panel](docs/screenshots/ui_panel_oil.jpg) Oil Empire panel | ![Oil field](docs/screenshots/world_oilfield_day.jpg) A player's oil field: rigs, refinery, tanks and HQ |
+| ![Oil Rush panel](docs/screenshots/ui_panel_clicker.jpg) Oil Rush: auto extractors | ![Oil field at night](docs/screenshots/world_oilfield_night.jpg) The same field at night |
+| ![Dealership](docs/screenshots/ui_panel_shop_cars.jpg) Dealership with rotating 3D previews | ![Car meet](docs/screenshots/world_carmeet_day.jpg) Car Meet Plaza |
+| ![Properties](docs/screenshots/ui_panel_shop_properties.jpg) Property shop | ![Palm mansion](docs/screenshots/world_palm_mansion.jpg) Palm mansions with pools |
+| ![Market](docs/screenshots/ui_panel_market.jpg) Oil market with live price chart | ![Marina](docs/screenshots/world_marina_day.jpg) Dubai Marina |
+| ![Dashboard](docs/screenshots/ui_panel_dashboard.jpg) Empire dashboard | ![Palm aerial](docs/screenshots/world_palm_aerial.jpg) The Palm and World Islands |
+| ![Business](docs/screenshots/ui_panel_business.jpg) Business empire | ![Island estate](docs/screenshots/world_island_estate.jpg) A private island estate |
+| ![Settings](docs/screenshots/ui_panel_settings.jpg) Graphics settings (Auto/Low/Medium/High/Ultra) | ![Skyline](docs/screenshots/world_skyline_day.jpg) Skyline by day |
+| ![Goals](docs/screenshots/ui_panel_goals.jpg) Daily missions | ![Supercar close-up](docs/screenshots/world_supercar_closeup.jpg) Supercars at sunset |
+| ![Phone HUD](docs/screenshots/ui_hud_phone.jpg) Phone (844×390): the UI scales down | ![Phone panel](docs/screenshots/ui_panel_phone.jpg) A phone-sized panel |
+
 ![Map overview](docs/map-overview.png)
 
 ---
@@ -42,6 +62,14 @@ rojo build default.project.json -o build/DubaiSheikhTycoon.rbxlx
 - **Field incidents**: breakdowns, pipeline leaks, oil theft and gushers. Repair for free at the rig, or pay for an emergency crew.
 - **Technology**: drilling, refining, storage, logistics and geology.
 - **Profit & loss**: revenue and expenses by category, 10-minute profit per minute, and lifetime stats.
+
+### ⛏️ Oil Rush: click to earn
+- A big black-and-gold **EXTRACT OIL** button at the bottom of the screen (or **C** / **R2**). Each click pays **$10** and shows a floating "+$10", an oil splash, a drill animation and a sound.
+- **7 click levels**: $10 → $25 → $50 → $100 → $250 → $500 → $1,000 per click, each upgrade costing more.
+- **5 auto extractors**, each paying every 5 seconds, wherever you are in the city: Basic Oil Pump ($100), Advanced Oil Pump ($500), Industrial Oil Rig ($5K), Mega Oil Rig ($25K) and Dubai Super Refinery ($100K). You can own up to 25 of each, prices rise with every one, and the ones you own appear on your oil field. They earn **offline only once you hire a manager**.
+- **Multipliers**: 2x / 5x / 10x money boosts (bought, earned from achievements or daily rewards; only the strongest one runs), **VIP** (x1.5 click and pump income and +10% on everything; set `VIP_GAMEPASS_ID` in `Config/Clicker.lua` to sell it as a game pass), and server-wide **💸 Double Money Rush** events. The total is capped at x20.
+- **13 achievements**, including First $1,000, $100,000, $1 Million, $1 Billion and **First Oil Empire**, each with a reward.
+- **Server-authoritative**: the client only sends "I clicked". The server works out the value, allows at most 12 clicks per second (with a short burst), and saves everything.
 
 ### 🏢 Business empire
 Real Estate, Hotels, Shopping Malls, Construction, Shipping, Aviation, Banks and Luxury Brands. Each pays income every second and has 50 upgrade levels, with named milestones at 10/25/40/50 that double its income.
@@ -85,6 +113,15 @@ Every rank-up gives cash, unlocks and exclusive rewards. The rank shows on the o
 ### 💾 Saving
 All progress is saved with session-locked DataStores: money, oil, rigs, tech, fleet, staff, businesses, vehicles, paints, properties, missions, contracts and settings. It autosaves every 90 s, saves when you leave and on server shutdown. **Offline earnings** cover 2–10 h depending on managers.
 
+### 🎨 Graphics & performance
+- **Future lighting** with a keyframed day/night cycle: sunrise, day, sunset and night, with real colour grading, bloom, sun rays and depth of field.
+- Skyscraper **window lights** and **street lamps** switch on at night. Fountains, pool lights, smoke, steam and sandstorms are animated.
+- **Living city**: traffic and taxis on the roads, airliners landing at the airport, a helicopter circling the Sky Tower and boats on the sea.
+- **Detailed vehicles**: interiors with seats, dashboard and steering wheel; working **headlights, brake lights and indicators**; wheels that spin and steer; suspension that follows the road; doors that open (**F** at the car); and an engine sound whose pitch follows your speed.
+- **StreamingEnabled**, `StreamingMesh` LOD on the towers, and distance culling for lights, particles and vehicle effects.
+- **Settings → Graphics: Auto / Low / Medium / High / Ultra.** Auto picks Low or Medium on phones (never Ultra), High on consoles and a level based on Roblox's quality slider on PC. Ultra can be chosen by hand, with a warning on mobile.
+- **Map QC**: an automated check found and fixed 47 floating objects. 0 of the 9,031 generated parts float now.
+
 ---
 
 ## Controls
@@ -93,7 +130,9 @@ All progress is saved with session-locked DataStores: money, oil, rigs, tech, fl
 |---|---|---|---|
 | Move / drive | WASD | Thumbstick | Left stick, RT/LT throttle |
 | Interact | E | Tap prompt | X / prompt button |
-| Menus | Left menu grid or keys 1–9 | Tap menu grid | **Y** focuses the menu, **B** closes |
+| Extract oil (click) | Click the button or **C** | Tap the button | **R2** |
+| Menus | Left menu grid or keys 1–9, 0, −, = | Tap menu grid | **Y** focuses the menu, **B** closes |
+| Open / close car doors | **F** at the car | Tap the prompt | Prompt button |
 | Aircraft climb / descend | E / Q | On-screen ▲ ▼ buttons | R1 / L1 |
 | Exit vehicle | Space | Jump button | A |
 
@@ -110,15 +149,20 @@ src/shared/                  ReplicatedStorage.Shared
   Formulas.lua               pure economy maths (server & client)
   Locations.lua              world layout
 src/server/                  ServerScriptService.Server
-  Main.server.lua            boots 22 services in order
-  Services/                  Data, PlayerState, Oil, Market, Contracts, Business, Shop,
-                             Vehicles, Plots, Properties, Bodyguards, Ranks, Daily,
+  Models/                    vehicle, property and street-furniture builders (shared so
+                             the UI can show 3D previews)
+src/server/                  ServerScriptService.Server
+  Main.server.lua            boots 23 services in order
+  Services/                  Data, PlayerState, Oil, Market, Contracts, Business, Clicker,
+                             Shop, Vehicles, Plots, Properties, Bodyguards, Ranks, Daily,
                              Social, Companies, Challenges, Leaderboard, Travel, Events…
-  World/                     procedural builders (map, plots, vehicles, properties)
+  World/                     procedural builders (map, oil plots)
 src/client/                  StarterPlayerScripts.Client
-  UI/                        HUD, window manager, 9 menu panels, popups
-  Controllers/               vehicle physics, effects, guide, chat tags
-tests/                       headless test harness (Lune)
+  UI/                        HUD, EXTRACT OIL button, window manager, 12 menu panels
+  Controllers/               graphics/lighting, ambient traffic, vehicle physics & FX,
+                             effects, guide, chat tags
+tests/                       headless test harness (Lune), scene/UI exporters
+tests/render/                Blender + Chromium renderers and the map QC script
 ```
 
 All gameplay logic runs on the server. The client only displays state and sends validated, rate-limited action requests.
@@ -131,16 +175,27 @@ The repo includes a headless harness that runs the real game code in a mocked Ro
 
 ```bash
 lune run tests/server_test   # boots all services, 2 players, every gameplay action, save/reload
-lune run tests/client_test   # boots the UI, opens all 9 menus / 33 tabs, clicks every button, drives vehicles
-lune run tests/economy_sim   # greedy "optimal player" pacing simulation
+lune run tests/client_test   # boots the UI, clicks EXTRACT OIL, opens every menu and tab, clicks every button, drives vehicles
+lune run tests/economy_sim   # greedy "optimal player" pacing simulation (oil + businesses + clicking)
 selene src                   # lint
 ```
 
 Economy pacing for a perfect optimizer (real players will be slower):
-Oil Company Owner ≈ 11 min · Millionaire ≈ 27 min · Business Tycoon ≈ 1h15 · Billionaire ≈ 3h45 · Sheikh ≈ 9h · Dubai Royalty ≈ 16h.
+Oil Company Owner ≈ 6 min · Millionaire ≈ 19 min · Business Tycoon ≈ 1h · Billionaire ≈ 3h25 · Sheikh ≈ 8h15 · Dubai Royalty ≈ 15h.
+
+**Pictures and map QC** (needs Blender's `bpy` module and Node with Playwright):
+```bash
+lune run tests/scene_dump > scene.txt          # every part + terrain fill as JSON (after the @@JSON@@ marker)
+python tests/render/qc_floating.py scene.json  # lists floating parts
+python tests/render/blender_render.py scene.json out/      # world renders
+lune run tests/ui_dump > ui.txt                # live UI trees as JSON (after the @@UI@@ marker)
+python tests/render/blender_previews.py ui.json previews/  # dealership / property card previews
+node tests/render/ui_render.js ui.json previews/ out/ ui_out/   # UI screenshots
+```
 
 ### What still needs a real Studio playtest
 The harness checks logic, data flow, saving and UI construction, but it cannot simulate the Roblox physics engine or rendering. These are worth checking by hand:
 - How vehicles feel. All tuning values are vehicle attributes plus constants in `Controllers/VehicleController.lua`.
-- How the UI looks on actual phone and console screens.
-- Sound effects. They use Roblox's built-in `rbxasset://sounds/…` files.
+- How the UI looks on actual phone and console screens, and the real Roblox fonts and lighting compared with the preview pictures.
+- Sound effects. They use Roblox's built-in `rbxasset://sounds/…` files. Engine sounds are placeholders: swap in uploaded audio IDs in `src/shared/Config/Audio.lua`.
+- Frame rate on low-end phones at the Low and Medium settings.

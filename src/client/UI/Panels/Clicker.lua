@@ -38,7 +38,7 @@ local function buildPower(container)
 			title = "Level " .. i .. " · " .. Format.money(level.value) .. " per click",
 			desc = level.cost > 0 and ("Upgrade price " .. Format.money(level.cost)) or "Starting level",
 			buttons = 0,
-			height = 64,
+			height = 80, -- title + one desc line + status line without overlap
 		})
 	end
 	Kit.header(scroll, "✖️ Multiplier rules", 20)
