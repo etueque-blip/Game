@@ -11057,6 +11057,129 @@ return WorldService
         </Properties>
         <Item class="ModuleScript" referent="56">
           <Properties>
+            <string name="Name">ImportedModels</string>
+            <string name="Source"><![CDATA[-- Lets models you import in Roblox Studio replace the procedural buildings,
+-- with no code changes. See README → "Using your own building models".
+--
+-- In Studio, make a Folder named ImportedModels in ServerStorage:
+--   ImportedModels/Towers/<any Models>   city towers (each tower takes one, in turn)
+--   ImportedModels/SailHotel             the Sail Hotel on the Palm
+--   ImportedModels/GoldenFrame           the Golden Frame landmark
+--   ImportedModels/FutureMuseum          the ring-shaped museum
+--
+-- Each import is scaled to the size of the building it replaces, stood on the
+-- same spot (keeping its own facing), anchored, and stripped of every script:
+-- Toolbox models often hide backdoor scripts.
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local ImportedModels = {}
+
+local LANDMARKS = { "SailHotel", "GoldenFrame", "FutureMuseum" }
+
+local function sanitize(model: Model): number
+	local removed = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+			removed += 1
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	return removed
+end
+
+-- Replace `target` with a copy of `source`, fitted to the same footprint and height
+function ImportedModels.replace(target: Model, source: Model): boolean
+	local cf, size = target:GetBoundingBox()
+	local clone = source:Clone()
+	sanitize(clone) -- apply() already cleaned the source; this covers direct callers
+	local _, isize = clone:GetBoundingBox()
+	if isize.Y <= 0.01 or isize.X <= 0.01 or isize.Z <= 0.01 then
+		clone:Destroy()
+		return false
+	end
+	-- fit the height, but never spill far outside the original footprint
+	local byHeight = size.Y / isize.Y
+	local byWidth = math.max(size.X, size.Z) * 1.1 / math.max(isize.X, isize.Z)
+	clone:ScaleTo(clone:GetScale() * math.min(byHeight, byWidth))
+	local ccf, csize = clone:GetBoundingBox()
+	local bottom = cf.Position - Vector3.new(0, size.Y / 2, 0)
+	local cbottom = ccf.Position - Vector3.new(0, csize.Y / 2, 0)
+	clone:PivotTo(clone:GetPivot() + (bottom - cbottom))
+	clone.Name = target.Name
+	clone:SetAttribute("ImportedFrom", source.Name)
+	clone.ModelStreamingMode = target.ModelStreamingMode
+	clone.Parent = target.Parent
+	target:Destroy()
+	return true
+end
+
+function ImportedModels.apply(world: Instance)
+	local folder = ServerStorage:FindFirstChild("ImportedModels")
+	if not folder then
+		return 0
+	end
+	-- strip scripts from every import once, and say so
+	for _, d in ipairs(folder:GetDescendants()) do
+		if d:IsA("Model") and d.Parent and (d.Parent == folder or d.Parent.Parent == folder) then
+			local removed = sanitize(d)
+			if removed > 0 then
+				warn(string.format("[ImportedModels] removed %d script(s) from %s", removed, d.Name))
+			end
+		end
+	end
+	local count = 0
+	-- landmarks
+	for _, name in ipairs(LANDMARKS) do
+		local source = folder:FindFirstChild(name)
+		local target = world:FindFirstChild(name, true)
+		if source and source:IsA("Model") and target and target:IsA("Model") then
+			if ImportedModels.replace(target, source) then
+				count += 1
+			end
+		end
+	end
+	-- generic towers: only free-standing ones (towers inside a landmark carry its signs and doors)
+	local towersFolder = folder:FindFirstChild("Towers")
+	if towersFolder then
+		local sources = {}
+		for _, child in ipairs(towersFolder:GetChildren()) do
+			if child:IsA("Model") then
+				table.insert(sources, child)
+			end
+		end
+		table.sort(sources, function(a, b)
+			return a.Name < b.Name
+		end)
+		if #sources > 0 then
+			local n = 0
+			for _, area in ipairs({ "City", "Marina" }) do
+				local areaFolder = world:FindFirstChild(area)
+				if areaFolder then
+					for _, tower in ipairs(areaFolder:GetChildren()) do
+						if tower:IsA("Model") and tower.Name == "Tower" then
+							n += 1
+							if ImportedModels.replace(tower, sources[(n - 1) % #sources + 1]) then
+								count += 1
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	print(string.format("[ImportedModels] %d building(s) replaced with imported models", count))
+	return count
+end
+
+return ImportedModels
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="57">
+          <Properties>
             <string name="Name">PlotModels</string>
             <string name="Source"><![CDATA[-- Models for oil field plots: rigs of every tier, survey markers, storage
 -- tanks, refineries, the corporate HQ and staff figures.
@@ -11385,7 +11508,7 @@ return PlotModels
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="58">
           <Properties>
             <string name="Name">WorldBuilder</string>
             <string name="Source"><![CDATA[-- Procedurally builds the Dubai map: desert terrain, sea, Downtown with the
@@ -11709,17 +11832,147 @@ local function nightGlow(part: BasePart)
 	return part
 end
 
-local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?)
+local DECOR = { CanCollide = false, CanQuery = false, CastShadow = false }
+
+-- Vertical aluminium mullion fins on the faces of a w x d volume between
+-- heights y0 and y1. `faces` = "all" | "frontback" | "sides".
+local function facadeFins(m, x: number, z: number, w: number, d: number, y0: number, y1: number, color: Color3, spacing: number?, faces: string?)
+	local h = y1 - y0
+	local cy = (y0 + y1) / 2
+	spacing = spacing or 7
+	faces = faces or "all"
+	local function along(len: number, place)
+		local n = math.max(2, math.floor(len / spacing))
+		for k = 1, n - 1 do
+			place(-len / 2 + k * len / n)
+		end
+	end
+	if faces ~= "sides" then
+		for _, s in ipairs({ -1, 1 }) do
+			along(w, function(off)
+				Kit.box(m, Vector3.new(0.5, h, 1.1), CFrame.new(x + off, cy, z + s * (d / 2 + 0.45)), color, Enum.Material.Metal, DECOR)
+			end)
+		end
+	end
+	if faces ~= "frontback" then
+		for _, s in ipairs({ -1, 1 }) do
+			along(d, function(off)
+				Kit.box(m, Vector3.new(1.1, h, 0.5), CFrame.new(x + s * (w / 2 + 0.45), cy, z + off), color, Enum.Material.Metal, DECOR)
+			end)
+		end
+	end
+end
+
+-- Corner columns that frame a glass volume
+local function cornerColumns(m, x: number, z: number, w: number, d: number, y0: number, y1: number, color: Color3)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(1.8, y1 - y0, 1.8), CFrame.new(x + sx * w / 2, (y0 + y1) / 2, z + sz * d / 2), color, Enum.Material.Metal, { CastShadow = false })
+		end
+	end
+end
+
+-- Floor bands (spandrels) that light up as windows at night
+local function bands(m, x: number, z: number, w: number, d: number, y0: number, y1: number, step: number, cf: CFrame?)
+	for y = y0 + step * 0.6, y1 - 2, step do
+		local at = cf and (cf * CFrame.new(0, y - cf.Position.Y, 0)) or CFrame.new(x, y, z)
+		windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), at)
+	end
+end
+
+-- Two-storey podium: plinth, glass lobby, columns, lit canopy and planters.
+-- Footprint and height (top at LAND + 11) are fixed: landmark signs and doors
+-- are placed against them.
+local function podium(m, x: number, z: number, w: number, d: number, frame: Color3)
+	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
+	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
+	-- lobby columns along the entrance (north) face
+	local fz = z - (d + 10) / 2 - 0.6
+	local cols = math.max(3, math.floor((w + 10) / 10))
+	for k = 0, cols do
+		local cx = x - (w + 10) / 2 + k * (w + 10) / cols
+		Kit.box(m, Vector3.new(1.2, 6, 1.2), CFrame.new(cx, LAND + 7, fz), frame, Enum.Material.Metal, { CastShadow = false })
+	end
+	-- entrance canopy with a warm downlight strip
+	Kit.box(m, Vector3.new(16, 0.6, 7), CFrame.new(x, LAND + 8.6, z - d / 2 - 8.5), frame, Enum.Material.Metal, { CanCollide = false })
+	nightGlow(Kit.box(m, Vector3.new(14, 0.2, 0.5), CFrame.new(x, LAND + 8.2, z - d / 2 - 11.6), C.warmLight, Enum.Material.Neon, DECOR))
+	-- planters either side of the entrance
+	for _, s in ipairs({ -1, 1 }) do
+		Kit.hedge(m, CFrame.new(x + s * 12, LAND, z - d / 2 - 8.5), Vector3.new(5, 2, 3))
+	end
+end
+
+-- Rooftop crowns: every tower gets one of these
+local function crown(m, x: number, z: number, w: number, d: number, top: number, color: Color3, frame: Color3, reflect: number)
+	local kind = rng:NextInteger(1, 7)
+	if kind == 1 then
+		-- plant room + antenna with an aircraft warning light
+		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
+		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	elseif kind == 2 then
+		-- glass lantern with an LED ring
+		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
+	elseif kind == 3 then
+		-- helipad
+		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
+		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	elseif kind == 4 then
+		-- stepped ziggurat with a gold cap
+		for k = 1, 3 do
+			local f = 1 - k * 0.22
+			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
+		end
+	elseif kind == 5 then
+		-- four crown blades rising from the corners, lit at the tips
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				Kit.box(m, Vector3.new(1.6, 22, 1.6), CFrame.new(x + sx * (w / 2 - 0.8), top + 11, z + sz * (d / 2 - 0.8)), C.gold, Enum.Material.Metal, { CanCollide = false })
+				nightGlow(Kit.box(m, Vector3.new(1.7, 2, 1.7), CFrame.new(x + sx * (w / 2 - 0.8), top + 22, z + sz * (d / 2 - 0.8)), C.warmLight, Enum.Material.Neon, DECOR))
+			end
+		end
+		Kit.box(m, Vector3.new(w * 0.6, 8, d * 0.6), CFrame.new(x, top + 4, z), color, Enum.Material.Glass, { Reflectance = reflect })
+	elseif kind == 6 then
+		-- sky pool deck with glass balustrade
+		Kit.box(m, Vector3.new(w, 1.2, d), CFrame.new(x, top + 0.6, z), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
+		nightGlow(Kit.box(m, Vector3.new(w * 0.7, 0.4, d * 0.4), CFrame.new(x, top + 1.3, z + d * 0.15), Color3.fromRGB(70, 190, 230), Enum.Material.Glass, { Transparency = 0.15, Reflectance = 0.2, CanCollide = false }))
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(w, 3, 0.3), CFrame.new(x, top + 2.7, z + s * (d / 2 - 0.15)), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6 })
+			Kit.box(m, Vector3.new(0.3, 3, d), CFrame.new(x + s * (w / 2 - 0.15), top + 2.7, z), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6 })
+		end
+		Kit.box(m, Vector3.new(w * 0.3, 6, d * 0.3), CFrame.new(x, top + 4.2, z - d * 0.28), C.darkConcrete, Enum.Material.Metal)
+	else
+		-- slender needle spire
+		Kit.box(m, Vector3.new(w * 0.4, 8, d * 0.4), CFrame.new(x, top + 4, z), frame, Enum.Material.Metal)
+		Kit.vcyl(m, 50, 2.4, CFrame.new(x, top + 33, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		Kit.vcyl(m, 20, 1, CFrame.new(x, top + 68, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		nightGlow(Kit.ball(m, 1.6, CFrame.new(x, top + 78.5, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false }))
+	end
+end
+
+local TOWER_STYLES = { "curtain", "stepped", "twist", "round", "octagon", "slant", "balcony", "twin", "curtain", "slant" }
+
+-- A city tower. `style` picks the architecture (random when nil);
+-- opts.fins = false keeps the facades flat (for towers with signs on them).
+local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?, opts)
+	opts = opts or {}
 	local m = Kit.model("Tower", parent)
 	local color = GLASS[rng:NextInteger(1, #GLASS)]
 	local reflect = rng:NextNumber(0.15, 0.35)
 	local frame = ({ C.concrete, C.darkConcrete, Color3.fromRGB(230, 230, 232), C.gold })[rng:NextInteger(1, 4)]
-	-- podium with a glass lobby band and entrance canopy
-	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
-	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
-	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
-	Kit.box(m, Vector3.new(14, 0.6, 6), CFrame.new(x, LAND + 8, z - d / 2 - 8), frame, Enum.Material.Metal, { CanCollide = false })
-	style = style or ({ "box", "stepped", "twist", "round", "fins", "box" })[rng:NextInteger(1, 6)]
+	local fins = opts.fins ~= false
+	podium(m, x, z, w, d, frame)
+	style = style or TOWER_STYLES[rng:NextInteger(1, #TOWER_STYLES)]
+	if style == "box" then
+		style = "curtain"
+	end
+	if style == "twin" and w < 30 then
+		style = "curtain"
+	end
+	m:SetAttribute("Style", style)
 	local base = LAND + 11
 	local top = base
 	local bandStep = rng:NextNumber(14, 20)
@@ -11730,19 +11983,22 @@ local function glassTower(parent, x: number, z: number, w: number, d: number, h:
 			local scale = 1 - (i - 1) * 0.2
 			local sw, sd = w * scale, d * scale
 			Kit.box(m, Vector3.new(sw, sh, sd), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
-			for y = top + bandStep * 0.6, top + sh - 2, bandStep do
-				windowBand(m, Vector3.new(sw + 0.4, 1.4, sd + 0.4), CFrame.new(x, y, z))
+			bands(m, x, z, sw, sd, top, top + sh, bandStep)
+			if fins then
+				facadeFins(m, x, z, sw, sd, top, top + sh - 1, frame, 9)
 			end
-			Kit.box(m, Vector3.new(sw + 1, 1.2, sd + 1), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
+			Kit.box(m, Vector3.new(sw + 2.4, 1.4, sd + 2.4), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
 			top += sh
 		end
 	elseif style == "twist" then
-		local slabs = 12
+		local slabs = 16
 		local sh = h / slabs
 		for i = 1, slabs do
-			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 7.5), 0)
+			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 90 / slabs), 0)
 			Kit.box(m, Vector3.new(w, sh - 1, d), cf, color, Enum.Material.Glass, { Reflectance = reflect })
 			windowBand(m, Vector3.new(w + 0.4, 1, d + 0.4), cf * CFrame.new(0, sh / 2 - 0.5, 0))
+			-- slab edge highlight
+			Kit.box(m, Vector3.new(w + 1.2, 0.4, d + 1.2), cf * CFrame.new(0, sh / 2, 0), frame, Enum.Material.Metal, DECOR)
 			top += sh
 		end
 	elseif style == "round" then
@@ -11751,53 +12007,116 @@ local function glassTower(parent, x: number, z: number, w: number, d: number, h:
 		for y = top + bandStep * 0.6, top + h - 2, bandStep do
 			windowBand(m, Vector3.new(dia + 0.4, 1.4, dia + 0.4), CFrame.new(x, y, z), true)
 		end
-		top += h
-	else
-		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
-		for y = top + bandStep * 0.6, top + h - 2, bandStep do
-			windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), CFrame.new(x, y, z))
-		end
-		if style == "fins" then
-			-- vertical aluminium fins on the facades
-			for k = -2, 2 do
-				for _, sz in ipairs({ -1, 1 }) do
-					Kit.box(m, Vector3.new(0.6, h, 1.4), CFrame.new(x + k * w / 5, top + h / 2, z + sz * (d / 2 + 0.7)), frame, Enum.Material.Metal, { CanCollide = false })
-				end
+		if fins then
+			for k = 0, 11 do
+				local a = k / 12 * math.pi * 2
+				local p = Vector3.new(x + math.cos(a) * (dia / 2 + 0.3), top + h / 2, z + math.sin(a) * (dia / 2 + 0.3))
+				Kit.box(m, Vector3.new(0.6, h, 1.2), CFrame.lookAt(p, Vector3.new(x, p.Y, z)), frame, Enum.Material.Metal, DECOR)
 			end
+		end
+		Kit.vcyl(m, 2, dia + 2, CFrame.new(x, top + h + 1, z), frame, Enum.Material.Metal)
+		top += h + 2
+	elseif style == "octagon" then
+		-- chamfered plan: two crossed slabs plus four diagonal corner fills
+		local c = math.min(w, d) * 0.22
+		Kit.box(m, Vector3.new(w, h, d - 2 * c), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		Kit.box(m, Vector3.new(w - 2 * c, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				local cx, cz = x + sx * (w / 2 - c), z + sz * (d / 2 - c)
+				Kit.box(m, Vector3.new(c * math.sqrt(2), h, c * math.sqrt(2)), CFrame.new(cx, top + h / 2, cz) * CFrame.Angles(0, math.rad(45), 0), C.glassDark, Enum.Material.Glass, { Reflectance = reflect })
+				-- lit chamfer edge
+				local ex, ez = cx + sx * c / 2, cz + sz * c / 2
+				nightGlow(Kit.box(m, Vector3.new(0.5, h * 0.96, 0.5), CFrame.new(ex + sx * 0.1, top + h * 0.49, ez + sz * 0.1), C.warmLight, Enum.Material.Neon, DECOR))
+			end
+		end
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(w + 0.4, 1.4, d - 2 * c), CFrame.new(x, y, z))
+			windowBand(m, Vector3.new(w - 2 * c, 1.4, d + 0.4), CFrame.new(x, y, z))
+		end
+		top += h
+	elseif style == "slant" then
+		-- angular tower with a sloped glass roof (lit ridge at night)
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		bands(m, x, z, w, d, top, top + h, bandStep)
+		if fins then
+			facadeFins(m, x, z, w, d, top, top + h, frame)
+		end
+		cornerColumns(m, x, z, w, d, top, top + h, frame)
+		top += h
+		local rise = math.min(w, d) * rng:NextNumber(0.7, 1.1)
+		local turn = rng:NextInteger(0, 3)
+		local size = (turn % 2 == 0) and Vector3.new(w, rise, d) or Vector3.new(d, rise, w)
+		local roofCF = CFrame.new(x, top + rise / 2, z) * CFrame.Angles(0, turn * math.pi / 2, 0)
+		Kit.wedge(m, size, roofCF, color, Enum.Material.Glass, { Reflectance = reflect })
+		local slope = math.sqrt(size.Z ^ 2 + rise ^ 2)
+		nightGlow(Kit.box(m, Vector3.new(size.X + 0.4, 0.5, 0.5), roofCF * CFrame.new(0, rise / 2, size.Z / 2), C.warmLight, Enum.Material.Neon, DECOR))
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(0.8, 0.8, slope), roofCF * CFrame.new(s * size.X / 2, 0, 0) * CFrame.Angles(-math.atan2(rise, size.Z), 0, 0), frame, Enum.Material.Metal, DECOR)
+		end
+		top += rise
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		return m, top -- the slope is the crown
+	elseif style == "balcony" then
+		-- residential tower: recessed glass with white balcony slabs
+		local glass = Color3.fromRGB(120, 160, 185)
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), glass, Enum.Material.Glass, { Reflectance = reflect })
+		local step = 12
+		for y = top + step, top + h - 4, step do
+			windowBand(m, Vector3.new(w + 0.2, 1.2, d + 0.2), CFrame.new(x, y - 5, z))
+			for _, s in ipairs({ -1, 1 }) do
+				Kit.box(m, Vector3.new(w - 2, 0.8, 3.2), CFrame.new(x, y, z + s * (d / 2 + 1.5)), C.white, Enum.Material.Concrete, { CastShadow = true })
+				Kit.box(m, Vector3.new(w - 2, 2.4, 0.2), CFrame.new(x, y + 1.6, z + s * (d / 2 + 3)), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6, CanCollide = false, CastShadow = false })
+			end
+		end
+		cornerColumns(m, x, z, w, d, top, top + h, C.white)
+		top += h
+	elseif style == "twin" then
+		-- twin towers joined by a sky bridge
+		local tw = w * 0.4
+		local heights = { h, h * 0.88 }
+		for i, sx in ipairs({ -1, 1 }) do
+			local cx = x + sx * w * 0.3
+			local th = heights[i]
+			Kit.box(m, Vector3.new(tw, th, d), CFrame.new(cx, top + th / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			bands(m, cx, z, tw, d, top, top + th, bandStep)
+			if fins then
+				facadeFins(m, cx, z, tw, d, top, top + th, frame, 6, "frontback")
+			end
+			Kit.box(m, Vector3.new(tw * 0.6, 10, d * 0.6), CFrame.new(cx, top + th + 5, z), frame, Enum.Material.Metal)
+			Kit.vcyl(m, 26, 1.2, CFrame.new(cx, top + th + 23, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		end
+		local by = top + h * 0.62
+		local span = w * 0.6 - tw + 1
+		Kit.box(m, Vector3.new(span, 8, d * 0.5), CFrame.new(x, by, z), C.glassSilver, Enum.Material.Glass, { Reflectance = 0.3 })
+		nightGlow(Kit.box(m, Vector3.new(span, 0.5, d * 0.5 + 0.2), CFrame.new(x, by - 4, z), C.warmLight, Enum.Material.Neon, DECOR))
+		top += heights[2]
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		return m, top
+	else -- "curtain"
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		bands(m, x, z, w, d, top, top + h, bandStep)
+		if fins then
+			facadeFins(m, x, z, w, d, top, top + h, frame)
+			cornerColumns(m, x, z, w, d, top, top + h, frame)
 		end
 		top += h
 	end
 	-- corner light strips (glow at night)
-	if style ~= "round" and style ~= "twist" then
+	if style == "curtain" or style == "stepped" then
+		local out = (fins and style == "curtain") and 1.1 or 0.25 -- against the corner column, or the glass
 		for _, sx in ipairs({ -1, 1 }) do
-			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + 0.25), base + (top - base) * 0.48, z - d / 2 - 0.25), C.warmLight, Enum.Material.Neon, {
-				CanCollide = false,
-				CanQuery = false,
-			}))
+			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + out), base + (top - base) * 0.48, z - d / 2 - out), C.warmLight, Enum.Material.Neon, DECOR))
 		end
 	end
-	-- crown: every tower gets one of several rooftop designs
-	local crown = rng:NextInteger(1, 4)
-	if crown == 1 then
-		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
-		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
-		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
-	elseif crown == 2 then
-		-- LED crown ring
-		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
-		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
-	elseif crown == 3 then
-		-- rooftop helipad
-		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
-		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
-	else
-		-- stepped pyramid top
-		for k = 1, 3 do
-			local f = 1 - k * 0.22
-			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
-		end
+	local cw, cd = w, d
+	if style == "stepped" then
+		cw, cd = w * 0.6, d * 0.6
+	elseif style == "round" or style == "twist" then
+		-- round tops and the 90-degree twisted top slab: keep the crown inside the footprint
+		cw, cd = math.min(w, d) * 0.7, math.min(w, d) * 0.7
 	end
+	crown(m, x, z, cw, cd, top, color, frame, reflect)
 	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 	return m, top
 end
@@ -11998,7 +12317,7 @@ end
 local function buildExchange(parent)
 	local m = Kit.model("OilExchange", parent)
 	local c = Vector3.new(-630, LAND, 210)
-	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "box")
+	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "curtain", { fins = false })
 	local ticker = Kit.box(m, Vector3.new(70, 10, 1), CFrame.new(c + Vector3.new(0, 30, 15.4)), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
 	local _, label = Kit.sign(ticker, Enum.NormalId.Back, "DUBAI OIL EXCHANGE", {
 		pps = 8,
@@ -12121,6 +12440,101 @@ local function buildStreetscape(parent)
 	end
 end
 
+-- Golden Frame: a 150-stud gold picture frame with a glass-floored sky bridge
+local function buildGoldenFrame(parent)
+	local m = Kit.model("GoldenFrame", parent)
+	local c = Vector3.new(-630, LAND, 350)
+	local gold = Color3.fromRGB(214, 170, 70)
+	local rib = Color3.fromRGB(170, 128, 44)
+	local legH, legW, legD = 150, 16, 14
+	local span = 76 -- distance between leg centres
+	-- plaza and reflecting pool
+	Kit.box(m, Vector3.new(108, 0.4, 104), CFrame.new(c + Vector3.new(0, 0.2, 0)), Color3.fromRGB(228, 218, 198), Enum.Material.Marble)
+	Kit.box(m, Vector3.new(60, 0.5, 26), CFrame.new(c + Vector3.new(0, 0.45, 30)), Color3.fromRGB(60, 150, 190), Enum.Material.Glass, { Transparency = 0.1, Reflectance = 0.35, CanCollide = false })
+	for _, s in ipairs({ { 0, 43.5, 62, 1 }, { 0, 16.5, 62, 1 }, { -30.5, 30, 1, 26 }, { 30.5, 30, 1, 26 } }) do
+		Kit.box(m, Vector3.new(s[3], 1, s[4]), CFrame.new(c + Vector3.new(s[1], 0.5, s[2])), C.white, Enum.Material.Marble)
+	end
+	-- base pavilion between the legs
+	Kit.box(m, Vector3.new(span + legW, 8, legD + 4), CFrame.new(c + Vector3.new(0, 4, 0)), Color3.fromRGB(235, 228, 214), Enum.Material.Limestone)
+	nightGlow(Kit.box(m, Vector3.new(span - legW, 0.6, 0.4), CFrame.new(c + Vector3.new(0, 7.2, (legD + 4) / 2 + 0.2)), C.warmLight, Enum.Material.Neon, DECOR))
+	for _, sx in ipairs({ -1, 1 }) do
+		local lx = c.X + sx * span / 2
+		Kit.box(m, Vector3.new(legW, legH, legD), CFrame.new(lx, LAND + legH / 2, c.Z), gold, Enum.Material.Metal, { Reflectance = 0.2 })
+		-- glass lift shaft on the inner face
+		Kit.box(m, Vector3.new(0.6, legH - 12, 6), CFrame.new(lx - sx * (legW / 2 + 0.2), LAND + legH / 2, c.Z), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.3 })
+		-- decorative ribs on the front and back
+		for y = 10, legH - 6, 10 do
+			Kit.box(m, Vector3.new(legW + 0.4, 0.8, legD + 0.4), CFrame.new(lx, LAND + y, c.Z), rib, Enum.Material.Metal, DECOR)
+		end
+		-- lit outer edges
+		for _, sz in ipairs({ -1, 1 }) do
+			nightGlow(Kit.box(m, Vector3.new(0.5, legH, 0.5), CFrame.new(lx + sx * (legW / 2 + 0.2), LAND + legH / 2, c.Z + sz * (legD / 2 + 0.2)), C.warmLight, Enum.Material.Neon, DECOR))
+		end
+	end
+	-- sky bridge with a glass floor
+	local by = LAND + legH + 8
+	Kit.box(m, Vector3.new(span + legW, 16, legD), CFrame.new(c.X, by, c.Z), gold, Enum.Material.Metal, { Reflectance = 0.2 })
+	Kit.box(m, Vector3.new(span + legW + 0.4, 6, legD + 0.4), CFrame.new(c.X, by + 1, c.Z), Color3.fromRGB(120, 160, 190), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false })
+	nightGlow(Kit.box(m, Vector3.new(span - legW, 0.4, legD - 4), CFrame.new(c.X, by - 8.2, c.Z), Color3.fromRGB(150, 210, 255), Enum.Material.Glass, DECOR))
+	-- palms around the plaza
+	for _, p in ipairs({ { -46, -40 }, { 46, -40 }, { -46, 46 }, { 46, 46 } }) do
+		Kit.palm(m, c + Vector3.new(p[1], 0, p[2]), 15, rng)
+	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	return m
+end
+
+-- Museum of tomorrow: a stainless-steel ring with glowing calligraphy windows
+local function buildFutureMuseum(parent)
+	local m = Kit.model("FutureMuseum", parent)
+	local c = Vector3.new(-340, LAND, 210)
+	-- landscaped mound
+	Kit.vcyl(m, 6, 84, CFrame.new(c + Vector3.new(0, 3, 0)), Color3.fromRGB(70, 130, 60), Enum.Material.Grass)
+	Kit.vcyl(m, 5, 60, CFrame.new(c + Vector3.new(0, 8.5, 0)), Color3.fromRGB(78, 140, 66), Enum.Material.Grass)
+	local rx, ry, thick, depth = 34, 26, 14, 26
+	local center = c + Vector3.new(0, 11 + ry + thick / 2 - 3, 0)
+	local steel = Color3.fromRGB(202, 206, 214)
+	local glow = Color3.fromRGB(255, 214, 150)
+	local n = 40
+	local function at(k, grow)
+		local a = k / n * math.pi * 2
+		return center + Vector3.new(math.cos(a) * (rx + (grow or 0)), math.sin(a) * (ry + (grow or 0)), 0)
+	end
+	for k = 0, n - 1 do
+		local p1, p2 = at(k), at(k + 1)
+		local mid = (p1 + p2) / 2
+		-- sized to the outer edge so the rim closes; neighbours differ slightly
+		-- in depth so their overlapping faces are never coplanar (no z-fighting)
+		local len = (at(k + 1, thick / 2) - at(k, thick / 2)).Magnitude + 0.6
+		local segDepth = depth - (k % 2) * 0.4
+		-- local Z along the ring, Y across its depth, X radial
+		local cf = CFrame.lookAt(mid, p2, Vector3.new(0, 0, 1))
+		Kit.box(m, Vector3.new(thick, segDepth, len), cf, steel, Enum.Material.Metal, { Reflectance = 0.3 })
+		-- calligraphy window slits on both faces
+		for _, s in ipairs({ -1, 1 }) do
+			if (k + (s > 0 and 0 or 1)) % 3 == 0 then
+				local slit = rng:NextNumber(0.4, 0.8) * len
+				local off = rng:NextNumber(-2.5, 2.5)
+				nightGlow(Kit.box(m, Vector3.new(rng:NextNumber(1.2, 3), 0.3, slit), cf * CFrame.new(off, s * (segDepth / 2 + 0.1), 0), glow, Enum.Material.Neon, DECOR))
+			end
+		end
+	end
+	-- glass inner façade (the hole is open, so only a lit rim)
+	for k = 0, n - 1, 2 do
+		local p1, p2 = at(k), at(k + 1)
+		local cf = CFrame.lookAt((p1 + p2) / 2, p2, Vector3.new(0, 0, 1))
+		Kit.box(m, Vector3.new(0.4, depth - 6, (p2 - p1).Magnitude), cf * CFrame.new(-(thick / 2 + 0.15), 0, 0), Color3.fromRGB(120, 170, 200), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false, CanCollide = false })
+	end
+	-- entrance pavilion under the ring
+	Kit.box(m, Vector3.new(24, 7, 10), CFrame.new(c + Vector3.new(0, 14.5, 26)), Color3.fromRGB(150, 200, 230), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(26, 1, 12), CFrame.new(c + Vector3.new(0, 18.5, 26)), steel, Enum.Material.Metal)
+	for _, p in ipairs({ { -38, -38 }, { 38, -38 }, { -38, 38 }, { 38, 38 } }) do
+		Kit.palm(m, c + Vector3.new(p[1], 0, p[2]), 14, rng)
+	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+	return m
+end
+
 local function buildCity(parent)
 	local city = Kit.folder("City", parent)
 	buildSkyTower(city)
@@ -12131,6 +12545,8 @@ local function buildCity(parent)
 	buildBusinessBay(city)
 	buildCarMeet(city)
 	buildRealEstateOffice(city)
+	buildGoldenFrame(city)
+	buildFutureMuseum(city)
 
 	-- generic towers in the remaining blocks
 	local reserved = {
@@ -12145,6 +12561,8 @@ local function buildCity(parent)
 		["2,5"] = true, -- exchange
 		["2,2"] = true, -- business bay
 		["1,4"] = true, -- real estate office
+		["2,6"] = true, -- golden frame
+		["4,5"] = true, -- future museum
 	}
 	for xi, xr in ipairs(XB) do
 		for zi, zr in ipairs(ZB) do
@@ -12187,11 +12605,11 @@ local function buildMarina(parent)
 	-- towers along both sides
 	for i = 0, 2 do
 		local x = -870 + i * 64
-		glassTower(m, x, -800, 34, 34, rng:NextNumber(140, 300), i % 2 == 0 and "twist" or nil)
+		glassTower(m, x, -800, 34, 34, rng:NextNumber(140, 300), ({ "twist", "balcony", "twist" })[i + 1])
 	end
 	for i = 0, 2 do
 		local x = -870 + i * 64
-		glassTower(m, x, -610, 32, 32, rng:NextNumber(120, 240), i == 2 and "twist" or nil)
+		glassTower(m, x, -610, 32, 32, rng:NextNumber(120, 240), ({ "balcony", "octagon", "twist" })[i + 1])
 	end
 	-- Marina Sky Tower (penthouse tower)
 	local p = Locations.PENTHOUSE_TOWER
@@ -12268,22 +12686,78 @@ local function buildPalm(parent)
 		local lot = Locations.mansionLotCFrame(i)
 		Kit.box(m, Vector3.new(60, 0.4, 60), lot * CFrame.new(0, 0.2, 0), Color3.fromRGB(215, 205, 185), Enum.Material.Pavement)
 	end
-	-- Sail Hotel
+	-- Sail Hotel: V-shaped wings with a white fabric sail stretched across
+	-- the front, a curved exoskeleton, the mast, a helipad and a sky bar.
 	local sh = Locations.SAIL_HOTEL
 	local hotel = Kit.model("SailHotel", m)
 	local white = C.white
-	-- curved sail made of slabs
-	for i = 0, 11 do
-		local t = i / 11
-		local y = LAND + 10 + t * 210
-		local offset = math.sin(t * math.pi) * 18
-		local width = 60 * (1 - t * 0.75)
-		Kit.box(hotel, Vector3.new(width, 19, 6), CFrame.new(sh.X + offset - 10, y, sh.Z), white, Enum.Material.Fabric)
+	local fabric = Color3.fromRGB(236, 240, 248)
+	Kit.box(hotel, Vector3.new(92, 10, 76), CFrame.new(sh.X, LAND + 5, sh.Z), Color3.fromRGB(235, 230, 220), Enum.Material.Limestone)
+	local spineX = sh.X + 26
+	local floors, floorH = 18, 12
+	local y0 = LAND + 10
+	local theta = math.rad(26)
+	local function depthAt(t: number): number
+		return 6 + 62 * math.cos(t * math.pi / 2)
 	end
-	Kit.box(hotel, Vector3.new(6, 240, 6), CFrame.new(sh.X + 22, LAND + 120, sh.Z), Color3.fromRGB(220, 220, 225), Enum.Material.Metal)
-	Kit.vcyl(hotel, 1, 26, CFrame.new(sh.X + 34, LAND + 180, sh.Z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-	Kit.box(hotel, Vector3.new(1, 200, 1), CFrame.new(sh.X - 14, LAND + 110, sh.Z - 3.5), Color3.fromRGB(120, 180, 255), Enum.Material.Neon, { CanCollide = false })
-	Kit.box(hotel, Vector3.new(80, 10, 60), CFrame.new(sh.X, LAND + 5, sh.Z), Color3.fromRGB(235, 230, 220), Enum.Material.Limestone)
+	-- front edge points at each floor boundary, on both sides of the V
+	local tips = { {}, {} }
+	for b = 0, floors do
+		local t = b / floors
+		local wingLen = depthAt(t) / math.cos(theta)
+		for side, s in ipairs({ -1, 1 }) do
+			local dir = Vector3.new(-math.cos(theta), 0, s * math.sin(theta))
+			tips[side][b] = Vector3.new(spineX, y0 + b * floorH, sh.Z) + dir * wingLen
+		end
+	end
+	for i = 0, floors - 1 do
+		local y = y0 + i * floorH + floorH / 2
+		-- wings stop at the upper boundary so they never poke through the sail
+		local wingLen = depthAt((i + 1) / floors) / math.cos(theta)
+		for _, s in ipairs({ -1, 1 }) do
+			local dir = Vector3.new(-math.cos(theta), 0, s * math.sin(theta))
+			local mid = Vector3.new(spineX, y, sh.Z) + dir * (wingLen / 2)
+			local cf = CFrame.lookAt(mid, mid + dir)
+			Kit.box(hotel, Vector3.new(9, floorH - 0.4, wingLen), cf, white, Enum.Material.SmoothPlastic)
+			windowBand(hotel, Vector3.new(9.4, 1.4, wingLen - 1), cf * CFrame.new(0, floorH / 2 - 2.5, 0))
+		end
+		-- fabric panel tilted to follow the curve between this floor's boundaries
+		local lo = (tips[1][i] + tips[2][i]) / 2
+		local hi = (tips[1][i + 1] + tips[2][i + 1]) / 2
+		local width = ((tips[2][i] - tips[1][i]).Magnitude + (tips[2][i + 1] - tips[1][i + 1]).Magnitude) / 2
+		local panelCF = CFrame.lookAt((lo + hi) / 2, hi, Vector3.new(-1, 0, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
+		nightGlow(Kit.box(hotel, Vector3.new(width, (hi - lo).Magnitude + 0.6, 0.6), panelCF, fabric, Enum.Material.Fabric, {
+			Transparency = 0.08,
+			CastShadow = true,
+		}))
+	end
+	-- curved exoskeleton tubes along both front edges
+	for side = 1, 2 do
+		for i = 0, floors - 1 do
+			local a, b = tips[side][i], tips[side][i + 1]
+			Kit.cyl(hotel, (b - a).Magnitude + 1, 3, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0), white, Enum.Material.Metal)
+		end
+		-- foot of the tube down to the base
+		local foot = tips[side][0]
+		Kit.cyl(hotel, foot.Y - LAND - 9 + 1, 3, CFrame.new(foot.X, (foot.Y + LAND + 9) / 2, foot.Z) * CFrame.Angles(0, 0, math.pi / 2), white, Enum.Material.Metal)
+	end
+	local topY = y0 + floors * floorH
+	-- mast
+	Kit.box(hotel, Vector3.new(5, topY - LAND + 46, 5), CFrame.new(spineX + 2.5, (topY + LAND + 46) / 2, sh.Z), Color3.fromRGB(226, 228, 232), Enum.Material.Metal)
+	local tip = Kit.ball(hotel, 2.4, CFrame.new(spineX + 2.5, topY + 47, sh.Z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	_ = tip
+	-- helipad cantilevered off the mast
+	local padY = topY - 34
+	local pad = Kit.vcyl(hotel, 1.2, 28, CFrame.new(spineX + 18, padY, sh.Z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+	Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	nightGlow(Kit.vcyl(hotel, 0.3, 28.6, CFrame.new(spineX + 18, padY - 0.7, sh.Z), Color3.fromRGB(120, 255, 140), Enum.Material.Neon, DECOR))
+	local strutA, strutB = Vector3.new(spineX + 4.5, padY - 14, sh.Z), Vector3.new(spineX + 16, padY - 0.6, sh.Z)
+	Kit.cyl(hotel, (strutB - strutA).Magnitude + 1, 1.4, CFrame.lookAt((strutA + strutB) / 2, strutB) * CFrame.Angles(0, math.pi / 2, 0), white, Enum.Material.Metal)
+	-- sky bar across the top of the mast
+	Kit.box(hotel, Vector3.new(10, 8, 44), CFrame.new(spineX + 2.5, topY + 12, sh.Z), white, Enum.Material.SmoothPlastic)
+	Kit.box(hotel, Vector3.new(10.4, 3, 44.4), CFrame.new(spineX + 2.5, topY + 12.5, sh.Z), Color3.fromRGB(120, 170, 200), Enum.Material.Glass, { Reflectance = 0.3, CastShadow = false })
+	nightGlow(Kit.box(hotel, Vector3.new(10, 0.4, 44), CFrame.new(spineX + 2.5, topY + 7.8, sh.Z), Color3.fromRGB(120, 180, 255), Enum.Material.Neon, DECOR))
+	hotel.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 end
 
 -- World islands -------------------------------------------------------------------------
@@ -12523,6 +12997,8 @@ function WorldBuilder.build()
 	buildPort(world)
 	buildAirport(world)
 	buildDesert(world)
+	-- buildings imported in Studio (ServerStorage.ImportedModels) replace procedural ones
+	require(script.Parent.ImportedModels).apply(world)
 	refs.world = world
 	return refs
 end
@@ -12534,32 +13010,32 @@ return WorldBuilder
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="58">
+  <Item class="SoundService" referent="59">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="59">
+  <Item class="StarterPlayer" referent="60">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <float name="CameraMaxZoomDistance">400</float>
       <float name="CharacterWalkSpeed">20</float>
       <bool name="LoadCharacterAppearance">true</bool>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="60">
+    <Item class="StarterPlayerScripts" referent="61">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="61">
+      <Item class="Folder" referent="62">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="Folder" referent="62">
+        <Item class="Folder" referent="63">
           <Properties>
             <string name="Name">Controllers</string>
           </Properties>
-          <Item class="ModuleScript" referent="63">
+          <Item class="ModuleScript" referent="64">
             <Properties>
               <string name="Name">AmbientLife</string>
               <string name="Source"><![CDATA[-- Client-side ambient life: road traffic, an airliner landing and taking off,
@@ -12858,7 +13334,7 @@ return AmbientLife
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="64">
+          <Item class="ModuleScript" referent="65">
             <Properties>
               <string name="Name">ChatTags</string>
               <string name="Source"><![CDATA[-- Adds rank (and company) tags in front of chat messages.
@@ -12896,7 +13372,7 @@ return ChatTags
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="65">
+          <Item class="ModuleScript" referent="66">
             <Properties>
               <string name="Name">Effects</string>
               <string name="Source"><![CDATA[-- Client-side visual & audio effects: pumpjack and rotor animation,
@@ -13309,7 +13785,7 @@ return Effects
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="66">
+          <Item class="ModuleScript" referent="67">
             <Properties>
               <string name="Name">Graphics</string>
               <string name="Source"><![CDATA[-- Graphics quality (Low / Medium / High / Ultra), time-of-day lighting
@@ -13754,7 +14230,7 @@ return Graphics
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="67">
+          <Item class="ModuleScript" referent="68">
             <Properties>
               <string name="Name">Guide</string>
               <string name="Source"><![CDATA[-- Step-by-step objective guide for new tycoons with a beam pointing to the
@@ -13914,7 +14390,7 @@ return Guide
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="68">
+          <Item class="ModuleScript" referent="69">
             <Properties>
               <string name="Name">VehicleController</string>
               <string name="Source"><![CDATA[-- Arcade vehicle physics for the local driver. The server hands network
@@ -14230,7 +14706,7 @@ return VehicleController
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="69">
+          <Item class="ModuleScript" referent="70">
             <Properties>
               <string name="Name">VehicleFX</string>
               <string name="Source"><![CDATA[-- Client-side vehicle detail for nearby vehicles: spinning & steering wheels
@@ -14431,7 +14907,7 @@ return VehicleFX
             </Properties>
           </Item>
         </Item>
-        <Item class="LocalScript" referent="70">
+        <Item class="LocalScript" referent="71">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[-- DUBAI SHEIKH TYCOON - client bootstrap.
@@ -14492,7 +14968,7 @@ print("[DubaiSheikhTycoon] Client ready")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="71">
+        <Item class="ModuleScript" referent="72">
           <Properties>
             <string name="Name">State</string>
             <string name="Source"><![CDATA[-- Client-side store for the latest player snapshot and global state, plus a
@@ -14577,11 +15053,11 @@ return State
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="72">
+        <Item class="Folder" referent="73">
           <Properties>
             <string name="Name">UI</string>
           </Properties>
-          <Item class="ModuleScript" referent="73">
+          <Item class="ModuleScript" referent="74">
             <Properties>
               <string name="Name">ClickButton</string>
               <string name="Source"><![CDATA[-- The big EXTRACT OIL button: every click is sent to the server, which
@@ -14819,7 +15295,7 @@ return ClickButton
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="74">
+          <Item class="ModuleScript" referent="75">
             <Properties>
               <string name="Name">HUD</string>
               <string name="Source"><![CDATA[-- Always-on HUD: cash & rank, oil price ticker, storage gauge, menu grid,
@@ -15317,7 +15793,7 @@ return HUD
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="75">
+          <Item class="ModuleScript" referent="76">
             <Properties>
               <string name="Name">Kit</string>
               <string name="Source"><![CDATA[-- UI building blocks used by the HUD and every panel.
@@ -15723,11 +16199,11 @@ return Kit
 ]]></string>
             </Properties>
           </Item>
-          <Item class="Folder" referent="76">
+          <Item class="Folder" referent="77">
             <Properties>
               <string name="Name">Panels</string>
             </Properties>
-            <Item class="ModuleScript" referent="77">
+            <Item class="ModuleScript" referent="78">
               <Properties>
                 <string name="Name">Assets</string>
                 <string name="Source"><![CDATA[-- My Garage & Estates: spawn owned vehicles, paint them, sell them, and
@@ -15999,7 +16475,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="78">
+            <Item class="ModuleScript" referent="79">
               <Properties>
                 <string name="Name">Business</string>
                 <string name="Source"><![CDATA[-- Business Empire panel: buy and upgrade businesses.
@@ -16136,7 +16612,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="79">
+            <Item class="ModuleScript" referent="80">
               <Properties>
                 <string name="Name">Clicker</string>
                 <string name="Source"><![CDATA[-- Oil Rush panel: click power upgrades, automatic extractors, money
@@ -16405,7 +16881,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="80">
+            <Item class="ModuleScript" referent="81">
               <Properties>
                 <string name="Name">Dashboard</string>
                 <string name="Source"><![CDATA[-- Empire Dashboard: one screen with net worth, income mix, oil production
@@ -16551,7 +17027,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="81">
+            <Item class="ModuleScript" referent="82">
               <Properties>
                 <string name="Name">Goals</string>
                 <string name="Source"><![CDATA[-- Goals panel: daily login rewards, daily missions, rank ladder, live
@@ -16782,7 +17258,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="82">
+            <Item class="ModuleScript" referent="83">
               <Properties>
                 <string name="Name">Leaderboard</string>
                 <string name="Source"><![CDATA[-- Richest players: global (all servers) and this server.
@@ -16871,7 +17347,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="83">
+            <Item class="ModuleScript" referent="84">
               <Properties>
                 <string name="Name">Market</string>
                 <string name="Source"><![CDATA[-- Market panel: live oil prices & chart, selling, contracts and finances.
@@ -17257,7 +17733,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="84">
+            <Item class="ModuleScript" referent="85">
               <Properties>
                 <string name="Name">Oil</string>
                 <string name="Source"><![CDATA[-- Oil Empire panel: oil fields, facilities, fleet, technology and staff.
@@ -17694,7 +18170,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="85">
+            <Item class="ModuleScript" referent="86">
               <Properties>
                 <string name="Name">Settings</string>
                 <string name="Source"><![CDATA[-- Settings: graphics quality, sound, spawn point and controls.
@@ -17801,7 +18277,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="86">
+            <Item class="ModuleScript" referent="87">
               <Properties>
                 <string name="Name">Shop</string>
                 <string name="Source"><![CDATA[-- Luxury Shop: cars, helicopters, jets, yachts, properties, services,
@@ -18069,7 +18545,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="87">
+            <Item class="ModuleScript" referent="88">
               <Properties>
                 <string name="Name">Social</string>
                 <string name="Source"><![CDATA[-- Social panel: players in the server (visit / partner / trade / invite),
@@ -18614,7 +19090,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="88">
+            <Item class="ModuleScript" referent="89">
               <Properties>
                 <string name="Name">Travel</string>
                 <string name="Source"><![CDATA[-- Fast travel around Dubai.
@@ -18711,7 +19187,7 @@ return {
               </Properties>
             </Item>
           </Item>
-          <Item class="ModuleScript" referent="89">
+          <Item class="ModuleScript" referent="90">
             <Properties>
               <string name="Name">Preview</string>
               <string name="Source"><![CDATA[-- Rotating 3D previews of real game models inside UI cards (dealership,
@@ -18780,7 +19256,7 @@ return Preview
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="90">
+          <Item class="ModuleScript" referent="91">
             <Properties>
               <string name="Name">Requests</string>
               <string name="Source"><![CDATA[-- Incoming requests (partnerships, trades, company invites) and the
@@ -18949,7 +19425,7 @@ return Requests
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="91">
+          <Item class="ModuleScript" referent="92">
             <Properties>
               <string name="Name">Scale</string>
               <string name="Source"><![CDATA[-- Computes a UI scale factor from the screen size so the interface fits
@@ -19012,7 +19488,7 @@ return Scale
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="92">
+          <Item class="ModuleScript" referent="93">
             <Properties>
               <string name="Name">Theme</string>
               <string name="Source"><![CDATA[-- Visual theme: black lacquer with Dubai gold accents.
@@ -19070,7 +19546,7 @@ return Theme
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="93">
+          <Item class="ModuleScript" referent="94">
             <Properties>
               <string name="Name">Window</string>
               <string name="Source"><![CDATA[-- Modal window manager: one panel open at a time, with tabs. Panels are
@@ -19337,12 +19813,12 @@ return Window
       </Item>
     </Item>
   </Item>
-  <Item class="TextChatService" referent="94">
+  <Item class="TextChatService" referent="95">
     <Properties>
       <string name="Name">TextChatService</string>
     </Properties>
   </Item>
-  <Item class="Workspace" referent="95">
+  <Item class="Workspace" referent="96">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="FallenPartsDestroyHeight">-400</float>

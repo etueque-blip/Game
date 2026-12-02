@@ -982,24 +982,27 @@ local function buildFutureMuseum(parent)
 	local center = c + Vector3.new(0, 11 + ry + thick / 2 - 3, 0)
 	local steel = Color3.fromRGB(202, 206, 214)
 	local glow = Color3.fromRGB(255, 214, 150)
-	local n = 28
-	local function at(k)
+	local n = 40
+	local function at(k, grow)
 		local a = k / n * math.pi * 2
-		return center + Vector3.new(math.cos(a) * rx, math.sin(a) * ry, 0)
+		return center + Vector3.new(math.cos(a) * (rx + (grow or 0)), math.sin(a) * (ry + (grow or 0)), 0)
 	end
 	for k = 0, n - 1 do
 		local p1, p2 = at(k), at(k + 1)
 		local mid = (p1 + p2) / 2
-		local len = (p2 - p1).Magnitude + 1.6
+		-- sized to the outer edge so the rim closes; neighbours differ slightly
+		-- in depth so their overlapping faces are never coplanar (no z-fighting)
+		local len = (at(k + 1, thick / 2) - at(k, thick / 2)).Magnitude + 0.6
+		local segDepth = depth - (k % 2) * 0.4
 		-- local Z along the ring, Y across its depth, X radial
 		local cf = CFrame.lookAt(mid, p2, Vector3.new(0, 0, 1))
-		Kit.box(m, Vector3.new(thick, depth, len), cf, steel, Enum.Material.Metal, { Reflectance = 0.3 })
+		Kit.box(m, Vector3.new(thick, segDepth, len), cf, steel, Enum.Material.Metal, { Reflectance = 0.3 })
 		-- calligraphy window slits on both faces
 		for _, s in ipairs({ -1, 1 }) do
-			if (k + (s > 0 and 0 or 1)) % 2 == 0 then
+			if (k + (s > 0 and 0 or 1)) % 3 == 0 then
 				local slit = rng:NextNumber(0.4, 0.8) * len
 				local off = rng:NextNumber(-2.5, 2.5)
-				nightGlow(Kit.box(m, Vector3.new(rng:NextNumber(1.2, 3), 0.3, slit), cf * CFrame.new(off, s * (depth / 2 + 0.1), 0), glow, Enum.Material.Neon, DECOR))
+				nightGlow(Kit.box(m, Vector3.new(rng:NextNumber(1.2, 3), 0.3, slit), cf * CFrame.new(off, s * (segDepth / 2 + 0.1), 0), glow, Enum.Material.Neon, DECOR))
 			end
 		end
 	end
@@ -1181,38 +1184,49 @@ local function buildPalm(parent)
 	local floors, floorH = 18, 12
 	local y0 = LAND + 10
 	local theta = math.rad(26)
+	local function depthAt(t: number): number
+		return 6 + 62 * math.cos(t * math.pi / 2)
+	end
+	-- front edge points at each floor boundary, on both sides of the V
 	local tips = { {}, {} }
-	for i = 0, floors - 1 do
-		local t = (i + 0.5) / floors
-		local depth = 6 + 62 * math.cos(t * math.pi / 2)
-		local y = y0 + i * floorH + floorH / 2
-		local wingLen = depth / math.cos(theta)
+	for b = 0, floors do
+		local t = b / floors
+		local wingLen = depthAt(t) / math.cos(theta)
 		for side, s in ipairs({ -1, 1 }) do
 			local dir = Vector3.new(-math.cos(theta), 0, s * math.sin(theta))
-			local root = Vector3.new(spineX, y, sh.Z)
-			local mid = root + dir * (wingLen / 2)
+			tips[side][b] = Vector3.new(spineX, y0 + b * floorH, sh.Z) + dir * wingLen
+		end
+	end
+	for i = 0, floors - 1 do
+		local y = y0 + i * floorH + floorH / 2
+		-- wings stop at the upper boundary so they never poke through the sail
+		local wingLen = depthAt((i + 1) / floors) / math.cos(theta)
+		for _, s in ipairs({ -1, 1 }) do
+			local dir = Vector3.new(-math.cos(theta), 0, s * math.sin(theta))
+			local mid = Vector3.new(spineX, y, sh.Z) + dir * (wingLen / 2)
 			local cf = CFrame.lookAt(mid, mid + dir)
 			Kit.box(hotel, Vector3.new(9, floorH - 0.4, wingLen), cf, white, Enum.Material.SmoothPlastic)
 			windowBand(hotel, Vector3.new(9.4, 1.4, wingLen - 1), cf * CFrame.new(0, floorH / 2 - 2.5, 0))
-			tips[side][i] = root + dir * wingLen
 		end
-		-- fabric sail between the wing tips
-		local tipL, tipR = tips[1][i], tips[2][i]
-		local fw = (tipR - tipL).Magnitude
-		nightGlow(Kit.box(hotel, Vector3.new(0.6, floorH + 0.2, fw), CFrame.new((tipL + tipR) / 2), fabric, Enum.Material.Fabric, {
+		-- fabric panel tilted to follow the curve between this floor's boundaries
+		local lo = (tips[1][i] + tips[2][i]) / 2
+		local hi = (tips[1][i + 1] + tips[2][i + 1]) / 2
+		local width = ((tips[2][i] - tips[1][i]).Magnitude + (tips[2][i + 1] - tips[1][i + 1]).Magnitude) / 2
+		local panelCF = CFrame.lookAt((lo + hi) / 2, hi, Vector3.new(-1, 0, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
+		nightGlow(Kit.box(hotel, Vector3.new(width, (hi - lo).Magnitude + 0.6, 0.6), panelCF, fabric, Enum.Material.Fabric, {
 			Transparency = 0.08,
 			CastShadow = true,
 		}))
 	end
 	-- curved exoskeleton tubes along both front edges
 	for side = 1, 2 do
-		for i = 0, floors - 2 do
+		for i = 0, floors - 1 do
 			local a, b = tips[side][i], tips[side][i + 1]
 			Kit.cyl(hotel, (b - a).Magnitude + 1, 3, CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0), white, Enum.Material.Metal)
 		end
 		-- foot of the tube down to the base
 		local foot = tips[side][0]
-		Kit.cyl(hotel, foot.Y - LAND - 9, 3, CFrame.new(foot.X, (foot.Y + LAND + 9) / 2, foot.Z) * CFrame.Angles(0, 0, math.pi / 2), white, Enum.Material.Metal)
+		Kit.cyl(hotel, foot.Y - LAND - 9 + 1, 3, CFrame.new(foot.X, (foot.Y + LAND + 9) / 2, foot.Z) * CFrame.Angles(0, 0, math.pi / 2), white, Enum.Material.Metal)
 	end
 	local topY = y0 + floors * floorH
 	-- mast
