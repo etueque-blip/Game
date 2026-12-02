@@ -374,16 +374,16 @@ function Effects.init()
 
 	Remotes.event("Effect").OnClientEvent:Connect(onEffect)
 
-	task.spawn(function()
-		local world = Workspace:WaitForChild("World", 30)
-		if world then
-			for _, d in ipairs(world:GetDescendants()) do
-				if d:IsA("BasePart") and d.Name == "FountainJet" then
-					table.insert(fountainJets, { part = d, base = d.Position - Vector3.new(0, d.Size.X / 2, 0) })
-				end
-			end
+	-- fountain jets stream in and out; track them by tag
+	local function addJet(d)
+		if d:IsA("BasePart") then
+			table.insert(fountainJets, { part = d, base = d.Position - Vector3.new(0, d.Size.X / 2, 0) })
 		end
-	end)
+	end
+	for _, d in ipairs(CollectionService:GetTagged("FountainJet")) do
+		addJet(d)
+	end
+	CollectionService:GetInstanceAddedSignal("FountainJet"):Connect(addJet)
 
 	RunService.RenderStepped:Connect(function()
 		animate()

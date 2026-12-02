@@ -2,6 +2,7 @@
 -- penthouse interiors (2 tiers) and garage display bays.
 -- Every builder takes the lot CFrame at ground level; LookVector = entrance.
 
+local CollectionService = game:GetService("CollectionService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Kit = require(Shared.Models.ModelKit)
 
@@ -64,9 +65,22 @@ local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
 	end
 end
 
+-- Pools on the ground use real (animated, reflective) terrain water. The
+-- builder records each basin so PropertyService can carve and later refill it.
+PropertyModels.pendingPools = {}
+
 local function pool(m, cf: CFrame, w: number, d: number)
-	Kit.box(m, Vector3.new(w + 2, 0.8, d + 2), at(cf, 0, 0.4, 0), Color3.fromRGB(235, 235, 235), Enum.Material.Marble)
-	Kit.box(m, Vector3.new(w, 0.5, d), at(cf, 0, 0.9, 0), POOL, Enum.Material.Glass, { Transparency = 0.25, CanCollide = false })
+	local rim = Color3.fromRGB(240, 238, 232)
+	for _, side in ipairs({ { 0, -d / 2 - 0.75, w + 3, 1.5 }, { 0, d / 2 + 0.75, w + 3, 1.5 }, { -w / 2 - 0.75, 0, 1.5, d }, { w / 2 + 0.75, 0, 1.5, d } }) do
+		Kit.box(m, Vector3.new(side[3], 0.9, side[4]), at(cf, side[1], 0.45, side[2]), rim, Enum.Material.Marble)
+	end
+	-- pool lights glow under the water at night
+	local glow = Kit.box(m, Vector3.new(w - 1, 0.2, 0.4), at(cf, 0, -2.6, d / 2 - 0.4), Color3.fromRGB(120, 220, 255), Enum.Material.Neon, {
+		CanCollide = false,
+		CanQuery = false,
+	})
+	CollectionService:AddTag(glow, "NightGlow")
+	table.insert(PropertyModels.pendingPools, { cf = cf, size = Vector3.new(w, 4, d) })
 end
 
 local function sign(m, cf: CFrame, text: string)

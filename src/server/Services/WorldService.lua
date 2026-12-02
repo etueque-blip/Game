@@ -24,7 +24,7 @@ local function placeDisplays()
 	local VS = Registry.VehicleService
 	local dealer = { "veloce", "tempesta", "phantom" }
 	for i, cf in ipairs(refs.dealerDisplays or {}) do
-		pcall(VS.placeDisplay, dealer[i], cf - Vector3.new(0, 3, 0), folder)
+		pcall(VS.placeDisplay, dealer[i], cf - Vector3.new(0, 3, 0), folder, nil, "full")
 	end
 	local marina = { "cruiser42", "azure88" }
 	for i, cf in ipairs(refs.marinaDisplays or {}) do

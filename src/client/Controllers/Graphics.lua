@@ -399,6 +399,17 @@ end
 
 function Graphics.init()
 	Graphics.apply()
+	-- parts that stream in later pick up the current day/night look
+	for _, tag in ipairs({ "WindowBand", "NightGlow" }) do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+			lastNight = nil
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal("QualityParticle"):Connect(function(emitter)
+		local base = emitter:GetAttribute("BaseRate") or emitter.Rate
+		emitter:SetAttribute("BaseRate", base)
+		emitter.Rate = base * Graphics.config().particleMult
+	end)
 	State.Changed:Connect(function()
 		if not preferenceOverride then
 			Graphics.apply()

@@ -275,6 +275,8 @@ method("RemoteFunction", "InvokeServer", function(self, ...)
 	return handler(Runtime.localPlayer, ...)
 end)
 method("ParticleEmitter", "Emit", function() end)
+method("Sound", "Play", function() end)
+method("Sound", "Stop", function() end)
 method("DataModel", "BindToClose", function(self, fn)
 	Runtime.closeHandlers = Runtime.closeHandlers or {}
 	table.insert(Runtime.closeHandlers, fn)
@@ -412,6 +414,9 @@ method("PhysicsService", "CollisionGroupSetCollidable", function(_, a, b, v)
 end)
 
 local tags = {}
+method("CollectionService", "GetInstanceAddedSignal", function(_, tag)
+	return Signal.new()
+end)
 method("CollectionService", "AddTag", function(_, inst, tag)
 	tags[tag] = tags[tag] or setmetatable({}, { __mode = "k" })
 	tags[tag][inst] = true

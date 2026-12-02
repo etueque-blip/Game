@@ -227,6 +227,30 @@ return Achievements
         </Item>
         <Item class="ModuleScript" referent="6">
           <Properties>
+            <string name="Name">Audio</string>
+            <string name="Source"><![CDATA[-- Sound ids used by the game. The defaults are sounds that ship with every
+-- Roblox client (rbxasset://), so nothing breaks if no audio is uploaded.
+-- To use licensed engine recordings, upload them to Roblox and paste the
+-- rbxassetid:// ids here - every vehicle picks them up automatically.
+
+local Audio = {}
+
+-- Looping engine / turbine layer per vehicle class. Pitch and volume follow
+-- speed and throttle on every client.
+Audio.Engine = {
+	car = { id = "rbxasset://sounds/action_falling.mp3", basePitch = 0.55, maxPitch = 1.35, volume = 0.35 },
+	heli = { id = "rbxasset://sounds/action_falling.mp3", basePitch = 0.35, maxPitch = 0.7, volume = 0.55 },
+	jet = { id = "rbxasset://sounds/action_falling.mp3", basePitch = 0.7, maxPitch = 1.5, volume = 0.5 },
+	yacht = { id = "rbxasset://sounds/action_swim.mp3", basePitch = 0.6, maxPitch = 1.0, volume = 0.4 },
+}
+Audio.HEAR_DISTANCE = 160
+
+return Audio
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="7">
+          <Properties>
             <string name="Name">Businesses</string>
             <string name="Source"><![CDATA[-- Business empire. Every business is bought once, then upgraded level by
 -- level. Income = baseIncome * level * 2^(milestones reached).
@@ -339,7 +363,7 @@ return Businesses
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="7">
+        <Item class="ModuleScript" referent="8">
           <Properties>
             <string name="Name">Clicker</string>
             <string name="Source"><![CDATA[-- "EXTRACT OIL" click-to-earn system: click levels, automatic extractors,
@@ -464,7 +488,7 @@ return Clicker
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="8">
+        <Item class="ModuleScript" referent="9">
           <Properties>
             <string name="Name">Contracts</string>
             <string name="Source"><![CDATA[-- Oil supply contracts. Offers are generated per player and scaled to their
@@ -536,7 +560,7 @@ return Contracts
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="9">
+        <Item class="ModuleScript" referent="10">
           <Properties>
             <string name="Name">Economy</string>
             <string name="Source"><![CDATA[-- Core oil economy tuning. Every number the oil business uses lives here.
@@ -851,7 +875,7 @@ return Economy
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="10">
+        <Item class="ModuleScript" referent="11">
           <Properties>
             <string name="Name">Events</string>
             <string name="Source"><![CDATA[-- Time-based events: seasonal Dubai festivals, weekend events, global
@@ -1103,7 +1127,7 @@ return Events
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="11">
+        <Item class="ModuleScript" referent="12">
           <Properties>
             <string name="Name">Missions</string>
             <string name="Source"><![CDATA[-- Daily login rewards, daily business missions and weekly oil contracts.
@@ -1264,7 +1288,7 @@ return Missions
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="12">
+        <Item class="ModuleScript" referent="13">
           <Properties>
             <string name="Name">Paints</string>
             <string name="Source"><![CDATA[-- Vehicle paint finishes. "free" paints are available to everyone; the rest
@@ -1303,7 +1327,7 @@ return Paints
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="13">
+        <Item class="ModuleScript" referent="14">
           <Properties>
             <string name="Name">Properties</string>
             <string name="Source"><![CDATA[-- Luxury properties & lifestyle services.
@@ -1488,7 +1512,7 @@ return Properties
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="14">
+        <Item class="ModuleScript" referent="15">
           <Properties>
             <string name="Name">Ranks</string>
             <string name="Source"><![CDATA[-- Rank ladder. A player's rank is the highest rank whose net worth threshold
@@ -1624,7 +1648,7 @@ return Ranks
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="15">
+        <Item class="ModuleScript" referent="16">
           <Properties>
             <string name="Name">Social</string>
             <string name="Source"><![CDATA[-- Partnerships, trading and player-founded companies.
@@ -1690,7 +1714,7 @@ return Social
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="16">
+        <Item class="ModuleScript" referent="17">
           <Properties>
             <string name="Name">Vehicles</string>
             <string name="Source"><![CDATA[-- Luxury vehicles. All names are original; the style notes describe the
@@ -2269,7 +2293,7 @@ return Vehicles
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Format</string>
           <string name="Source"><![CDATA[--!strict
@@ -2379,7 +2403,7 @@ return Format
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Formulas</string>
           <string name="Source"><![CDATA[-- Pure economy formulas shared by the server (authoritative) and the client
@@ -2713,7 +2737,7 @@ return Formulas
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Locations</string>
           <string name="Source"><![CDATA[-- World layout shared by the world builder (server), gameplay services and
@@ -2882,14 +2906,16 @@ return Locations
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="20">
+      <Item class="Folder" referent="21">
         <Properties>
           <string name="Name">Models</string>
         </Properties>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="22">
           <Properties>
             <string name="Name">ModelKit</string>
             <string name="Source"><![CDATA[-- Helpers for building models out of parts from code.
+
+local CollectionService = game:GetService("CollectionService")
 
 local ModelKit = {}
 
@@ -3065,41 +3091,111 @@ function ModelKit.light(part: BasePart, color: Color3, range: number, brightness
 	return l
 end
 
--- Simple date palm
+-- Date palm: tapered, slightly curved trunk, drooping two-part fronds and
+-- a coconut cluster.
 function ModelKit.palm(parent, base: Vector3, height: number, rng: Random?)
 	local r = rng or Random.new()
 	local m = ModelKit.model("Palm", parent)
-	local trunkColor = Color3.fromRGB(120, 90, 60)
-	local lean = CFrame.Angles(r:NextNumber(-0.08, 0.08), 0, r:NextNumber(-0.08, 0.08))
-	local trunkCF = CFrame.new(base) * lean * CFrame.new(0, height / 2, 0)
-	ModelKit.vcyl(m, height, 2.2, trunkCF, trunkColor, Enum.Material.Wood, { CanCollide = true })
-	local top = (trunkCF * CFrame.new(0, height / 2, 0)).Position
-	local leafColor = Color3.fromRGB(60, 140, 60)
-	for i = 1, 7 do
-		local angle = (i / 7) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
-		local cf = CFrame.new(top)
-			* CFrame.Angles(0, angle, 0)
-			* CFrame.Angles(math.rad(-25), 0, 0)
-			* CFrame.new(0, 0, -6)
-		ModelKit.box(m, Vector3.new(2.4, 0.4, 12), cf, leafColor, Enum.Material.Grass, { CanCollide = false })
+	local trunkColor = Color3.fromRGB(126, 96, 64)
+	local lean = r:NextNumber(-0.12, 0.12)
+	local yaw = r:NextNumber(0, math.pi * 2)
+	local segments = 3
+	local pos = base
+	local dir = (CFrame.Angles(0, yaw, 0) * CFrame.Angles(lean, 0, 0)).UpVector
+	for i = 1, segments do
+		local len = height / segments
+		local center = pos + dir * (len / 2)
+		local d = 2.6 - i * 0.35
+		ModelKit.part(m, {
+			shape = "Cylinder",
+			Size = Vector3.new(len + 0.3, d, d),
+			CFrame = CFrame.lookAt(center, center + dir) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = trunkColor:Lerp(Color3.fromRGB(150, 118, 80), i / segments),
+			Material = Enum.Material.Wood,
+			CanCollide = i == 1,
+			CanQuery = i == 1,
+		})
+		pos += dir * len
+		dir = (dir + CFrame.Angles(0, yaw, 0).LookVector * lean * 0.4).Unit
 	end
-	ModelKit.ball(m, 2.6, CFrame.new(top), Color3.fromRGB(90, 70, 40), Enum.Material.Wood, { CanCollide = false })
+	local top = pos
+	local leafA = Color3.fromRGB(58, 132, 58)
+	local leafB = Color3.fromRGB(86, 160, 70)
+	for i = 1, 8 do
+		local angle = (i / 8) * math.pi * 2 + r:NextNumber(-0.25, 0.25)
+		local frondYaw = CFrame.new(top) * CFrame.Angles(0, angle, 0)
+		local inner = frondYaw * CFrame.Angles(math.rad(18), 0, 0) * CFrame.new(0, 0, -3.5)
+		ModelKit.box(m, Vector3.new(2.6, 0.25, 7), inner, leafA, Enum.Material.Grass, { CanCollide = false, CanQuery = false })
+		local outer = frondYaw * CFrame.new(0, 1.1, -6.6) * CFrame.Angles(math.rad(-28), 0, 0) * CFrame.new(0, 0, -3)
+		ModelKit.box(m, Vector3.new(2, 0.2, 6), outer, leafB, Enum.Material.Grass, { CanCollide = false, CanQuery = false })
+	end
+	for i = 1, 3 do
+		local a = i * 2.1
+		ModelKit.ball(m, 1, CFrame.new(top + Vector3.new(math.cos(a) * 0.8, -0.8, math.sin(a) * 0.8)), Color3.fromRGB(90, 66, 34), Enum.Material.Wood, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	ModelKit.ball(m, 2.2, CFrame.new(top), Color3.fromRGB(96, 74, 44), Enum.Material.Wood, { CanCollide = false, CanQuery = false })
 	return m
 end
 
--- Street lamp; returns the lamp head part
+-- Street lamp (lights are switched on at night by the client); returns the head
 function ModelKit.lamp(parent, base: Vector3, height: number, facing: Vector3?)
 	local m = ModelKit.model("Lamp", parent)
-	local poleColor = Color3.fromRGB(60, 60, 65)
-	ModelKit.vcyl(m, height, 0.8, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
+	local poleColor = Color3.fromRGB(52, 52, 58)
+	ModelKit.vcyl(m, 1, 1.6, CFrame.new(base + Vector3.new(0, 0.5, 0)), poleColor, Enum.Material.Metal)
+	ModelKit.vcyl(m, height, 0.7, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
 	local dir = facing or Vector3.new(1, 0, 0)
-	local headPos = base + Vector3.new(0, height, 0) + dir * 3
-	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.5
-	ModelKit.box(m, Vector3.new(0.6, 0.6, 3), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
-	local head = ModelKit.box(m, Vector3.new(2.2, 0.6, 2.2), CFrame.new(headPos), Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+	local headPos = base + Vector3.new(0, height, 0) + dir * 3.2
+	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.6
+	ModelKit.box(m, Vector3.new(0.5, 0.5, 3.4), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
+	ModelKit.box(m, Vector3.new(2.6, 0.5, 1.6), CFrame.lookAt(headPos, headPos + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
+	local head = ModelKit.box(m, Vector3.new(2.2, 0.2, 1.2), CFrame.lookAt(headPos - Vector3.new(0, 0.32, 0), headPos - Vector3.new(0, 0.32, 0) + dir), Color3.fromRGB(255, 236, 196), Enum.Material.SmoothPlastic, {
+		CanCollide = false,
+		CanQuery = false,
+	})
 	head.Name = "LampHead"
-	ModelKit.light(head, Color3.fromRGB(255, 220, 170), 40, 1.2)
+	local light = ModelKit.light(head, Color3.fromRGB(255, 214, 160), 46, 1.4)
+	light.Enabled = false
+	CollectionService:AddTag(head, "StreetLight")
 	return head
+end
+
+-- Trimmed hedge
+function ModelKit.hedge(parent, cf: CFrame, size: Vector3)
+	return ModelKit.box(parent, size, cf * CFrame.new(0, size.Y / 2, 0), Color3.fromRGB(54, 110, 52), Enum.Material.Grass, {})
+end
+
+-- Raised flower bed with colourful blooms
+function ModelKit.flowerBed(parent, cf: CFrame, w: number, d: number, rng: Random?)
+	local r = rng or Random.new()
+	local m = ModelKit.model("FlowerBed", parent)
+	ModelKit.box(m, Vector3.new(w, 1, d), cf * CFrame.new(0, 0.5, 0), Color3.fromRGB(225, 215, 195), Enum.Material.Limestone)
+	ModelKit.box(m, Vector3.new(w - 0.8, 0.3, d - 0.8), cf * CFrame.new(0, 1.05, 0), Color3.fromRGB(70, 52, 36), Enum.Material.Ground, { CanCollide = false })
+	local colors = { Color3.fromRGB(230, 60, 110), Color3.fromRGB(255, 200, 60), Color3.fromRGB(250, 250, 250), Color3.fromRGB(170, 70, 220) }
+	local n = math.clamp(math.floor(w * d / 6), 3, 12)
+	for _ = 1, n do
+		local x = r:NextNumber(-w / 2 + 0.8, w / 2 - 0.8)
+		local z = r:NextNumber(-d / 2 + 0.8, d / 2 - 0.8)
+		ModelKit.ball(m, r:NextNumber(0.8, 1.3), cf * CFrame.new(x, 1.5, z), colors[r:NextInteger(1, #colors)], Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	return m
+end
+
+function ModelKit.bench(parent, cf: CFrame)
+	local m = ModelKit.model("Bench", parent)
+	local wood = Color3.fromRGB(150, 105, 65)
+	local metal = Color3.fromRGB(45, 45, 50)
+	ModelKit.box(m, Vector3.new(6, 0.3, 1.8), cf * CFrame.new(0, 1.8, 0), wood, Enum.Material.WoodPlanks)
+	ModelKit.box(m, Vector3.new(6, 1.4, 0.3), cf * CFrame.new(0, 2.7, 0.8), wood, Enum.Material.WoodPlanks, { CanCollide = false })
+	for _, x in ipairs({ -2.6, 2.6 }) do
+		ModelKit.box(m, Vector3.new(0.3, 1.8, 1.8), cf * CFrame.new(x, 0.9, 0), metal, Enum.Material.Metal)
+	end
+	return m
 end
 
 -- Welds every BasePart in `model` to `root` (for unanchored assemblies)
@@ -3137,7 +3233,7 @@ return ModelKit
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="23">
           <Properties>
             <string name="Name">VehicleModels</string>
             <string name="Source"><![CDATA[-- Builds vehicle models from parts. Drivable models are unanchored and
@@ -3159,6 +3255,7 @@ local RIM = Color3.fromRGB(200, 200, 205)
 local GLASS = Color3.fromRGB(30, 40, 52)
 local WHITE = Color3.fromRGB(245, 245, 245)
 local CHROME = Color3.fromRGB(220, 220, 225)
+local C_GOLD = Color3.fromRGB(212, 175, 55)
 
 local CAR_STYLES = {
 	pickup = { L = 18, W = 8, D = 3.6, bodyH = 3.0, cabinH = 3.0, cabinLen = 0.34, cabinZ = -0.12, bed = true },
@@ -3203,11 +3300,51 @@ local function seat(parent, isDriver: boolean, cf: CFrame, anchored: boolean)
 end
 
 -- Cars ------------------------------------------------------------------------------
-local function buildCar(m: Model, def, color: Color3, anchored: boolean)
+local LEATHER = { Color3.fromRGB(150, 30, 30), Color3.fromRGB(230, 220, 200), Color3.fromRGB(25, 25, 28), Color3.fromRGB(120, 80, 50) }
+
+-- One wheel: tyre on a joint (animated by clients), rim, spokes and caliper
+local function wheel(m, name: string, pos: Vector3, D: number, width: number, outward: number, lite: boolean)
+	local tyre = Kit.cyl(m, width, D, CFrame.new(pos), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false, Name = name })
+	tyre:SetAttribute("Joint", "wheel")
+	local function attach(part)
+		part:SetAttribute("AttachTo", name)
+		part.CanCollide = false
+		part.CanQuery = false
+		return part
+	end
+	attach(Kit.cyl(m, width + 0.1, D * 0.64, CFrame.new(pos), RIM, Enum.Material.Metal, { Reflectance = 0.45 }))
+	attach(Kit.cyl(m, width + 0.16, D * 0.16, CFrame.new(pos), Color3.fromRGB(40, 40, 44), Enum.Material.Metal))
+	if not lite then
+		for k = 0, 4 do
+			local a = k * math.pi * 2 / 5
+			attach(Kit.box(m, Vector3.new(width + 0.14, D * 0.26, 0.32), CFrame.new(pos) * CFrame.Angles(a, 0, 0) * CFrame.new(0, D * 0.15, 0), CHROME, Enum.Material.Metal, {
+				Reflectance = 0.5,
+			}))
+		end
+		-- brake caliper (does not spin, sits inside the rim)
+		Kit.box(m, Vector3.new(0.5, D * 0.28, D * 0.2), CFrame.new(pos + Vector3.new(-outward * (width / 2 - 0.25), D * 0.12, -D * 0.12)), Color3.fromRGB(200, 30, 30), Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	return tyre
+end
+
+local function light(m, size: Vector3, cf: CFrame, color: Color3, tag: string?)
+	local p = Kit.box(m, size, cf, color, Enum.Material.Neon, { CanCollide = false, CanQuery = false })
+	if tag then
+		CollectionService:AddTag(p, tag)
+		p.Name = tag
+	end
+	return p
+end
+
+local function buildCar(m: Model, def, color: Color3, anchored: boolean, lite: boolean)
 	local s = CAR_STYLES[def.style] or CAR_STYLES.coupe
 	local L, W, D = s.L, s.W, s.D
 	local frontZ = -(L / 2 - D * 0.95)
 	local rearZ = L / 2 - D * 0.95
+	local trim = Color3.fromRGB(16, 16, 18)
 
 	local root = Kit.box(m, Vector3.new(W - 1.2, 1, L - 4), CFrame.new(0, D / 2 + 0.6, 0), color, nil, {
 		Transparency = 1,
@@ -3221,50 +3358,64 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 
 	local bottom = D * 0.38
 	local top = bottom + s.bodyH
-	paintPart(Kit.box(m, Vector3.new(W, s.bodyH, L), CFrame.new(0, (bottom + top) / 2, 0), color, nil, {
-		Reflectance = 0.12,
-		CanCollide = false,
-		Name = "Body",
-	}))
-	-- bumpers
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, -L / 2 - 0.3), BLACK, nil, { CanCollide = false })
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, L / 2 + 0.3), BLACK, nil, { CanCollide = false })
+	-- lower body, shoulder line and side skirts
+	paintPart(Kit.box(m, Vector3.new(W, s.bodyH * 0.62, L), CFrame.new(0, bottom + s.bodyH * 0.31, 0), color, nil, { CanCollide = false, Name = "Body" }))
+	paintPart(Kit.box(m, Vector3.new(W - 0.3, s.bodyH * 0.4, L - 0.6), CFrame.new(0, bottom + s.bodyH * 0.8, 0.1), color, nil, { CanCollide = false }))
+	for _, x in ipairs({ -W / 2 + 0.05, W / 2 - 0.05 }) do
+		Kit.box(m, Vector3.new(0.3, 0.45, L * 0.5), CFrame.new(x, bottom + 0.2, 0), trim, nil, { CanCollide = false })
+	end
+	-- wheel arches
+	for _, z in ipairs({ frontZ, rearZ }) do
+		for _, x in ipairs({ -W / 2, W / 2 }) do
+			paintPart(Kit.box(m, Vector3.new(0.6, 0.7, D * 1.15), CFrame.new(x, D * 0.98, z), color, nil, { CanCollide = false }))
+		end
+	end
+	-- bumpers, grille, diffuser
+	Kit.box(m, Vector3.new(W - 0.2, 1.1, 0.9), CFrame.new(0, bottom + 0.45, -L / 2 - 0.25), trim, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(W - 0.2, 1.1, 0.9), CFrame.new(0, bottom + 0.45, L / 2 + 0.25), trim, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(W * 0.55, s.bodyH * 0.32, 0.3), CFrame.new(0, bottom + s.bodyH * 0.42, -L / 2 - 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.DiamondPlate, { CanCollide = false })
 
 	if s.nose then
-		-- sloped hood (wedge high at the back, low at the front)
 		local noseLen = L * 0.32
-		paintPart(Kit.wedge(m, Vector3.new(W - 0.2, s.bodyH * 0.55, noseLen), CFrame.new(0, top + s.bodyH * 0.275, -L / 2 + noseLen / 2 + 0.4), color, nil, {
+		paintPart(Kit.wedge(m, Vector3.new(W - 0.3, s.bodyH * 0.5, noseLen), CFrame.new(0, top + s.bodyH * 0.25, -L / 2 + noseLen / 2 + 0.4), color, nil, {
 			CanCollide = false,
-			Reflectance = 0.12,
 		}))
 	end
 	if s.twoTone then
-		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.45, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.25, L * 0.12), BLACK, nil, {
-			CanCollide = false,
-			Reflectance = 0.2,
-		})
+		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.42, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.22, L * 0.12), BLACK, nil, { CanCollide = false, Reflectance = 0.25 })
 	end
 	if s.lip then
 		Kit.box(m, Vector3.new(W, 0.25, 1), CFrame.new(0, top + 0.1, L / 2 - 0.5), BLACK, nil, { CanCollide = false })
 	end
 
-	-- cabin
+	-- cabin: glass greenhouse with pillars and roof
 	local cabinZ = L * (s.cabinZ or 0)
 	local cabinLen = L * (s.cabinLen or 0.4)
 	if not s.cage then
 		Kit.box(m, Vector3.new(W * 0.8, s.cabinH, cabinLen), CFrame.new(0, top + s.cabinH / 2, cabinZ), GLASS, Enum.Material.Glass, {
-			Transparency = 0.15,
-			Reflectance = 0.2,
+			Transparency = 0.55,
+			Reflectance = 0.25,
 			CanCollide = false,
+			CanQuery = false,
 		})
-		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, {
-			CanCollide = false,
-		}))
+		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, { CanCollide = false }))
+		for _, x in ipairs({ -W * 0.4, W * 0.4 }) do
+			for _, z in ipairs({ cabinZ - cabinLen / 2 + 0.2, cabinZ + cabinLen / 2 - 0.2 }) do
+				paintPart(Kit.box(m, Vector3.new(0.3, s.cabinH, 0.35), CFrame.new(x, top + s.cabinH / 2, z), color, nil, { CanCollide = false }))
+			end
+		end
 		if s.nose then
 			Kit.wedge(m, Vector3.new(W * 0.8, s.cabinH, s.cabinH * 1.3), CFrame.new(0, top + s.cabinH / 2, cabinZ - cabinLen / 2 - s.cabinH * 0.65), GLASS, Enum.Material.Glass, {
-				Transparency = 0.15,
+				Transparency = 0.55,
 				CanCollide = false,
+				CanQuery = false,
 			})
+		end
+		-- mirrors
+		if not lite then
+			for _, x in ipairs({ -W / 2 - 0.5, W / 2 + 0.5 }) do
+				paintPart(Kit.box(m, Vector3.new(0.9, 0.5, 0.35), CFrame.new(x, top + 0.4, cabinZ - cabinLen / 2 + 0.4), color, nil, { CanCollide = false }))
+			end
 		end
 	else
 		-- roll cage
@@ -3277,6 +3428,51 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, -L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
 		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, L * 0.22), BLACK, Enum.Material.Metal, { CanCollide = false })
 	end
+
+	-- interior: seats, dashboard, steering wheel, centre console
+	local seatY = math.max(bottom + 0.9, top - 1.4)
+	if not lite then
+		local leather = LEATHER[(#def.id % #LEATHER) + 1]
+		local rows = (def.style == "limo" or def.style == "sedan" or def.style == "suv") and 2 or 1
+		for row = 1, rows do
+			local z = cabinZ + (row == 1 and 0 or cabinLen * 0.35)
+			for _, x in ipairs({ -W * 0.2, W * 0.2 }) do
+				Kit.box(m, Vector3.new(1.8, 0.5, 1.8), CFrame.new(x, seatY - 0.25, z), leather, Enum.Material.Fabric, { CanCollide = false, CanQuery = false })
+				Kit.box(m, Vector3.new(1.8, 2, 0.5), CFrame.new(x, seatY + 0.8, z + 1.05) * CFrame.Angles(math.rad(-12), 0, 0), leather, Enum.Material.Fabric, {
+					CanCollide = false,
+					CanQuery = false,
+				})
+			end
+		end
+		local dashZ = cabinZ - cabinLen / 2 - (s.cage and 0 or 0.2) + 0.8
+		Kit.box(m, Vector3.new(W * 0.74, 0.9, 1.2), CFrame.new(0, top - 0.1, dashZ), Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		Kit.box(m, Vector3.new(1.4, 0.6, 0.1), CFrame.new(-W * 0.2, top + 0.2, dashZ + 0.55), Color3.fromRGB(90, 200, 255), Enum.Material.Neon, { CanCollide = false, CanQuery = false })
+		local wheelCF = CFrame.new(-W * 0.2, top - 0.05, dashZ + 1) * CFrame.Angles(math.rad(65), 0, 0)
+		Kit.cyl(m, 0.25, 1.5, wheelCF * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(20, 20, 22), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		Kit.cyl(m, 0.3, 0.5, wheelCF * CFrame.Angles(0, 0, math.pi / 2), C_GOLD, Enum.Material.Metal, { CanCollide = false, CanQuery = false })
+		Kit.box(m, Vector3.new(0.9, 0.6, cabinLen * 0.6), CFrame.new(0, seatY - 0.2, cabinZ + 0.2), Color3.fromRGB(26, 26, 30), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+	end
+
+	-- doors (hinged at the front edge; opened by clients when DoorsOpen is set)
+	if not s.cage then
+		for _, side in ipairs({ -1, 1 }) do
+			local doorLen = math.min(cabinLen * 0.9, L * 0.32)
+			local dz = cabinZ + 0.3
+			local door = paintPart(Kit.box(m, Vector3.new(0.25, s.bodyH * 0.9, doorLen), CFrame.new(side * (W / 2 + 0.13), bottom + s.bodyH * 0.5, dz), color, nil, {
+				CanCollide = false,
+				CanQuery = false,
+				Name = side < 0 and "DoorL" or "DoorR",
+			}))
+			door:SetAttribute("Joint", "door")
+			door:SetAttribute("Side", side)
+			door:SetAttribute("Hinge", CFrame.new(side * (W / 2 + 0.13), bottom + s.bodyH * 0.5, dz - doorLen / 2))
+			Kit.box(m, Vector3.new(0.12, 0.25, 1), CFrame.new(side * (W / 2 + 0.3), bottom + s.bodyH * 0.7, dz + doorLen * 0.2), CHROME, Enum.Material.Metal, {
+				CanCollide = false,
+				CanQuery = false,
+			}):SetAttribute("AttachTo", door.Name)
+		end
+	end
+
 	if s.bed then
 		for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
 			paintPart(Kit.box(m, Vector3.new(0.6, 1.2, L * 0.4), CFrame.new(x, top + 0.6, L * 0.27), color, nil, { CanCollide = false }))
@@ -3286,7 +3482,7 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		Kit.cyl(m, 1, 3.2, CFrame.new(0, top - 0.8, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), BLACK, nil, { CanCollide = false })
 	end
 	if s.grille then
-		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.1), CHROME, Enum.Material.Metal, {
+		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.15), CHROME, Enum.Material.Metal, {
 			CanCollide = false,
 			Reflectance = 0.5,
 		})
@@ -3298,23 +3494,47 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		end
 		paintPart(Kit.box(m, Vector3.new(W, 0.25, 1.6), CFrame.new(0, top + 1.3, L / 2 - 1.2), color, nil, { CanCollide = false }))
 	end
+	-- exhaust tips
+	for _, x in ipairs({ -W * 0.28, W * 0.28 }) do
+		Kit.cyl(m, 0.8, 0.7, CFrame.new(x, bottom + 0.35, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), CHROME, Enum.Material.Metal, { CanCollide = false, CanQuery = false })
+	end
 
 	-- wheels
-	for _, z in ipairs({ frontZ, rearZ }) do
-		for _, x in ipairs({ -W / 2 + 0.6, W / 2 - 0.6 }) do
-			Kit.cyl(m, 1.3, D, CFrame.new(x, D / 2, z), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false })
-			Kit.cyl(m, 1.4, D * 0.6, CFrame.new(x, D / 2, z), RIM, Enum.Material.Metal, { CanCollide = false, Reflectance = 0.4 })
-		end
-	end
-	-- lights
-	for _, x in ipairs({ -W * 0.35, W * 0.35 }) do
-		local head = Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, -L / 2 - 0.05), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, { CanCollide = false })
-		head.Name = "Headlight"
-		Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, L / 2 + 0.05), Color3.fromRGB(255, 30, 30), Enum.Material.Neon, { CanCollide = false })
+	local width = def.style == "suv" and 1.6 or 1.4
+	wheel(m, "WheelFL", Vector3.new(-W / 2 + 0.6, D / 2, frontZ), D, width, -1, lite)
+	wheel(m, "WheelFR", Vector3.new(W / 2 - 0.6, D / 2, frontZ), D, width, 1, lite)
+	wheel(m, "WheelRL", Vector3.new(-W / 2 + 0.6, D / 2, rearZ), D, width, -1, lite)
+	wheel(m, "WheelRR", Vector3.new(W / 2 - 0.6, D / 2, rearZ), D, width, 1, lite)
+	for _, n in ipairs({ "WheelFL", "WheelFR" }) do
+		(m:FindFirstChild(n) :: BasePart):SetAttribute("Front", true)
 	end
 
-	-- seats (left-hand drive)
-	local seatY = math.max(bottom + 0.9, top - 1.4)
+	-- lights: headlights (with real spotlights), DRLs, tail/brake lights, indicators
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * W * 0.34
+		local head = light(m, Vector3.new(1.5, 0.5, 0.3), CFrame.new(x, top - 0.55, -L / 2 - 0.05), Color3.fromRGB(255, 250, 232))
+		head.Name = "Headlight"
+		if not lite then
+			local spot = Instance.new("SpotLight")
+			spot.Face = Enum.NormalId.Front
+			spot.Angle = 55
+			spot.Range = 60
+			spot.Brightness = 3
+			spot.Color = Color3.fromRGB(255, 244, 220)
+			spot.Shadows = false
+			spot.Enabled = false
+			spot.Parent = head
+			CollectionService:AddTag(spot, "Headlight")
+		end
+		light(m, Vector3.new(1.6, 0.18, 0.2), CFrame.new(x, top - 0.18, -L / 2 + 0.05), Color3.fromRGB(220, 240, 255))
+		local tail = light(m, Vector3.new(1.6, 0.5, 0.3), CFrame.new(x, top - 0.55, L / 2 + 0.05), Color3.fromRGB(150, 10, 10), "BrakeLight")
+		tail.Name = "TailLight"
+		local tagName = side < 0 and "IndicatorL" or "IndicatorR"
+		light(m, Vector3.new(0.5, 0.35, 0.25), CFrame.new(side * (W / 2 - 0.4), top - 0.9, -L / 2 - 0.05), Color3.fromRGB(80, 50, 10), tagName)
+		light(m, Vector3.new(0.5, 0.35, 0.25), CFrame.new(side * (W / 2 - 0.4), top - 0.9, L / 2 + 0.05), Color3.fromRGB(80, 50, 10), tagName)
+	end
+
+	-- seats players sit in (left-hand drive)
 	seat(m, true, CFrame.new(-W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
 	seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
 	if def.style == "limo" or def.style == "sedan" or def.style == "suv" then
@@ -3520,7 +3740,8 @@ function VehicleModels.applyPaint(model: Model, def, paintId: string?)
 end
 
 -- Builds a vehicle. anchored = true gives a static display model.
-function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean): Model
+-- detail = "lite" skips interiors and small trim (garage & distant displays).
+function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean, detail: string?): Model
 	local def = Vehicles.ById[vehicleId]
 	assert(def, "unknown vehicle " .. tostring(vehicleId))
 	local m = Instance.new("Model")
@@ -3528,7 +3749,7 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	local color = def.color
 	local root
 	if def.class == "car" then
-		root = buildCar(m, def, color, anchored)
+		root = buildCar(m, def, color, anchored, detail == "lite")
 	elseif def.class == "heli" then
 		root = buildHeli(m, def, color, anchored)
 	elseif def.class == "jet" then
@@ -3551,10 +3772,29 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	if not anchored then
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") and d ~= root and d.Name ~= "Rotor" then
-				local w = Instance.new("WeldConstraint")
-				w.Part0 = root
-				w.Part1 = d
-				w.Parent = d
+				local joint = d:GetAttribute("Joint")
+				local attachTo = d:GetAttribute("AttachTo")
+				if joint then
+					-- wheels & doors hang on Motor6D joints so clients can animate them
+					local m6 = Instance.new("Motor6D")
+					m6.Name = "Joint"
+					m6.Part0 = root
+					m6.Part1 = d
+					if joint == "door" then
+						local hinge = d:GetAttribute("Hinge") :: CFrame
+						m6.C0 = root.CFrame:ToObjectSpace(hinge)
+						m6.C1 = d.CFrame:ToObjectSpace(hinge)
+					else
+						m6.C0 = root.CFrame:ToObjectSpace(d.CFrame)
+					end
+					m6.Parent = d
+				else
+					local target = attachTo and m:FindFirstChild(attachTo) or root
+					local w = Instance.new("WeldConstraint")
+					w.Part0 = target :: BasePart
+					w.Part1 = d
+					w.Parent = d
+				end
 			end
 		end
 		root.CustomPhysicalProperties = PhysicalProperties.new(2, 0, 0, 100, 100)
@@ -3567,6 +3807,7 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	end
 	m:SetAttribute("VehicleId", vehicleId)
 	m:SetAttribute("Class", def.class)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return m
 end
 
@@ -3624,7 +3865,7 @@ return VehicleModels
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[-- Creates (server) or fetches (client) the game's remote objects.
@@ -3697,7 +3938,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Util</string>
           <string name="Source"><![CDATA[-- Small generic helpers.
@@ -3800,15 +4041,15 @@ return Util
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="25">
+  <Item class="ServerScriptService" referent="26">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="26">
+    <Item class="Folder" referent="27">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="Script" referent="27">
+      <Item class="Script" referent="28">
         <Properties>
           <string name="Name">Main</string>
           <token name="RunContext">0</token>
@@ -3876,7 +4117,7 @@ print("[DubaiSheikhTycoon] Server ready - " .. #ORDER .. " services running.")
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Registry</string>
           <string name="Source"><![CDATA[-- Shared table of all server services (filled by Main.server.lua).
@@ -3885,11 +4126,11 @@ return {}
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="29">
+      <Item class="Folder" referent="30">
         <Properties>
           <string name="Name">Services</string>
         </Properties>
-        <Item class="ModuleScript" referent="30">
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">Actions</string>
             <string name="Source"><![CDATA[-- Single entry point for every client action. Handlers are registered by
@@ -4006,7 +4247,7 @@ return Actions
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">BodyguardService</string>
             <string name="Source"><![CDATA[-- Personal security: bodyguard NPCs that escort their employer.
@@ -4187,7 +4428,7 @@ return BodyguardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">BusinessService</string>
             <string name="Source"><![CDATA[-- Business empire: buy and upgrade businesses that pay passive income.
@@ -4306,7 +4547,7 @@ return BusinessService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="34">
           <Properties>
             <string name="Name">ChallengeService</string>
             <string name="Source"><![CDATA[-- Server-wide business challenges: timed competitions with live standings
@@ -4452,7 +4693,7 @@ return ChallengeService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">ClickerService</string>
             <string name="Source"><![CDATA[-- EXTRACT OIL click-to-earn system (server-authoritative): rate-limited
@@ -4765,7 +5006,7 @@ return ClickerService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">CompanyService</string>
             <string name="Source"><![CDATA[-- Player-founded companies: members, roles, a shared treasury funded by
@@ -5387,7 +5628,7 @@ return CompanyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">ContractService</string>
             <string name="Source"><![CDATA[-- Oil supply contracts (local, regional, international) delivered by the
@@ -5729,7 +5970,7 @@ return ContractService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">DailyService</string>
             <string name="Source"><![CDATA[-- Daily login rewards (7-day streak), daily business missions.
@@ -5977,7 +6218,7 @@ return DailyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">DataService</string>
             <string name="Source"><![CDATA[-- Player data persistence with session locking, autosave and safe shutdown.
@@ -6290,7 +6531,7 @@ return DataService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">EventService</string>
             <string name="Source"><![CDATA[-- Seasonal Dubai events, weekend events, day/night cycle, limited-time shop
@@ -6559,7 +6800,7 @@ return EventService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">GlobalState</string>
             <string name="Source"><![CDATA[-- Server-wide state shared with every client (market, events, challenge,
@@ -6612,7 +6853,7 @@ return GlobalState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">LeaderboardService</string>
             <string name="Source"><![CDATA[-- Global richest-player leaderboard (OrderedDataStore, across all servers)
@@ -6778,7 +7019,7 @@ return LeaderboardService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">MarketService</string>
             <string name="Source"><![CDATA[-- Dynamic global oil prices with random market events.
@@ -6927,7 +7168,7 @@ return MarketService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">OilService</string>
             <string name="Source"><![CDATA[-- The oil business: surveying, extraction, pipelines, storage, refining,
@@ -7734,7 +7975,7 @@ return OilService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">PlayerState</string>
             <string name="Source"><![CDATA[-- Owns loaded player profiles: money operations, ledger (profit & loss),
@@ -8187,7 +8428,7 @@ return PlayerState
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">PlotService</string>
             <string name="Source"><![CDATA[-- Assigns oil field plots to players and keeps the physical plot (rigs,
@@ -8745,7 +8986,7 @@ return PlotService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">PropertyService</string>
             <string name="Source"><![CDATA[-- Builds each player's mansion (Palm lot), private island estate and
@@ -8810,7 +9051,33 @@ local function buildSlot(index: number, parent: Instance)
 	}
 end
 
+-- Terrain water pools ------------------------------------------------------------------
+local function carvePools(list)
+	local terrain = Workspace.Terrain
+	for _, p in ipairs(list) do
+		local basin = p.cf * CFrame.new(0, -2, 0)
+		terrain:FillBlock(basin * CFrame.new(0, 1.5, 0), p.size + Vector3.new(0, 3, 0), Enum.Material.Air)
+		terrain:FillBlock(basin, p.size, Enum.Material.Water)
+	end
+end
+
+local function refillPools(list)
+	local terrain = Workspace.Terrain
+	for _, p in ipairs(list or {}) do
+		terrain:FillBlock(p.cf * CFrame.new(0, -2, 0), p.size + Vector3.new(2, 0, 2), Enum.Material.Sand)
+	end
+end
+
+local function takePools()
+	local list = PropertyModels.pendingPools
+	PropertyModels.pendingPools = {}
+	return list
+end
+
 local function clearSlot(slot)
+	refillPools(slot.pools and slot.pools.mansion)
+	refillPools(slot.pools and slot.pools.island)
+	slot.pools = {}
 	slot.mansion:ClearAllChildren()
 	slot.island:ClearAllChildren()
 	slot.penthouse:ClearAllChildren()
@@ -8836,8 +9103,14 @@ function PropertyService.refresh(profile)
 	if slot.sigs.mansion ~= mSig then
 		slot.sigs.mansion = mSig
 		slot.mansion:ClearAllChildren()
+		slot.pools = slot.pools or {}
+		refillPools(slot.pools.mansion)
+		slot.pools.mansion = nil
 		if mansion then
+			takePools()
 			PropertyModels.mansion(slot.mansion, slot.lot, mansion.tier, true)
+			slot.pools.mansion = takePools()
+			carvePools(slot.pools.mansion)
 		end
 	end
 	slot.starPrompt.Enabled = mansion ~= nil
@@ -8869,7 +9142,7 @@ function PropertyService.refresh(profile)
 			local _, spots = PropertyModels.garageBays(slot.garage, slot.lot, #shown)
 			for i = 1, #shown do
 				local id = cars[#cars - i + 1]
-				local model = VehicleModels.build(id, data.paints[id], true)
+				local model = VehicleModels.build(id, data.paints[id], true, "lite")
 				VehicleModels.placeOn(model, spots[i])
 				model.Parent = slot.garage
 			end
@@ -8882,8 +9155,14 @@ function PropertyService.refresh(profile)
 	if slot.sigs.island ~= iSig then
 		slot.sigs.island = iSig
 		slot.island:ClearAllChildren()
+		slot.pools = slot.pools or {}
+		refillPools(slot.pools.island)
+		slot.pools.island = nil
 		if island then
+			takePools()
 			PropertyModels.islandEstate(slot.island, Locations.islandCFrame(index), island.tier)
+			slot.pools.island = takePools()
+			carvePools(slot.pools.island)
 		end
 	end
 	slot.islandLabel.Text = island and (string.upper(name) .. "'S " .. string.upper(island.name)) or ("ISLAND " .. index .. " · FOR SALE")
@@ -8957,7 +9236,7 @@ return PropertyService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">RankService</string>
             <string name="Source"><![CDATA[-- Rank progression (Oil Worker -> Dubai Royalty), rank rewards and the
@@ -9157,7 +9436,7 @@ return RankService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">ShopService</string>
             <string name="Source"><![CDATA[-- Luxury Shop: vehicles, properties, garages, personal security, seasonal
@@ -9382,7 +9661,7 @@ return ShopService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">SocialService</string>
             <string name="Source"><![CDATA[-- Multiplayer social systems: business partnerships, resource trading,
@@ -9897,7 +10176,7 @@ return SocialService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">TravelService</string>
             <string name="Source"><![CDATA[-- Fast travel, visiting other players' properties, elevator teleports,
@@ -9933,6 +10212,10 @@ function TravelService.teleport(player: Player, cf: CFrame)
 		end
 		task.wait(0.05)
 	end
+	-- stream the destination in first so players never land in empty space
+	pcall(function()
+		player:RequestStreamAroundAsync(cf.Position, 5)
+	end)
 	character:PivotTo(cf + Vector3.new(0, 2, 0))
 	return true
 end
@@ -10131,7 +10414,7 @@ return TravelService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">VehicleService</string>
             <string name="Source"><![CDATA[-- Spawns the player's owned vehicles (cars, helicopters, jets, yachts),
@@ -10157,11 +10440,11 @@ local function ps()
 end
 
 function VehicleService.buildDisplay(id: string, paintId: string?): Model
-	return VehicleModels.build(id, paintId, true)
+	return VehicleModels.build(id, paintId, true, "lite")
 end
 
-function VehicleService.placeDisplay(id: string, groundCF: CFrame, parent: Instance, paintId: string?): Model
-	local m = VehicleModels.build(id, paintId, true)
+function VehicleService.placeDisplay(id: string, groundCF: CFrame, parent: Instance, paintId: string?, detail: string?): Model
+	local m = VehicleModels.build(id, paintId, true, detail)
 	VehicleModels.placeOn(m, groundCF)
 	m.Parent = parent
 	return m
@@ -10311,6 +10594,9 @@ function VehicleService.spawn(player: Player, profile, id: string)
 	end
 	local model = VehicleModels.build(id, profile.data.paints[id], false)
 	local groundCF = spawnCFrame(player, def)
+	pcall(function()
+		player:RequestStreamAroundAsync(groundCF.Position, 5)
+	end)
 	VehicleModels.placeOn(model, groundCF * CFrame.new(0, 0.4, 0))
 	model.Name = player.Name .. "_" .. def.name
 	model:SetAttribute("OwnerUserId", player.UserId)
@@ -10325,6 +10611,24 @@ function VehicleService.spawn(player: Player, profile, id: string)
 	end)
 
 	local seat = model:FindFirstChild("DriveSeat") :: VehicleSeat
+
+	-- doors: the owner can open / close them (clients animate the hinges)
+	if model:FindFirstChild("DoorL") then
+		local doorPrompt = Instance.new("ProximityPrompt")
+		doorPrompt.ActionText = "Open doors"
+		doorPrompt.ObjectText = def.name
+		doorPrompt.KeyboardKeyCode = Enum.KeyCode.F
+		doorPrompt.MaxActivationDistance = 12
+		doorPrompt.RequiresLineOfSight = false
+		doorPrompt.Parent = root
+		doorPrompt.Triggered:Connect(function(who)
+			if who == player then
+				local open = not model:GetAttribute("DoorsOpen")
+				model:SetAttribute("DoorsOpen", open)
+				doorPrompt.ActionText = open and "Close doors" or "Open doors"
+			end
+		end)
+	end
 	local entry = { model = model, id = id, def = def, root = root, seat = seat, lastPos = root.Position, idleSince = os.clock() }
 	active[player] = entry
 
@@ -10442,7 +10746,7 @@ return VehicleService
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">WorldService</string>
             <string name="Source"><![CDATA[-- Builds the world at server start and keeps live world displays updated
@@ -10471,7 +10775,7 @@ local function placeDisplays()
 	local VS = Registry.VehicleService
 	local dealer = { "veloce", "tempesta", "phantom" }
 	for i, cf in ipairs(refs.dealerDisplays or {}) do
-		pcall(VS.placeDisplay, dealer[i], cf - Vector3.new(0, 3, 0), folder)
+		pcall(VS.placeDisplay, dealer[i], cf - Vector3.new(0, 3, 0), folder, nil, "full")
 	end
 	local marina = { "cruiser42", "azure88" }
 	for i, cf in ipairs(refs.marinaDisplays or {}) do
@@ -10513,11 +10817,11 @@ return WorldService
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="53">
+      <Item class="Folder" referent="54">
         <Properties>
           <string name="Name">World</string>
         </Properties>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">PlotModels</string>
             <string name="Source"><![CDATA[-- Models for oil field plots: rigs of every tier, survey markers, storage
@@ -10840,13 +11144,14 @@ return PlotModels
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">PropertyModels</string>
             <string name="Source"><![CDATA[-- Luxury property models: Palm mansions (4 tiers), island estates (2 tiers),
 -- penthouse interiors (2 tiers) and garage display bays.
 -- Every builder takes the lot CFrame at ground level; LookVector = entrance.
 
+local CollectionService = game:GetService("CollectionService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Kit = require(Shared.Models.ModelKit)
 
@@ -10909,9 +11214,22 @@ local function furniture(m, cf: CFrame, w: number, d: number, luxury: boolean)
 	end
 end
 
+-- Pools on the ground use real (animated, reflective) terrain water. The
+-- builder records each basin so PropertyService can carve and later refill it.
+PropertyModels.pendingPools = {}
+
 local function pool(m, cf: CFrame, w: number, d: number)
-	Kit.box(m, Vector3.new(w + 2, 0.8, d + 2), at(cf, 0, 0.4, 0), Color3.fromRGB(235, 235, 235), Enum.Material.Marble)
-	Kit.box(m, Vector3.new(w, 0.5, d), at(cf, 0, 0.9, 0), POOL, Enum.Material.Glass, { Transparency = 0.25, CanCollide = false })
+	local rim = Color3.fromRGB(240, 238, 232)
+	for _, side in ipairs({ { 0, -d / 2 - 0.75, w + 3, 1.5 }, { 0, d / 2 + 0.75, w + 3, 1.5 }, { -w / 2 - 0.75, 0, 1.5, d }, { w / 2 + 0.75, 0, 1.5, d } }) do
+		Kit.box(m, Vector3.new(side[3], 0.9, side[4]), at(cf, side[1], 0.45, side[2]), rim, Enum.Material.Marble)
+	end
+	-- pool lights glow under the water at night
+	local glow = Kit.box(m, Vector3.new(w - 1, 0.2, 0.4), at(cf, 0, -2.6, d / 2 - 0.4), Color3.fromRGB(120, 220, 255), Enum.Material.Neon, {
+		CanCollide = false,
+		CanQuery = false,
+	})
+	CollectionService:AddTag(glow, "NightGlow")
+	table.insert(PropertyModels.pendingPools, { cf = cf, size = Vector3.new(w, 4, d) })
 end
 
 local function sign(m, cf: CFrame, text: string)
@@ -11053,13 +11371,14 @@ return PropertyModels
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">WorldBuilder</string>
             <string name="Source"><![CDATA[-- Procedurally builds the Dubai map: desert terrain, sea, Downtown with the
 -- Sky Tower, Dubai Marina, the Palm islands, World islands, the port, the
 -- airport, desert highways and city landmarks.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local PhysicsService = game:GetService("PhysicsService")
@@ -11355,62 +11674,117 @@ end
 -- Buildings ---------------------------------------------------------------------------
 local GLASS = { C.glassBlue, C.glassTeal, C.glassSilver, C.glassGold, C.glassDark }
 
+local WINDOW_DAY = Color3.fromRGB(48, 58, 70)
+
+-- Horizontal floor band that lights up as windows at night (client-side)
+local function windowBand(m, size: Vector3, cf: CFrame, round: boolean?)
+	local band
+	if round then
+		band = Kit.vcyl(m, size.Y, size.X, cf, WINDOW_DAY, Enum.Material.Glass, { CanCollide = false, CanQuery = false })
+	else
+		band = Kit.box(m, size, cf, WINDOW_DAY, Enum.Material.Glass, { CanCollide = false, CanQuery = false })
+	end
+	band:SetAttribute("Seed", rng:NextNumber())
+	CollectionService:AddTag(band, "WindowBand")
+	return band
+end
+
+local function nightGlow(part: BasePart)
+	part.Material = Enum.Material.SmoothPlastic
+	CollectionService:AddTag(part, "NightGlow")
+	return part
+end
+
 local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?)
 	local m = Kit.model("Tower", parent)
 	local color = GLASS[rng:NextInteger(1, #GLASS)]
-	local reflect = rng:NextNumber(0.1, 0.3)
-	-- podium
-	Kit.box(m, Vector3.new(w + 10, 10, d + 10), CFrame.new(x, LAND + 5, z), C.concrete, Enum.Material.Concrete)
-	style = style or ({ "box", "stepped", "twist", "round", "box" })[rng:NextInteger(1, 5)]
-	local top = LAND + 10
+	local reflect = rng:NextNumber(0.15, 0.35)
+	local frame = ({ C.concrete, C.darkConcrete, Color3.fromRGB(230, 230, 232), C.gold })[rng:NextInteger(1, 4)]
+	-- podium with a glass lobby band and entrance canopy
+	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
+	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
+	Kit.box(m, Vector3.new(14, 0.6, 6), CFrame.new(x, LAND + 8, z - d / 2 - 8), frame, Enum.Material.Metal, { CanCollide = false })
+	style = style or ({ "box", "stepped", "twist", "round", "fins", "box" })[rng:NextInteger(1, 6)]
+	local base = LAND + 11
+	local top = base
+	local bandStep = rng:NextNumber(14, 20)
 	if style == "stepped" then
 		local segments = 3
 		for i = 1, segments do
 			local sh = h / segments
 			local scale = 1 - (i - 1) * 0.2
-			Kit.box(m, Vector3.new(w * scale, sh, d * scale), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			local sw, sd = w * scale, d * scale
+			Kit.box(m, Vector3.new(sw, sh, sd), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			for y = top + bandStep * 0.6, top + sh - 2, bandStep do
+				windowBand(m, Vector3.new(sw + 0.4, 1.4, sd + 0.4), CFrame.new(x, y, z))
+			end
+			Kit.box(m, Vector3.new(sw + 1, 1.2, sd + 1), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
 			top += sh
 		end
 	elseif style == "twist" then
-		local slabs = 10
+		local slabs = 12
 		local sh = h / slabs
 		for i = 1, slabs do
-			Kit.box(
-				m,
-				Vector3.new(w, sh, d),
-				CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 9), 0),
-				color,
-				Enum.Material.Glass,
-				{ Reflectance = reflect }
-			)
+			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 7.5), 0)
+			Kit.box(m, Vector3.new(w, sh - 1, d), cf, color, Enum.Material.Glass, { Reflectance = reflect })
+			windowBand(m, Vector3.new(w + 0.4, 1, d + 0.4), cf * CFrame.new(0, sh / 2 - 0.5, 0))
 			top += sh
 		end
 	elseif style == "round" then
-		Kit.vcyl(m, h, math.min(w, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		local dia = math.min(w, d)
+		Kit.vcyl(m, h, dia, CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(dia + 0.4, 1.4, dia + 0.4), CFrame.new(x, y, z), true)
+		end
 		top += h
 	else
 		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), CFrame.new(x, y, z))
+		end
+		if style == "fins" then
+			-- vertical aluminium fins on the facades
+			for k = -2, 2 do
+				for _, sz in ipairs({ -1, 1 }) do
+					Kit.box(m, Vector3.new(0.6, h, 1.4), CFrame.new(x + k * w / 5, top + h / 2, z + sz * (d / 2 + 0.7)), frame, Enum.Material.Metal, { CanCollide = false })
+				end
+			end
+		end
 		top += h
 	end
-	-- vertical light strips (glow at night)
+	-- corner light strips (glow at night)
 	if style ~= "round" and style ~= "twist" then
 		for _, sx in ipairs({ -1, 1 }) do
-			Kit.box(
-				m,
-				Vector3.new(0.6, h * 0.9, 0.6),
-				CFrame.new(x + sx * (w / 2 + 0.2), LAND + 10 + h * 0.47, z - d / 2 - 0.2),
-				C.warmLight,
-				Enum.Material.Neon,
-				{ CanCollide = false, Transparency = 0.2 }
-			)
+			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + 0.25), base + (top - base) * 0.48, z - d / 2 - 0.25), C.warmLight, Enum.Material.Neon, {
+				CanCollide = false,
+				CanQuery = false,
+			}))
 		end
 	end
-	-- crown
-	Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
-	if rng:NextNumber() < 0.5 then
-		Kit.vcyl(m, 30, 1, CFrame.new(x, top + 21, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
-		Kit.ball(m, 2, CFrame.new(x, top + 36, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	-- crown: every tower gets one of several rooftop designs
+	local crown = rng:NextInteger(1, 4)
+	if crown == 1 then
+		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
+		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	elseif crown == 2 then
+		-- LED crown ring
+		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
+	elseif crown == 3 then
+		-- rooftop helipad
+		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
+		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	else
+		-- stepped pyramid top
+		for k = 1, 3 do
+			local f = 1 - k * 0.22
+			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
+		end
 	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 	return m, top
 end
 
@@ -11436,14 +11810,17 @@ local function buildSkyTower(parent)
 					Reflectance = 0.3,
 				})
 				-- night accent fin
-				Kit.box(
+				nightGlow(Kit.box(
 					m,
 					Vector3.new(0.5, tierH * 0.9, 0.5),
 					CFrame.new(Vector3.new(base.X, y, base.Z) + dir * (length + 0.3)),
 					C.warmLight,
 					Enum.Material.Neon,
-					{ CanCollide = false, Transparency = 0.3 }
-				)
+					{ CanCollide = false, CanQuery = false }
+				))
+				for fy = -tierH / 2 + 8, tierH / 2 - 4, 12 do
+					windowBand(m, Vector3.new(24.4, 1.2, length), CFrame.lookAt(center, center + dir) * CFrame.new(0, fy, 0))
+				end
 			end
 		end
 	end
@@ -11479,6 +11856,7 @@ local function buildSkyTower(parent)
 	Kit.sign(lobby, Enum.NormalId.Front, "SKY DECK ▲", { pps = 8, color = Color3.fromRGB(40, 30, 10) })
 	Kit.prompt(lobby, "Ride to Sky Deck", "Sky Tower Elevator", { attributes = { Teleport = "skydeck_up" }, distance = 16 })
 	refs.skyDeckGround = CFrame.new(base.X, LAND + 4, base.Z - 68)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	return m
 end
 
@@ -11493,9 +11871,11 @@ local function buildDowntownPlaza(parent)
 	for i = -3, 3 do
 		local jet = Kit.vcyl(m, 14, 1.2, CFrame.new(lakeC.X + i * 14, 7, lakeC.Z), Color3.fromRGB(220, 240, 255), Enum.Material.Neon, {
 			CanCollide = false,
+			CanQuery = false,
 			Transparency = 0.4,
 		})
 		jet.Name = "FountainJet"
+		CollectionService:AddTag(jet, "FountainJet")
 	end
 	-- plaza paving
 	Kit.box(m, Vector3.new(130, 0.4, 150), CFrame.new(-480, LAND + 0.1, 180), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
@@ -11503,6 +11883,32 @@ local function buildDowntownPlaza(parent)
 		for z = 120, 250, 40 do
 			Kit.palm(m, Vector3.new(x, LAND, z), 18, rng)
 		end
+	end
+	-- gardens, hedges and benches around the plaza
+	for _, x in ipairs({ -515, -445 }) do
+		Kit.hedge(m, CFrame.new(x, LAND + 0.3, 175), Vector3.new(4, 2.5, 90))
+		for z = 135, 215, 40 do
+			Kit.flowerBed(m, CFrame.new(x + (x < -480 and 8 or -8), LAND + 0.3, z), 6, 10, rng)
+			Kit.bench(m, CFrame.new(x + (x < -480 and 16 or -16), LAND + 0.3, z + 18) * CFrame.Angles(0, x < -480 and math.pi / 2 or -math.pi / 2, 0))
+		end
+	end
+	-- fountain spray
+	for i = -3, 3 do
+		local nozzle = Kit.box(m, Vector3.new(1, 0.4, 1), CFrame.new(lakeC.X + i * 14, 0.2, lakeC.Z), C.concrete, Enum.Material.Metal, { CanCollide = false })
+		local spray = Instance.new("ParticleEmitter")
+		spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		spray.Color = ColorSequence.new(Color3.fromRGB(230, 245, 255))
+		spray.LightEmission = 0.4
+		spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3.5) })
+		spray.Lifetime = NumberRange.new(1.2, 1.6)
+		spray.Speed = NumberRange.new(28, 34)
+		spray.SpreadAngle = Vector2.new(6, 6)
+		spray.Acceleration = Vector3.new(0, -30, 0)
+		spray.EmissionDirection = Enum.NormalId.Top
+		spray.Rate = 26
+		spray.Parent = nozzle
+		CollectionService:AddTag(spray, "QualityParticle")
 	end
 	-- global leaderboard screen
 	local frame = Kit.box(m, Vector3.new(60, 34, 2), CFrame.new(-480, LAND + 21, 236), Color3.fromRGB(15, 15, 20), Enum.Material.SmoothPlastic)
@@ -11636,6 +12042,71 @@ local function buildRealEstateOffice(parent)
 	Kit.prompt(door, "Buy Property", "Palm Real Estate", { attributes = { OpenPanel = "shop", OpenTab = "properties" }, distance = 16 })
 end
 
+-- Streetscape ------------------------------------------------------------------------
+local XB = { { -825, -715 }, { -685, -575 }, { -545, -415 }, { -385, -295 }, { -265, -175 } }
+local ZB = { { -405, -295 }, { -265, -155 }, { -125, -15 }, { 15, 125 }, { 155, 265 }, { 295, 405 } }
+
+local function crosswalk(parent, x: number, z: number, alongX: boolean)
+	for k = -2, 2 do
+		local offset = k * 3.4
+		local cf = alongX and CFrame.new(x + offset, LAND + 0.33, z) or CFrame.new(x, LAND + 0.33, z + offset)
+		Kit.box(parent, alongX and Vector3.new(1.8, 0.05, 14) or Vector3.new(14, 0.05, 1.8), cf, C.line, Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+end
+
+local function buildStreetscape(parent)
+	local f = Kit.folder("Streetscape", parent)
+	local curb = Color3.fromRGB(212, 206, 194)
+	-- blocks with their own landscaping (downtown superblock, mall, car meet)
+	local skip = { ["3,3"] = true, ["3,4"] = true, ["3,5"] = true, ["4,2"] = true, ["5,2"] = true, ["4,6"] = true, ["5,6"] = true }
+	-- curbed sidewalks around every city block
+	for xi, xr in ipairs(XB) do
+		for zi, zr in ipairs(ZB) do
+			if skip[xi .. "," .. zi] then
+				continue
+			end
+			local w, d = xr[2] - xr[1], zr[2] - zr[1]
+			local cx, cz = (xr[1] + xr[2]) / 2, (zr[1] + zr[2]) / 2
+			for _, side in ipairs({ { 0, -d / 2 + 3, w, 6 }, { 0, d / 2 - 3, w, 6 }, { -w / 2 + 3, 0, 6, d - 12 }, { w / 2 - 3, 0, 6, d - 12 } }) do
+				Kit.box(f, Vector3.new(side[3], 0.6, side[4]), CFrame.new(cx + side[1], LAND + 0.3, cz + side[2]), curb, Enum.Material.Pavement)
+			end
+		end
+	end
+	-- street lights along every city street (on the sidewalk, facing the road)
+	for xi, xr in ipairs(XB) do
+		for zi, zr in ipairs(ZB) do
+			if skip[xi .. "," .. zi] then
+				continue
+			end
+			local cx = (xr[1] + xr[2]) / 2
+			Kit.lamp(f, Vector3.new(cx, LAND + 0.6, zr[1] + 2), 15, Vector3.new(0, 0, -1))
+			Kit.lamp(f, Vector3.new(xr[1] + 2, LAND + 0.6, (zr[1] + zr[2]) / 2), 15, Vector3.new(-1, 0, 0))
+		end
+	end
+	-- zebra crossings around Downtown
+	for _, x in ipairs({ -560, -400 }) do
+		for _, z in ipairs({ -140, 280 }) do
+			crosswalk(f, x, z - 22, true)
+			crosswalk(f, x, z + 22, true)
+			crosswalk(f, x - 22, z, false)
+			crosswalk(f, x + 22, z, false)
+		end
+	end
+	-- highway lane dashes
+	for x = -140, 1770, 34 do
+		for _, z in ipairs({ -16, 16 }) do
+			Kit.box(f, Vector3.new(14, 0.05, 0.6), CFrame.new(x, LAND + 0.33, z), C.line, Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		end
+	end
+	-- median planters on the highway approach to the city
+	for x = -130, 160, 58 do
+		Kit.palm(f, Vector3.new(x, LAND, 0), 15, rng)
+	end
+end
+
 local function buildCity(parent)
 	local city = Kit.folder("City", parent)
 	buildSkyTower(city)
@@ -11648,8 +12119,6 @@ local function buildCity(parent)
 	buildRealEstateOffice(city)
 
 	-- generic towers in the remaining blocks
-	local XB = { { -825, -715 }, { -685, -575 }, { -545, -415 }, { -385, -295 }, { -265, -175 } }
-	local ZB = { { -405, -295 }, { -265, -155 }, { -125, -15 }, { 15, 125 }, { 155, 265 }, { 295, 405 } }
 	local reserved = {
 		["3,3"] = true,
 		["3,4"] = true,
@@ -11686,6 +12155,7 @@ local function buildCity(parent)
 			end
 		end
 	end
+	buildStreetscape(city)
 end
 
 -- Marina ------------------------------------------------------------------------------
@@ -11712,6 +12182,7 @@ local function buildMarina(parent)
 	-- Marina Sky Tower (penthouse tower)
 	local p = Locations.PENTHOUSE_TOWER
 	local tower = Kit.model("MarinaSkyTower", m)
+	tower.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local height = Locations.PENTHOUSE_BASE_HEIGHT + Locations.PENTHOUSE_FLOOR_HEIGHT * Locations.MAX_PLOTS
 	local size = Locations.PENTHOUSE_SIZE
 	-- lower shaft (solid)
@@ -11909,17 +12380,78 @@ end
 -- Desert decoration ----------------------------------------------------------------------------
 local function buildDesert(parent)
 	local m = Kit.folder("Desert", parent)
-	-- rock outcrops
-	for _ = 1, 30 do
+	-- rock outcrops (clusters) and dry desert shrubs
+	local rockColors = { Color3.fromRGB(176, 136, 98), Color3.fromRGB(160, 118, 84), Color3.fromRGB(190, 152, 110) }
+	for _ = 1, 34 do
 		local x = rng:NextNumber(150, 1750)
 		local z = rng:NextNumber(-1150, 1150)
-		local inPlotRow = math.abs(math.abs(z) - 300) < 170 and x > 230 and x < 1650
-		local nearRoad = math.abs(z) < 60
+		local inPlotRow = math.abs(math.abs(z) - 300) < 175 and x > 230 and x < 1650
+		local nearRoad = math.abs(z) < 80
 		if not inPlotRow and not nearRoad and not (z > 560 and x < 950) then
-			local s = rng:NextNumber(6, 18)
-			Kit.box(m, Vector3.new(s, s * 0.7, s * 1.2), CFrame.new(x, LAND + s * 0.2, z) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), Color3.fromRGB(180, 140, 100), Enum.Material.Sandstone)
+			local cluster = Kit.model("Rocks", m)
+			for k = 1, rng:NextInteger(2, 4) do
+				local sz = rng:NextNumber(4, 14) / k
+				Kit.box(cluster, Vector3.new(sz * 1.3, sz * 0.8, sz), CFrame.new(x + rng:NextNumber(-8, 8), LAND + sz * 0.25, z + rng:NextNumber(-8, 8))
+					* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), rockColors[rng:NextInteger(1, 3)], Enum.Material.Sandstone)
+			end
+			for _ = 1, 3 do
+				Kit.ball(cluster, rng:NextNumber(2, 3.5), CFrame.new(x + rng:NextNumber(-14, 14), LAND + 0.6, z + rng:NextNumber(-14, 14)), Color3.fromRGB(122, 118, 70), Enum.Material.Grass, {
+					CanCollide = false,
+					CanQuery = false,
+				})
+			end
 		end
 	end
+	-- oil pipeline rack running along the highway to the city
+	local steel = Color3.fromRGB(120, 120, 128)
+	for x = 190, 1730, 44 do
+		local nearPlotRoad = false
+		for col = 0, 3 do
+			if math.abs(x - (400 + col * 360)) < 22 then
+				nearPlotRoad = true
+			end
+		end
+		if not nearPlotRoad then
+			Kit.box(m, Vector3.new(1.2, 14, 1.2), CFrame.new(x, LAND + 7, -58), C.darkConcrete, Enum.Material.Metal)
+			Kit.box(m, Vector3.new(1.2, 1, 9), CFrame.new(x, LAND + 14, -58), C.darkConcrete, Enum.Material.Metal)
+		end
+	end
+	for _, dz in ipairs({ -2.5, 2.5 }) do
+		Kit.cyl(m, 1540, 3, CFrame.new(960, LAND + 15.6, -58 + dz), steel, Enum.Material.Metal, { Reflectance = 0.15 })
+	end
+	-- power pylons along the south side of the highway
+	local pylons = {}
+	for _, x in ipairs({ 200, 580, 940, 1300, 1660 }) do -- between plot access roads
+		local p = Kit.model("Pylon", m)
+		for _, dx in ipairs({ -3, 3 }) do
+			for _, dz in ipairs({ -3, 3 }) do
+				Kit.box(p, Vector3.new(0.6, 44, 0.6), CFrame.new(x + dx * 0.5, LAND + 22, 70 + dz * 0.5) * CFrame.Angles(dz * -0.04, 0, dx * 0.04), C.darkConcrete, Enum.Material.Metal)
+			end
+		end
+		for _, y in ipairs({ 30, 40 }) do
+			Kit.box(p, Vector3.new(0.6, 0.6, 16), CFrame.new(x, LAND + y, 70), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		end
+		table.insert(pylons, x)
+	end
+	for k = 1, #pylons - 1 do
+		local a, b = pylons[k], pylons[k + 1]
+		for _, off in ipairs({ { -7, 30 }, { 7, 30 }, { 0, 40 } }) do
+			Kit.box(m, Vector3.new(b - a, 0.2, 0.2), CFrame.new((a + b) / 2, LAND + off[2] - 1.5, 70 + off[1]), Color3.fromRGB(30, 30, 30), Enum.Material.SmoothPlastic, {
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+	end
+	-- oil field welcome arch on the highway
+	local arch = Kit.model("OilFieldsArch", m)
+	for _, z in ipairs({ -36, 36 }) do
+		Kit.box(arch, Vector3.new(4, 26, 4), CFrame.new(300, LAND + 13, z), Color3.fromRGB(40, 36, 30), Enum.Material.Metal)
+	end
+	local board = Kit.box(arch, Vector3.new(3, 8, 78), CFrame.new(300, LAND + 28, 0), Color3.fromRGB(18, 16, 14), Enum.Material.SmoothPlastic)
+	Kit.sign(board, Enum.NormalId.Left, "🛢️ DESERT OIL FIELDS", { pps = 8, color = C.gold })
+	Kit.sign(board, Enum.NormalId.Right, "DOWNTOWN DUBAI ➜", { pps = 8, color = C.gold })
+	nightGlow(Kit.box(arch, Vector3.new(3.2, 0.6, 78), CFrame.new(300, LAND + 23.8, 0), C.gold, Enum.Material.Neon, { CanCollide = false }))
 	-- giant billboard by the highway
 	local bb = Kit.model("Billboard", m)
 	Kit.box(bb, Vector3.new(2, 30, 2), CFrame.new(1000, LAND + 15, -60), C.darkConcrete, Enum.Material.Metal)
@@ -11948,6 +12480,12 @@ local function setupLighting()
 	rays.Intensity = 0.06
 	rays.Spread = 0.6
 	rays.Parent = Lighting
+
+	local clouds = Instance.new("Clouds")
+	clouds.Cover = 0.34
+	clouds.Density = 0.45
+	clouds.Color = Color3.fromRGB(255, 246, 236)
+	clouds.Parent = Workspace.Terrain
 
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "Grade"
@@ -11982,32 +12520,32 @@ return WorldBuilder
       </Item>
     </Item>
   </Item>
-  <Item class="SoundService" referent="57">
+  <Item class="SoundService" referent="58">
     <Properties>
       <string name="Name">SoundService</string>
       <bool name="RespectFilteringEnabled">true</bool>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="58">
+  <Item class="StarterPlayer" referent="59">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <float name="CameraMaxZoomDistance">400</float>
       <float name="CharacterWalkSpeed">20</float>
       <bool name="LoadCharacterAppearance">true</bool>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="59">
+    <Item class="StarterPlayerScripts" referent="60">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="60">
+      <Item class="Folder" referent="61">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="Folder" referent="61">
+        <Item class="Folder" referent="62">
           <Properties>
             <string name="Name">Controllers</string>
           </Properties>
-          <Item class="ModuleScript" referent="62">
+          <Item class="ModuleScript" referent="63">
             <Properties>
               <string name="Name">AmbientLife</string>
               <string name="Source"><![CDATA[-- Client-side ambient life: road traffic, an airliner landing and taking off,
@@ -12306,7 +12844,7 @@ return AmbientLife
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="63">
+          <Item class="ModuleScript" referent="64">
             <Properties>
               <string name="Name">ChatTags</string>
               <string name="Source"><![CDATA[-- Adds rank (and company) tags in front of chat messages.
@@ -12344,7 +12882,7 @@ return ChatTags
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="64">
+          <Item class="ModuleScript" referent="65">
             <Properties>
               <string name="Name">Effects</string>
               <string name="Source"><![CDATA[-- Client-side visual & audio effects: pumpjack and rotor animation,
@@ -12723,16 +13261,16 @@ function Effects.init()
 
 	Remotes.event("Effect").OnClientEvent:Connect(onEffect)
 
-	task.spawn(function()
-		local world = Workspace:WaitForChild("World", 30)
-		if world then
-			for _, d in ipairs(world:GetDescendants()) do
-				if d:IsA("BasePart") and d.Name == "FountainJet" then
-					table.insert(fountainJets, { part = d, base = d.Position - Vector3.new(0, d.Size.X / 2, 0) })
-				end
-			end
+	-- fountain jets stream in and out; track them by tag
+	local function addJet(d)
+		if d:IsA("BasePart") then
+			table.insert(fountainJets, { part = d, base = d.Position - Vector3.new(0, d.Size.X / 2, 0) })
 		end
-	end)
+	end
+	for _, d in ipairs(CollectionService:GetTagged("FountainJet")) do
+		addJet(d)
+	end
+	CollectionService:GetInstanceAddedSignal("FountainJet"):Connect(addJet)
 
 	RunService.RenderStepped:Connect(function()
 		animate()
@@ -12757,7 +13295,7 @@ return Effects
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="65">
+          <Item class="ModuleScript" referent="66">
             <Properties>
               <string name="Name">Graphics</string>
               <string name="Source"><![CDATA[-- Graphics quality (Low / Medium / High / Ultra), time-of-day lighting
@@ -13161,6 +13699,17 @@ end
 
 function Graphics.init()
 	Graphics.apply()
+	-- parts that stream in later pick up the current day/night look
+	for _, tag in ipairs({ "WindowBand", "NightGlow" }) do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+			lastNight = nil
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal("QualityParticle"):Connect(function(emitter)
+		local base = emitter:GetAttribute("BaseRate") or emitter.Rate
+		emitter:SetAttribute("BaseRate", base)
+		emitter.Rate = base * Graphics.config().particleMult
+	end)
 	State.Changed:Connect(function()
 		if not preferenceOverride then
 			Graphics.apply()
@@ -13191,7 +13740,7 @@ return Graphics
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="66">
+          <Item class="ModuleScript" referent="67">
             <Properties>
               <string name="Name">Guide</string>
               <string name="Source"><![CDATA[-- Step-by-step objective guide for new tycoons with a beam pointing to the
@@ -13351,7 +13900,7 @@ return Guide
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="67">
+          <Item class="ModuleScript" referent="68">
             <Properties>
               <string name="Name">VehicleController</string>
               <string name="Source"><![CDATA[-- Arcade vehicle physics for the local driver. The server hands network
@@ -13667,8 +14216,208 @@ return VehicleController
 ]]></string>
             </Properties>
           </Item>
+          <Item class="ModuleScript" referent="69">
+            <Properties>
+              <string name="Name">VehicleFX</string>
+              <string name="Source"><![CDATA[-- Client-side vehicle detail for nearby vehicles: spinning & steering wheels
+-- with raycast suspension, brake lights, turn indicators, opening doors and
+-- engine sounds. Only the closest vehicles are animated (quality-scaled).
+
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Audio = require(Shared.Config.Audio)
+
+local Graphics = require(script.Parent.Graphics)
+local State = require(script.Parent.Parent.State)
+
+local VehicleFX = {}
+
+local MAX_ANIMATED = 10
+local AMBER_ON = Color3.fromRGB(255, 170, 40)
+local AMBER_OFF = Color3.fromRGB(80, 50, 10)
+local BRAKE_ON = Color3.fromRGB(255, 40, 40)
+local BRAKE_OFF = Color3.fromRGB(150, 10, 10)
+
+local cache = {} -- [Model] = state
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function stateFor(model: Model)
+	local st = cache[model]
+	if st then
+		return st
+	end
+	st = { wheels = {}, doors = {}, tails = {}, left = {}, right = {}, spin = 0, door = 0, lastSpeed = 0 }
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") and d.Name == "Joint" and d.Part1 then
+			local p = d.Part1
+			if p:GetAttribute("Joint") == "wheel" then
+				table.insert(st.wheels, { joint = d, front = p:GetAttribute("Front") == true, radius = p.Size.Y / 2 })
+			elseif p:GetAttribute("Joint") == "door" then
+				table.insert(st.doors, { joint = d, side = p:GetAttribute("Side") or 1 })
+			end
+		elseif d:IsA("BasePart") then
+			if d.Name == "TailLight" then
+				table.insert(st.tails, d)
+			elseif d.Name == "IndicatorL" then
+				table.insert(st.left, d)
+			elseif d.Name == "IndicatorR" then
+				table.insert(st.right, d)
+			end
+		end
+	end
+	local root = model.PrimaryPart
+	local class = model:GetAttribute("Class")
+	local def = Audio.Engine[class or "car"]
+	if root and def then
+		local sound = Instance.new("Sound")
+		sound.Name = "EngineFX"
+		sound.SoundId = def.id
+		sound.Looped = true
+		sound.Volume = 0
+		sound.RollOffMinDistance = 12
+		sound.RollOffMaxDistance = Audio.HEAR_DISTANCE
+		sound.Parent = root
+		st.sound = sound
+		st.soundDef = def
+	end
+	cache[model] = st
+	return st
+end
+
+local function release(model: Model)
+	local st = cache[model]
+	if st and st.sound then
+		st.sound:Destroy()
+	end
+	cache[model] = nil
+end
+
+local function animate(model: Model, st, dt: number, t: number)
+	local root = model.PrimaryPart
+	local seat = model:FindFirstChild("DriveSeat") :: VehicleSeat?
+	if not root then
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local forward = root.CFrame.LookVector
+	local speed = velocity:Dot(forward)
+	local steer = seat and seat.SteerFloat or 0
+	local throttle = seat and seat.ThrottleFloat or 0
+	local occupied = seat and seat.Occupant ~= nil
+
+	-- wheels: spin, steer and suspension
+	if #st.wheels > 0 then
+		rayParams.FilterDescendantsInstances = { model }
+		for _, w in ipairs(st.wheels) do
+			local radius = math.max(w.radius, 0.5)
+			local rest = root.CFrame * w.joint.C0
+			local hit = Workspace:Raycast(rest.Position + Vector3.new(0, 1.5, 0), Vector3.new(0, -(radius + 2.5), 0), rayParams)
+			local offset = 0
+			if hit then
+				offset = math.clamp((hit.Position.Y + radius) - rest.Position.Y, -0.45, 0.45)
+			end
+			local steerAngle = w.front and (-steer * 0.5) or 0
+			w.joint.Transform = CFrame.new(0, offset, 0) * CFrame.Angles(0, steerAngle, 0) * CFrame.Angles(-st.spin / radius, 0, 0)
+		end
+		st.spin += speed * dt
+	end
+
+	-- brake lights: braking = throttle against the direction of travel, or slowing down
+	local braking = (math.abs(speed) > 2 and math.sign(throttle) ~= 0 and math.sign(throttle) ~= math.sign(speed)) or (st.lastSpeed - math.abs(speed) > 8 * dt)
+	st.lastSpeed = math.abs(speed)
+	for _, tail in ipairs(st.tails) do
+		tail.Color = braking and BRAKE_ON or BRAKE_OFF
+	end
+
+	-- indicators blink while turning at city speeds
+	local blink = (t % 0.8) < 0.4
+	local leftOn = occupied and steer < -0.3 and math.abs(speed) < 70 and blink
+	local rightOn = occupied and steer > 0.3 and math.abs(speed) < 70 and blink
+	for _, p in ipairs(st.left) do
+		p.Color = leftOn and AMBER_ON or AMBER_OFF
+	end
+	for _, p in ipairs(st.right) do
+		p.Color = rightOn and AMBER_ON or AMBER_OFF
+	end
+
+	-- doors swing smoothly on their hinges
+	local target = model:GetAttribute("DoorsOpen") and 1 or 0
+	st.door += (target - st.door) * math.min(1, dt * 5)
+	for _, door in ipairs(st.doors) do
+		door.joint.Transform = CFrame.Angles(0, door.side * math.rad(68) * st.door, 0)
+	end
+
+	-- engine sound follows speed & throttle
+	if st.sound then
+		local def = st.soundDef
+		local maxSpeed = model:GetAttribute("Speed") or 100
+		local frac = math.clamp(math.abs(speed) / maxSpeed, 0, 1)
+		local sfx = not (State.data and State.data.settings and State.data.settings.sfx == false)
+		if occupied and sfx then
+			if not st.sound.IsPlaying then
+				st.sound:Play()
+			end
+			st.sound.PlaybackSpeed = def.basePitch + (def.maxPitch - def.basePitch) * (frac * 0.8 + math.abs(throttle) * 0.2)
+			st.sound.Volume = def.volume * (0.4 + 0.6 * math.max(frac, math.abs(throttle)))
+		elseif st.sound.IsPlaying then
+			st.sound:Stop()
+		end
+	end
+end
+
+local function step(dt: number)
+	local folder = Workspace:FindFirstChild("Vehicles")
+	local camera = Workspace.CurrentCamera
+	if not folder or not camera then
+		return
+	end
+	local camPos = camera.CFrame.Position
+	local range = Graphics.config().vehicleDetailDistance
+	local nearby = {}
+	for _, model in ipairs(folder:GetChildren()) do
+		if model:IsA("Model") and model.PrimaryPart then
+			local dist = (model.PrimaryPart.Position - camPos).Magnitude
+			if dist < range then
+				table.insert(nearby, { model = model, dist = dist })
+			end
+		end
+	end
+	table.sort(nearby, function(a, b)
+		return a.dist < b.dist
+	end)
+	local active = {}
+	local t = os.clock()
+	for i = 1, math.min(MAX_ANIMATED, #nearby) do
+		local model = nearby[i].model
+		active[model] = true
+		animate(model, stateFor(model), dt, t)
+	end
+	for model in pairs(cache) do
+		if not active[model] or not model.Parent then
+			release(model)
+		end
+	end
+end
+
+function VehicleFX.init()
+	RunService.RenderStepped:Connect(function(dt)
+		local ok, err = pcall(step, dt)
+		if not ok then
+			warn("[VehicleFX]", err)
+		end
+	end)
+end
+
+return VehicleFX
+]]></string>
+            </Properties>
+          </Item>
         </Item>
-        <Item class="LocalScript" referent="68">
+        <Item class="LocalScript" referent="70">
           <Properties>
             <string name="Name">Main</string>
             <string name="Source"><![CDATA[-- DUBAI SHEIKH TYCOON - client bootstrap.
@@ -13687,6 +14436,7 @@ local Effects = require(Client.Controllers.Effects)
 local Guide = require(Client.Controllers.Guide)
 local Graphics = require(Client.Controllers.Graphics)
 local AmbientLife = require(Client.Controllers.AmbientLife)
+local VehicleFX = require(Client.Controllers.VehicleFX)
 local ChatTags = require(Client.Controllers.ChatTags)
 
 State.init()
@@ -13709,6 +14459,7 @@ VehicleController.init()
 Effects.init()
 Guide.init()
 AmbientLife.init()
+VehicleFX.init()
 pcall(ChatTags.init)
 
 -- World prompts that open menus (shops, exchange, HQ ...)
@@ -13727,7 +14478,7 @@ print("[DubaiSheikhTycoon] Client ready")
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="69">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">State</string>
             <string name="Source"><![CDATA[-- Client-side store for the latest player snapshot and global state, plus a
@@ -13812,11 +14563,11 @@ return State
 ]]></string>
           </Properties>
         </Item>
-        <Item class="Folder" referent="70">
+        <Item class="Folder" referent="72">
           <Properties>
             <string name="Name">UI</string>
           </Properties>
-          <Item class="ModuleScript" referent="71">
+          <Item class="ModuleScript" referent="73">
             <Properties>
               <string name="Name">ClickButton</string>
               <string name="Source"><![CDATA[-- The big EXTRACT OIL button: every click is sent to the server, which
@@ -14054,7 +14805,7 @@ return ClickButton
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="72">
+          <Item class="ModuleScript" referent="74">
             <Properties>
               <string name="Name">HUD</string>
               <string name="Source"><![CDATA[-- Always-on HUD: cash & rank, oil price ticker, storage gauge, menu grid,
@@ -14552,7 +15303,7 @@ return HUD
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="73">
+          <Item class="ModuleScript" referent="75">
             <Properties>
               <string name="Name">Kit</string>
               <string name="Source"><![CDATA[-- UI building blocks used by the HUD and every panel.
@@ -14951,11 +15702,11 @@ return Kit
 ]]></string>
             </Properties>
           </Item>
-          <Item class="Folder" referent="74">
+          <Item class="Folder" referent="76">
             <Properties>
               <string name="Name">Panels</string>
             </Properties>
-            <Item class="ModuleScript" referent="75">
+            <Item class="ModuleScript" referent="77">
               <Properties>
                 <string name="Name">Assets</string>
                 <string name="Source"><![CDATA[-- My Garage & Estates: spawn owned vehicles, paint them, sell them, and
@@ -15227,7 +15978,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="76">
+            <Item class="ModuleScript" referent="78">
               <Properties>
                 <string name="Name">Business</string>
                 <string name="Source"><![CDATA[-- Business Empire panel: buy and upgrade businesses.
@@ -15364,7 +16115,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="77">
+            <Item class="ModuleScript" referent="79">
               <Properties>
                 <string name="Name">Clicker</string>
                 <string name="Source"><![CDATA[-- Oil Rush panel: click power upgrades, automatic extractors, money
@@ -15633,7 +16384,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="78">
+            <Item class="ModuleScript" referent="80">
               <Properties>
                 <string name="Name">Dashboard</string>
                 <string name="Source"><![CDATA[-- Empire Dashboard: one screen with net worth, income mix, oil production
@@ -15779,7 +16530,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="79">
+            <Item class="ModuleScript" referent="81">
               <Properties>
                 <string name="Name">Goals</string>
                 <string name="Source"><![CDATA[-- Goals panel: daily login rewards, daily missions, rank ladder, live
@@ -16010,7 +16761,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="80">
+            <Item class="ModuleScript" referent="82">
               <Properties>
                 <string name="Name">Leaderboard</string>
                 <string name="Source"><![CDATA[-- Richest players: global (all servers) and this server.
@@ -16099,7 +16850,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="81">
+            <Item class="ModuleScript" referent="83">
               <Properties>
                 <string name="Name">Market</string>
                 <string name="Source"><![CDATA[-- Market panel: live oil prices & chart, selling, contracts and finances.
@@ -16485,7 +17236,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="82">
+            <Item class="ModuleScript" referent="84">
               <Properties>
                 <string name="Name">Oil</string>
                 <string name="Source"><![CDATA[-- Oil Empire panel: oil fields, facilities, fleet, technology and staff.
@@ -16922,7 +17673,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="83">
+            <Item class="ModuleScript" referent="85">
               <Properties>
                 <string name="Name">Settings</string>
                 <string name="Source"><![CDATA[-- Settings: graphics quality, sound, spawn point and controls.
@@ -17029,7 +17780,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="84">
+            <Item class="ModuleScript" referent="86">
               <Properties>
                 <string name="Name">Shop</string>
                 <string name="Source"><![CDATA[-- Luxury Shop: cars, helicopters, jets, yachts, properties, services,
@@ -17274,7 +18025,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="85">
+            <Item class="ModuleScript" referent="87">
               <Properties>
                 <string name="Name">Social</string>
                 <string name="Source"><![CDATA[-- Social panel: players in the server (visit / partner / trade / invite),
@@ -17819,7 +18570,7 @@ return {
 ]]></string>
               </Properties>
             </Item>
-            <Item class="ModuleScript" referent="86">
+            <Item class="ModuleScript" referent="88">
               <Properties>
                 <string name="Name">Travel</string>
                 <string name="Source"><![CDATA[-- Fast travel around Dubai.
@@ -17916,7 +18667,7 @@ return {
               </Properties>
             </Item>
           </Item>
-          <Item class="ModuleScript" referent="87">
+          <Item class="ModuleScript" referent="89">
             <Properties>
               <string name="Name">Requests</string>
               <string name="Source"><![CDATA[-- Incoming requests (partnerships, trades, company invites) and the
@@ -18085,7 +18836,7 @@ return Requests
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="88">
+          <Item class="ModuleScript" referent="90">
             <Properties>
               <string name="Name">Scale</string>
               <string name="Source"><![CDATA[-- Computes a UI scale factor from the screen size so the interface fits
@@ -18148,7 +18899,7 @@ return Scale
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="89">
+          <Item class="ModuleScript" referent="91">
             <Properties>
               <string name="Name">Theme</string>
               <string name="Source"><![CDATA[-- Visual theme: black lacquer with Dubai gold accents.
@@ -18206,7 +18957,7 @@ return Theme
 ]]></string>
             </Properties>
           </Item>
-          <Item class="ModuleScript" referent="90">
+          <Item class="ModuleScript" referent="92">
             <Properties>
               <string name="Name">Window</string>
               <string name="Source"><![CDATA[-- Modal window manager: one panel open at a time, with tabs. Panels are
@@ -18473,18 +19224,20 @@ return Window
       </Item>
     </Item>
   </Item>
-  <Item class="TextChatService" referent="91">
+  <Item class="TextChatService" referent="93">
     <Properties>
       <string name="Name">TextChatService</string>
     </Properties>
   </Item>
-  <Item class="Workspace" referent="92">
+  <Item class="Workspace" referent="94">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="FallenPartsDestroyHeight">-400</float>
       <float name="Gravity">196.2</float>
       <bool name="NeedsPivotMigration">false</bool>
-      <bool name="StreamingEnabled">false</bool>
+      <bool name="StreamingEnabled">true</bool>
+      <int name="StreamingMinRadius">320</int>
+      <int name="StreamingTargetRadius">1024</int>
     </Properties>
   </Item>
 </roblox>

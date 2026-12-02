@@ -1,5 +1,7 @@
 -- Helpers for building models out of parts from code.
 
+local CollectionService = game:GetService("CollectionService")
+
 local ModelKit = {}
 
 local DEFAULTS = {
@@ -174,41 +176,111 @@ function ModelKit.light(part: BasePart, color: Color3, range: number, brightness
 	return l
 end
 
--- Simple date palm
+-- Date palm: tapered, slightly curved trunk, drooping two-part fronds and
+-- a coconut cluster.
 function ModelKit.palm(parent, base: Vector3, height: number, rng: Random?)
 	local r = rng or Random.new()
 	local m = ModelKit.model("Palm", parent)
-	local trunkColor = Color3.fromRGB(120, 90, 60)
-	local lean = CFrame.Angles(r:NextNumber(-0.08, 0.08), 0, r:NextNumber(-0.08, 0.08))
-	local trunkCF = CFrame.new(base) * lean * CFrame.new(0, height / 2, 0)
-	ModelKit.vcyl(m, height, 2.2, trunkCF, trunkColor, Enum.Material.Wood, { CanCollide = true })
-	local top = (trunkCF * CFrame.new(0, height / 2, 0)).Position
-	local leafColor = Color3.fromRGB(60, 140, 60)
-	for i = 1, 7 do
-		local angle = (i / 7) * math.pi * 2 + r:NextNumber(-0.2, 0.2)
-		local cf = CFrame.new(top)
-			* CFrame.Angles(0, angle, 0)
-			* CFrame.Angles(math.rad(-25), 0, 0)
-			* CFrame.new(0, 0, -6)
-		ModelKit.box(m, Vector3.new(2.4, 0.4, 12), cf, leafColor, Enum.Material.Grass, { CanCollide = false })
+	local trunkColor = Color3.fromRGB(126, 96, 64)
+	local lean = r:NextNumber(-0.12, 0.12)
+	local yaw = r:NextNumber(0, math.pi * 2)
+	local segments = 3
+	local pos = base
+	local dir = (CFrame.Angles(0, yaw, 0) * CFrame.Angles(lean, 0, 0)).UpVector
+	for i = 1, segments do
+		local len = height / segments
+		local center = pos + dir * (len / 2)
+		local d = 2.6 - i * 0.35
+		ModelKit.part(m, {
+			shape = "Cylinder",
+			Size = Vector3.new(len + 0.3, d, d),
+			CFrame = CFrame.lookAt(center, center + dir) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = trunkColor:Lerp(Color3.fromRGB(150, 118, 80), i / segments),
+			Material = Enum.Material.Wood,
+			CanCollide = i == 1,
+			CanQuery = i == 1,
+		})
+		pos += dir * len
+		dir = (dir + CFrame.Angles(0, yaw, 0).LookVector * lean * 0.4).Unit
 	end
-	ModelKit.ball(m, 2.6, CFrame.new(top), Color3.fromRGB(90, 70, 40), Enum.Material.Wood, { CanCollide = false })
+	local top = pos
+	local leafA = Color3.fromRGB(58, 132, 58)
+	local leafB = Color3.fromRGB(86, 160, 70)
+	for i = 1, 8 do
+		local angle = (i / 8) * math.pi * 2 + r:NextNumber(-0.25, 0.25)
+		local frondYaw = CFrame.new(top) * CFrame.Angles(0, angle, 0)
+		local inner = frondYaw * CFrame.Angles(math.rad(18), 0, 0) * CFrame.new(0, 0, -3.5)
+		ModelKit.box(m, Vector3.new(2.6, 0.25, 7), inner, leafA, Enum.Material.Grass, { CanCollide = false, CanQuery = false })
+		local outer = frondYaw * CFrame.new(0, 1.1, -6.6) * CFrame.Angles(math.rad(-28), 0, 0) * CFrame.new(0, 0, -3)
+		ModelKit.box(m, Vector3.new(2, 0.2, 6), outer, leafB, Enum.Material.Grass, { CanCollide = false, CanQuery = false })
+	end
+	for i = 1, 3 do
+		local a = i * 2.1
+		ModelKit.ball(m, 1, CFrame.new(top + Vector3.new(math.cos(a) * 0.8, -0.8, math.sin(a) * 0.8)), Color3.fromRGB(90, 66, 34), Enum.Material.Wood, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	ModelKit.ball(m, 2.2, CFrame.new(top), Color3.fromRGB(96, 74, 44), Enum.Material.Wood, { CanCollide = false, CanQuery = false })
 	return m
 end
 
--- Street lamp; returns the lamp head part
+-- Street lamp (lights are switched on at night by the client); returns the head
 function ModelKit.lamp(parent, base: Vector3, height: number, facing: Vector3?)
 	local m = ModelKit.model("Lamp", parent)
-	local poleColor = Color3.fromRGB(60, 60, 65)
-	ModelKit.vcyl(m, height, 0.8, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
+	local poleColor = Color3.fromRGB(52, 52, 58)
+	ModelKit.vcyl(m, 1, 1.6, CFrame.new(base + Vector3.new(0, 0.5, 0)), poleColor, Enum.Material.Metal)
+	ModelKit.vcyl(m, height, 0.7, CFrame.new(base + Vector3.new(0, height / 2, 0)), poleColor, Enum.Material.Metal)
 	local dir = facing or Vector3.new(1, 0, 0)
-	local headPos = base + Vector3.new(0, height, 0) + dir * 3
-	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.5
-	ModelKit.box(m, Vector3.new(0.6, 0.6, 3), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
-	local head = ModelKit.box(m, Vector3.new(2.2, 0.6, 2.2), CFrame.new(headPos), Color3.fromRGB(255, 236, 190), Enum.Material.Neon, { CanCollide = false })
+	local headPos = base + Vector3.new(0, height, 0) + dir * 3.2
+	local armCenter = base + Vector3.new(0, height, 0) + dir * 1.6
+	ModelKit.box(m, Vector3.new(0.5, 0.5, 3.4), CFrame.lookAt(armCenter, armCenter + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
+	ModelKit.box(m, Vector3.new(2.6, 0.5, 1.6), CFrame.lookAt(headPos, headPos + dir), poleColor, Enum.Material.Metal, { CanCollide = false })
+	local head = ModelKit.box(m, Vector3.new(2.2, 0.2, 1.2), CFrame.lookAt(headPos - Vector3.new(0, 0.32, 0), headPos - Vector3.new(0, 0.32, 0) + dir), Color3.fromRGB(255, 236, 196), Enum.Material.SmoothPlastic, {
+		CanCollide = false,
+		CanQuery = false,
+	})
 	head.Name = "LampHead"
-	ModelKit.light(head, Color3.fromRGB(255, 220, 170), 40, 1.2)
+	local light = ModelKit.light(head, Color3.fromRGB(255, 214, 160), 46, 1.4)
+	light.Enabled = false
+	CollectionService:AddTag(head, "StreetLight")
 	return head
+end
+
+-- Trimmed hedge
+function ModelKit.hedge(parent, cf: CFrame, size: Vector3)
+	return ModelKit.box(parent, size, cf * CFrame.new(0, size.Y / 2, 0), Color3.fromRGB(54, 110, 52), Enum.Material.Grass, {})
+end
+
+-- Raised flower bed with colourful blooms
+function ModelKit.flowerBed(parent, cf: CFrame, w: number, d: number, rng: Random?)
+	local r = rng or Random.new()
+	local m = ModelKit.model("FlowerBed", parent)
+	ModelKit.box(m, Vector3.new(w, 1, d), cf * CFrame.new(0, 0.5, 0), Color3.fromRGB(225, 215, 195), Enum.Material.Limestone)
+	ModelKit.box(m, Vector3.new(w - 0.8, 0.3, d - 0.8), cf * CFrame.new(0, 1.05, 0), Color3.fromRGB(70, 52, 36), Enum.Material.Ground, { CanCollide = false })
+	local colors = { Color3.fromRGB(230, 60, 110), Color3.fromRGB(255, 200, 60), Color3.fromRGB(250, 250, 250), Color3.fromRGB(170, 70, 220) }
+	local n = math.clamp(math.floor(w * d / 6), 3, 12)
+	for _ = 1, n do
+		local x = r:NextNumber(-w / 2 + 0.8, w / 2 - 0.8)
+		local z = r:NextNumber(-d / 2 + 0.8, d / 2 - 0.8)
+		ModelKit.ball(m, r:NextNumber(0.8, 1.3), cf * CFrame.new(x, 1.5, z), colors[r:NextInteger(1, #colors)], Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	return m
+end
+
+function ModelKit.bench(parent, cf: CFrame)
+	local m = ModelKit.model("Bench", parent)
+	local wood = Color3.fromRGB(150, 105, 65)
+	local metal = Color3.fromRGB(45, 45, 50)
+	ModelKit.box(m, Vector3.new(6, 0.3, 1.8), cf * CFrame.new(0, 1.8, 0), wood, Enum.Material.WoodPlanks)
+	ModelKit.box(m, Vector3.new(6, 1.4, 0.3), cf * CFrame.new(0, 2.7, 0.8), wood, Enum.Material.WoodPlanks, { CanCollide = false })
+	for _, x in ipairs({ -2.6, 2.6 }) do
+		ModelKit.box(m, Vector3.new(0.3, 1.8, 1.8), cf * CFrame.new(x, 0.9, 0), metal, Enum.Material.Metal)
+	end
+	return m
 end
 
 -- Welds every BasePart in `model` to `root` (for unanchored assemblies)

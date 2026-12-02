@@ -2,6 +2,7 @@
 -- Sky Tower, Dubai Marina, the Palm islands, World islands, the port, the
 -- airport, desert highways and city landmarks.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local PhysicsService = game:GetService("PhysicsService")
@@ -297,62 +298,117 @@ end
 -- Buildings ---------------------------------------------------------------------------
 local GLASS = { C.glassBlue, C.glassTeal, C.glassSilver, C.glassGold, C.glassDark }
 
+local WINDOW_DAY = Color3.fromRGB(48, 58, 70)
+
+-- Horizontal floor band that lights up as windows at night (client-side)
+local function windowBand(m, size: Vector3, cf: CFrame, round: boolean?)
+	local band
+	if round then
+		band = Kit.vcyl(m, size.Y, size.X, cf, WINDOW_DAY, Enum.Material.Glass, { CanCollide = false, CanQuery = false })
+	else
+		band = Kit.box(m, size, cf, WINDOW_DAY, Enum.Material.Glass, { CanCollide = false, CanQuery = false })
+	end
+	band:SetAttribute("Seed", rng:NextNumber())
+	CollectionService:AddTag(band, "WindowBand")
+	return band
+end
+
+local function nightGlow(part: BasePart)
+	part.Material = Enum.Material.SmoothPlastic
+	CollectionService:AddTag(part, "NightGlow")
+	return part
+end
+
 local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?)
 	local m = Kit.model("Tower", parent)
 	local color = GLASS[rng:NextInteger(1, #GLASS)]
-	local reflect = rng:NextNumber(0.1, 0.3)
-	-- podium
-	Kit.box(m, Vector3.new(w + 10, 10, d + 10), CFrame.new(x, LAND + 5, z), C.concrete, Enum.Material.Concrete)
-	style = style or ({ "box", "stepped", "twist", "round", "box" })[rng:NextInteger(1, 5)]
-	local top = LAND + 10
+	local reflect = rng:NextNumber(0.15, 0.35)
+	local frame = ({ C.concrete, C.darkConcrete, Color3.fromRGB(230, 230, 232), C.gold })[rng:NextInteger(1, 4)]
+	-- podium with a glass lobby band and entrance canopy
+	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
+	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
+	Kit.box(m, Vector3.new(14, 0.6, 6), CFrame.new(x, LAND + 8, z - d / 2 - 8), frame, Enum.Material.Metal, { CanCollide = false })
+	style = style or ({ "box", "stepped", "twist", "round", "fins", "box" })[rng:NextInteger(1, 6)]
+	local base = LAND + 11
+	local top = base
+	local bandStep = rng:NextNumber(14, 20)
 	if style == "stepped" then
 		local segments = 3
 		for i = 1, segments do
 			local sh = h / segments
 			local scale = 1 - (i - 1) * 0.2
-			Kit.box(m, Vector3.new(w * scale, sh, d * scale), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			local sw, sd = w * scale, d * scale
+			Kit.box(m, Vector3.new(sw, sh, sd), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			for y = top + bandStep * 0.6, top + sh - 2, bandStep do
+				windowBand(m, Vector3.new(sw + 0.4, 1.4, sd + 0.4), CFrame.new(x, y, z))
+			end
+			Kit.box(m, Vector3.new(sw + 1, 1.2, sd + 1), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
 			top += sh
 		end
 	elseif style == "twist" then
-		local slabs = 10
+		local slabs = 12
 		local sh = h / slabs
 		for i = 1, slabs do
-			Kit.box(
-				m,
-				Vector3.new(w, sh, d),
-				CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 9), 0),
-				color,
-				Enum.Material.Glass,
-				{ Reflectance = reflect }
-			)
+			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 7.5), 0)
+			Kit.box(m, Vector3.new(w, sh - 1, d), cf, color, Enum.Material.Glass, { Reflectance = reflect })
+			windowBand(m, Vector3.new(w + 0.4, 1, d + 0.4), cf * CFrame.new(0, sh / 2 - 0.5, 0))
 			top += sh
 		end
 	elseif style == "round" then
-		Kit.vcyl(m, h, math.min(w, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		local dia = math.min(w, d)
+		Kit.vcyl(m, h, dia, CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(dia + 0.4, 1.4, dia + 0.4), CFrame.new(x, y, z), true)
+		end
 		top += h
 	else
 		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), CFrame.new(x, y, z))
+		end
+		if style == "fins" then
+			-- vertical aluminium fins on the facades
+			for k = -2, 2 do
+				for _, sz in ipairs({ -1, 1 }) do
+					Kit.box(m, Vector3.new(0.6, h, 1.4), CFrame.new(x + k * w / 5, top + h / 2, z + sz * (d / 2 + 0.7)), frame, Enum.Material.Metal, { CanCollide = false })
+				end
+			end
+		end
 		top += h
 	end
-	-- vertical light strips (glow at night)
+	-- corner light strips (glow at night)
 	if style ~= "round" and style ~= "twist" then
 		for _, sx in ipairs({ -1, 1 }) do
-			Kit.box(
-				m,
-				Vector3.new(0.6, h * 0.9, 0.6),
-				CFrame.new(x + sx * (w / 2 + 0.2), LAND + 10 + h * 0.47, z - d / 2 - 0.2),
-				C.warmLight,
-				Enum.Material.Neon,
-				{ CanCollide = false, Transparency = 0.2 }
-			)
+			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + 0.25), base + (top - base) * 0.48, z - d / 2 - 0.25), C.warmLight, Enum.Material.Neon, {
+				CanCollide = false,
+				CanQuery = false,
+			}))
 		end
 	end
-	-- crown
-	Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
-	if rng:NextNumber() < 0.5 then
-		Kit.vcyl(m, 30, 1, CFrame.new(x, top + 21, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
-		Kit.ball(m, 2, CFrame.new(x, top + 36, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	-- crown: every tower gets one of several rooftop designs
+	local crown = rng:NextInteger(1, 4)
+	if crown == 1 then
+		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
+		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	elseif crown == 2 then
+		-- LED crown ring
+		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
+	elseif crown == 3 then
+		-- rooftop helipad
+		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
+		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	else
+		-- stepped pyramid top
+		for k = 1, 3 do
+			local f = 1 - k * 0.22
+			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
+		end
 	end
+	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 	return m, top
 end
 
@@ -378,14 +434,17 @@ local function buildSkyTower(parent)
 					Reflectance = 0.3,
 				})
 				-- night accent fin
-				Kit.box(
+				nightGlow(Kit.box(
 					m,
 					Vector3.new(0.5, tierH * 0.9, 0.5),
 					CFrame.new(Vector3.new(base.X, y, base.Z) + dir * (length + 0.3)),
 					C.warmLight,
 					Enum.Material.Neon,
-					{ CanCollide = false, Transparency = 0.3 }
-				)
+					{ CanCollide = false, CanQuery = false }
+				))
+				for fy = -tierH / 2 + 8, tierH / 2 - 4, 12 do
+					windowBand(m, Vector3.new(24.4, 1.2, length), CFrame.lookAt(center, center + dir) * CFrame.new(0, fy, 0))
+				end
 			end
 		end
 	end
@@ -421,6 +480,7 @@ local function buildSkyTower(parent)
 	Kit.sign(lobby, Enum.NormalId.Front, "SKY DECK ▲", { pps = 8, color = Color3.fromRGB(40, 30, 10) })
 	Kit.prompt(lobby, "Ride to Sky Deck", "Sky Tower Elevator", { attributes = { Teleport = "skydeck_up" }, distance = 16 })
 	refs.skyDeckGround = CFrame.new(base.X, LAND + 4, base.Z - 68)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	return m
 end
 
@@ -435,9 +495,11 @@ local function buildDowntownPlaza(parent)
 	for i = -3, 3 do
 		local jet = Kit.vcyl(m, 14, 1.2, CFrame.new(lakeC.X + i * 14, 7, lakeC.Z), Color3.fromRGB(220, 240, 255), Enum.Material.Neon, {
 			CanCollide = false,
+			CanQuery = false,
 			Transparency = 0.4,
 		})
 		jet.Name = "FountainJet"
+		CollectionService:AddTag(jet, "FountainJet")
 	end
 	-- plaza paving
 	Kit.box(m, Vector3.new(130, 0.4, 150), CFrame.new(-480, LAND + 0.1, 180), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
@@ -445,6 +507,32 @@ local function buildDowntownPlaza(parent)
 		for z = 120, 250, 40 do
 			Kit.palm(m, Vector3.new(x, LAND, z), 18, rng)
 		end
+	end
+	-- gardens, hedges and benches around the plaza
+	for _, x in ipairs({ -515, -445 }) do
+		Kit.hedge(m, CFrame.new(x, LAND + 0.3, 175), Vector3.new(4, 2.5, 90))
+		for z = 135, 215, 40 do
+			Kit.flowerBed(m, CFrame.new(x + (x < -480 and 8 or -8), LAND + 0.3, z), 6, 10, rng)
+			Kit.bench(m, CFrame.new(x + (x < -480 and 16 or -16), LAND + 0.3, z + 18) * CFrame.Angles(0, x < -480 and math.pi / 2 or -math.pi / 2, 0))
+		end
+	end
+	-- fountain spray
+	for i = -3, 3 do
+		local nozzle = Kit.box(m, Vector3.new(1, 0.4, 1), CFrame.new(lakeC.X + i * 14, 0.2, lakeC.Z), C.concrete, Enum.Material.Metal, { CanCollide = false })
+		local spray = Instance.new("ParticleEmitter")
+		spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		spray.Color = ColorSequence.new(Color3.fromRGB(230, 245, 255))
+		spray.LightEmission = 0.4
+		spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3.5) })
+		spray.Lifetime = NumberRange.new(1.2, 1.6)
+		spray.Speed = NumberRange.new(28, 34)
+		spray.SpreadAngle = Vector2.new(6, 6)
+		spray.Acceleration = Vector3.new(0, -30, 0)
+		spray.EmissionDirection = Enum.NormalId.Top
+		spray.Rate = 26
+		spray.Parent = nozzle
+		CollectionService:AddTag(spray, "QualityParticle")
 	end
 	-- global leaderboard screen
 	local frame = Kit.box(m, Vector3.new(60, 34, 2), CFrame.new(-480, LAND + 21, 236), Color3.fromRGB(15, 15, 20), Enum.Material.SmoothPlastic)
@@ -578,6 +666,71 @@ local function buildRealEstateOffice(parent)
 	Kit.prompt(door, "Buy Property", "Palm Real Estate", { attributes = { OpenPanel = "shop", OpenTab = "properties" }, distance = 16 })
 end
 
+-- Streetscape ------------------------------------------------------------------------
+local XB = { { -825, -715 }, { -685, -575 }, { -545, -415 }, { -385, -295 }, { -265, -175 } }
+local ZB = { { -405, -295 }, { -265, -155 }, { -125, -15 }, { 15, 125 }, { 155, 265 }, { 295, 405 } }
+
+local function crosswalk(parent, x: number, z: number, alongX: boolean)
+	for k = -2, 2 do
+		local offset = k * 3.4
+		local cf = alongX and CFrame.new(x + offset, LAND + 0.33, z) or CFrame.new(x, LAND + 0.33, z + offset)
+		Kit.box(parent, alongX and Vector3.new(1.8, 0.05, 14) or Vector3.new(14, 0.05, 1.8), cf, C.line, Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+end
+
+local function buildStreetscape(parent)
+	local f = Kit.folder("Streetscape", parent)
+	local curb = Color3.fromRGB(212, 206, 194)
+	-- blocks with their own landscaping (downtown superblock, mall, car meet)
+	local skip = { ["3,3"] = true, ["3,4"] = true, ["3,5"] = true, ["4,2"] = true, ["5,2"] = true, ["4,6"] = true, ["5,6"] = true }
+	-- curbed sidewalks around every city block
+	for xi, xr in ipairs(XB) do
+		for zi, zr in ipairs(ZB) do
+			if skip[xi .. "," .. zi] then
+				continue
+			end
+			local w, d = xr[2] - xr[1], zr[2] - zr[1]
+			local cx, cz = (xr[1] + xr[2]) / 2, (zr[1] + zr[2]) / 2
+			for _, side in ipairs({ { 0, -d / 2 + 3, w, 6 }, { 0, d / 2 - 3, w, 6 }, { -w / 2 + 3, 0, 6, d - 12 }, { w / 2 - 3, 0, 6, d - 12 } }) do
+				Kit.box(f, Vector3.new(side[3], 0.6, side[4]), CFrame.new(cx + side[1], LAND + 0.3, cz + side[2]), curb, Enum.Material.Pavement)
+			end
+		end
+	end
+	-- street lights along every city street (on the sidewalk, facing the road)
+	for xi, xr in ipairs(XB) do
+		for zi, zr in ipairs(ZB) do
+			if skip[xi .. "," .. zi] then
+				continue
+			end
+			local cx = (xr[1] + xr[2]) / 2
+			Kit.lamp(f, Vector3.new(cx, LAND + 0.6, zr[1] + 2), 15, Vector3.new(0, 0, -1))
+			Kit.lamp(f, Vector3.new(xr[1] + 2, LAND + 0.6, (zr[1] + zr[2]) / 2), 15, Vector3.new(-1, 0, 0))
+		end
+	end
+	-- zebra crossings around Downtown
+	for _, x in ipairs({ -560, -400 }) do
+		for _, z in ipairs({ -140, 280 }) do
+			crosswalk(f, x, z - 22, true)
+			crosswalk(f, x, z + 22, true)
+			crosswalk(f, x - 22, z, false)
+			crosswalk(f, x + 22, z, false)
+		end
+	end
+	-- highway lane dashes
+	for x = -140, 1770, 34 do
+		for _, z in ipairs({ -16, 16 }) do
+			Kit.box(f, Vector3.new(14, 0.05, 0.6), CFrame.new(x, LAND + 0.33, z), C.line, Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		end
+	end
+	-- median planters on the highway approach to the city
+	for x = -130, 160, 58 do
+		Kit.palm(f, Vector3.new(x, LAND, 0), 15, rng)
+	end
+end
+
 local function buildCity(parent)
 	local city = Kit.folder("City", parent)
 	buildSkyTower(city)
@@ -590,8 +743,6 @@ local function buildCity(parent)
 	buildRealEstateOffice(city)
 
 	-- generic towers in the remaining blocks
-	local XB = { { -825, -715 }, { -685, -575 }, { -545, -415 }, { -385, -295 }, { -265, -175 } }
-	local ZB = { { -405, -295 }, { -265, -155 }, { -125, -15 }, { 15, 125 }, { 155, 265 }, { 295, 405 } }
 	local reserved = {
 		["3,3"] = true,
 		["3,4"] = true,
@@ -628,6 +779,7 @@ local function buildCity(parent)
 			end
 		end
 	end
+	buildStreetscape(city)
 end
 
 -- Marina ------------------------------------------------------------------------------
@@ -654,6 +806,7 @@ local function buildMarina(parent)
 	-- Marina Sky Tower (penthouse tower)
 	local p = Locations.PENTHOUSE_TOWER
 	local tower = Kit.model("MarinaSkyTower", m)
+	tower.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local height = Locations.PENTHOUSE_BASE_HEIGHT + Locations.PENTHOUSE_FLOOR_HEIGHT * Locations.MAX_PLOTS
 	local size = Locations.PENTHOUSE_SIZE
 	-- lower shaft (solid)
@@ -851,17 +1004,78 @@ end
 -- Desert decoration ----------------------------------------------------------------------------
 local function buildDesert(parent)
 	local m = Kit.folder("Desert", parent)
-	-- rock outcrops
-	for _ = 1, 30 do
+	-- rock outcrops (clusters) and dry desert shrubs
+	local rockColors = { Color3.fromRGB(176, 136, 98), Color3.fromRGB(160, 118, 84), Color3.fromRGB(190, 152, 110) }
+	for _ = 1, 34 do
 		local x = rng:NextNumber(150, 1750)
 		local z = rng:NextNumber(-1150, 1150)
-		local inPlotRow = math.abs(math.abs(z) - 300) < 170 and x > 230 and x < 1650
-		local nearRoad = math.abs(z) < 60
+		local inPlotRow = math.abs(math.abs(z) - 300) < 175 and x > 230 and x < 1650
+		local nearRoad = math.abs(z) < 80
 		if not inPlotRow and not nearRoad and not (z > 560 and x < 950) then
-			local s = rng:NextNumber(6, 18)
-			Kit.box(m, Vector3.new(s, s * 0.7, s * 1.2), CFrame.new(x, LAND + s * 0.2, z) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), Color3.fromRGB(180, 140, 100), Enum.Material.Sandstone)
+			local cluster = Kit.model("Rocks", m)
+			for k = 1, rng:NextInteger(2, 4) do
+				local sz = rng:NextNumber(4, 14) / k
+				Kit.box(cluster, Vector3.new(sz * 1.3, sz * 0.8, sz), CFrame.new(x + rng:NextNumber(-8, 8), LAND + sz * 0.25, z + rng:NextNumber(-8, 8))
+					* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)), rockColors[rng:NextInteger(1, 3)], Enum.Material.Sandstone)
+			end
+			for _ = 1, 3 do
+				Kit.ball(cluster, rng:NextNumber(2, 3.5), CFrame.new(x + rng:NextNumber(-14, 14), LAND + 0.6, z + rng:NextNumber(-14, 14)), Color3.fromRGB(122, 118, 70), Enum.Material.Grass, {
+					CanCollide = false,
+					CanQuery = false,
+				})
+			end
 		end
 	end
+	-- oil pipeline rack running along the highway to the city
+	local steel = Color3.fromRGB(120, 120, 128)
+	for x = 190, 1730, 44 do
+		local nearPlotRoad = false
+		for col = 0, 3 do
+			if math.abs(x - (400 + col * 360)) < 22 then
+				nearPlotRoad = true
+			end
+		end
+		if not nearPlotRoad then
+			Kit.box(m, Vector3.new(1.2, 14, 1.2), CFrame.new(x, LAND + 7, -58), C.darkConcrete, Enum.Material.Metal)
+			Kit.box(m, Vector3.new(1.2, 1, 9), CFrame.new(x, LAND + 14, -58), C.darkConcrete, Enum.Material.Metal)
+		end
+	end
+	for _, dz in ipairs({ -2.5, 2.5 }) do
+		Kit.cyl(m, 1540, 3, CFrame.new(960, LAND + 15.6, -58 + dz), steel, Enum.Material.Metal, { Reflectance = 0.15 })
+	end
+	-- power pylons along the south side of the highway
+	local pylons = {}
+	for _, x in ipairs({ 200, 580, 940, 1300, 1660 }) do -- between plot access roads
+		local p = Kit.model("Pylon", m)
+		for _, dx in ipairs({ -3, 3 }) do
+			for _, dz in ipairs({ -3, 3 }) do
+				Kit.box(p, Vector3.new(0.6, 44, 0.6), CFrame.new(x + dx * 0.5, LAND + 22, 70 + dz * 0.5) * CFrame.Angles(dz * -0.04, 0, dx * 0.04), C.darkConcrete, Enum.Material.Metal)
+			end
+		end
+		for _, y in ipairs({ 30, 40 }) do
+			Kit.box(p, Vector3.new(0.6, 0.6, 16), CFrame.new(x, LAND + y, 70), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		end
+		table.insert(pylons, x)
+	end
+	for k = 1, #pylons - 1 do
+		local a, b = pylons[k], pylons[k + 1]
+		for _, off in ipairs({ { -7, 30 }, { 7, 30 }, { 0, 40 } }) do
+			Kit.box(m, Vector3.new(b - a, 0.2, 0.2), CFrame.new((a + b) / 2, LAND + off[2] - 1.5, 70 + off[1]), Color3.fromRGB(30, 30, 30), Enum.Material.SmoothPlastic, {
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+	end
+	-- oil field welcome arch on the highway
+	local arch = Kit.model("OilFieldsArch", m)
+	for _, z in ipairs({ -36, 36 }) do
+		Kit.box(arch, Vector3.new(4, 26, 4), CFrame.new(300, LAND + 13, z), Color3.fromRGB(40, 36, 30), Enum.Material.Metal)
+	end
+	local board = Kit.box(arch, Vector3.new(3, 8, 78), CFrame.new(300, LAND + 28, 0), Color3.fromRGB(18, 16, 14), Enum.Material.SmoothPlastic)
+	Kit.sign(board, Enum.NormalId.Left, "🛢️ DESERT OIL FIELDS", { pps = 8, color = C.gold })
+	Kit.sign(board, Enum.NormalId.Right, "DOWNTOWN DUBAI ➜", { pps = 8, color = C.gold })
+	nightGlow(Kit.box(arch, Vector3.new(3.2, 0.6, 78), CFrame.new(300, LAND + 23.8, 0), C.gold, Enum.Material.Neon, { CanCollide = false }))
 	-- giant billboard by the highway
 	local bb = Kit.model("Billboard", m)
 	Kit.box(bb, Vector3.new(2, 30, 2), CFrame.new(1000, LAND + 15, -60), C.darkConcrete, Enum.Material.Metal)
@@ -890,6 +1104,12 @@ local function setupLighting()
 	rays.Intensity = 0.06
 	rays.Spread = 0.6
 	rays.Parent = Lighting
+
+	local clouds = Instance.new("Clouds")
+	clouds.Cover = 0.34
+	clouds.Density = 0.45
+	clouds.Color = Color3.fromRGB(255, 246, 236)
+	clouds.Parent = Workspace.Terrain
 
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "Grade"

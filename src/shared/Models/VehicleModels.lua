@@ -17,6 +17,7 @@ local RIM = Color3.fromRGB(200, 200, 205)
 local GLASS = Color3.fromRGB(30, 40, 52)
 local WHITE = Color3.fromRGB(245, 245, 245)
 local CHROME = Color3.fromRGB(220, 220, 225)
+local C_GOLD = Color3.fromRGB(212, 175, 55)
 
 local CAR_STYLES = {
 	pickup = { L = 18, W = 8, D = 3.6, bodyH = 3.0, cabinH = 3.0, cabinLen = 0.34, cabinZ = -0.12, bed = true },
@@ -61,11 +62,51 @@ local function seat(parent, isDriver: boolean, cf: CFrame, anchored: boolean)
 end
 
 -- Cars ------------------------------------------------------------------------------
-local function buildCar(m: Model, def, color: Color3, anchored: boolean)
+local LEATHER = { Color3.fromRGB(150, 30, 30), Color3.fromRGB(230, 220, 200), Color3.fromRGB(25, 25, 28), Color3.fromRGB(120, 80, 50) }
+
+-- One wheel: tyre on a joint (animated by clients), rim, spokes and caliper
+local function wheel(m, name: string, pos: Vector3, D: number, width: number, outward: number, lite: boolean)
+	local tyre = Kit.cyl(m, width, D, CFrame.new(pos), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false, Name = name })
+	tyre:SetAttribute("Joint", "wheel")
+	local function attach(part)
+		part:SetAttribute("AttachTo", name)
+		part.CanCollide = false
+		part.CanQuery = false
+		return part
+	end
+	attach(Kit.cyl(m, width + 0.1, D * 0.64, CFrame.new(pos), RIM, Enum.Material.Metal, { Reflectance = 0.45 }))
+	attach(Kit.cyl(m, width + 0.16, D * 0.16, CFrame.new(pos), Color3.fromRGB(40, 40, 44), Enum.Material.Metal))
+	if not lite then
+		for k = 0, 4 do
+			local a = k * math.pi * 2 / 5
+			attach(Kit.box(m, Vector3.new(width + 0.14, D * 0.26, 0.32), CFrame.new(pos) * CFrame.Angles(a, 0, 0) * CFrame.new(0, D * 0.15, 0), CHROME, Enum.Material.Metal, {
+				Reflectance = 0.5,
+			}))
+		end
+		-- brake caliper (does not spin, sits inside the rim)
+		Kit.box(m, Vector3.new(0.5, D * 0.28, D * 0.2), CFrame.new(pos + Vector3.new(-outward * (width / 2 - 0.25), D * 0.12, -D * 0.12)), Color3.fromRGB(200, 30, 30), Enum.Material.SmoothPlastic, {
+			CanCollide = false,
+			CanQuery = false,
+		})
+	end
+	return tyre
+end
+
+local function light(m, size: Vector3, cf: CFrame, color: Color3, tag: string?)
+	local p = Kit.box(m, size, cf, color, Enum.Material.Neon, { CanCollide = false, CanQuery = false })
+	if tag then
+		CollectionService:AddTag(p, tag)
+		p.Name = tag
+	end
+	return p
+end
+
+local function buildCar(m: Model, def, color: Color3, anchored: boolean, lite: boolean)
 	local s = CAR_STYLES[def.style] or CAR_STYLES.coupe
 	local L, W, D = s.L, s.W, s.D
 	local frontZ = -(L / 2 - D * 0.95)
 	local rearZ = L / 2 - D * 0.95
+	local trim = Color3.fromRGB(16, 16, 18)
 
 	local root = Kit.box(m, Vector3.new(W - 1.2, 1, L - 4), CFrame.new(0, D / 2 + 0.6, 0), color, nil, {
 		Transparency = 1,
@@ -79,50 +120,64 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 
 	local bottom = D * 0.38
 	local top = bottom + s.bodyH
-	paintPart(Kit.box(m, Vector3.new(W, s.bodyH, L), CFrame.new(0, (bottom + top) / 2, 0), color, nil, {
-		Reflectance = 0.12,
-		CanCollide = false,
-		Name = "Body",
-	}))
-	-- bumpers
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, -L / 2 - 0.3), BLACK, nil, { CanCollide = false })
-	Kit.box(m, Vector3.new(W - 0.4, 0.9, 0.8), CFrame.new(0, bottom + 0.4, L / 2 + 0.3), BLACK, nil, { CanCollide = false })
+	-- lower body, shoulder line and side skirts
+	paintPart(Kit.box(m, Vector3.new(W, s.bodyH * 0.62, L), CFrame.new(0, bottom + s.bodyH * 0.31, 0), color, nil, { CanCollide = false, Name = "Body" }))
+	paintPart(Kit.box(m, Vector3.new(W - 0.3, s.bodyH * 0.4, L - 0.6), CFrame.new(0, bottom + s.bodyH * 0.8, 0.1), color, nil, { CanCollide = false }))
+	for _, x in ipairs({ -W / 2 + 0.05, W / 2 - 0.05 }) do
+		Kit.box(m, Vector3.new(0.3, 0.45, L * 0.5), CFrame.new(x, bottom + 0.2, 0), trim, nil, { CanCollide = false })
+	end
+	-- wheel arches
+	for _, z in ipairs({ frontZ, rearZ }) do
+		for _, x in ipairs({ -W / 2, W / 2 }) do
+			paintPart(Kit.box(m, Vector3.new(0.6, 0.7, D * 1.15), CFrame.new(x, D * 0.98, z), color, nil, { CanCollide = false }))
+		end
+	end
+	-- bumpers, grille, diffuser
+	Kit.box(m, Vector3.new(W - 0.2, 1.1, 0.9), CFrame.new(0, bottom + 0.45, -L / 2 - 0.25), trim, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(W - 0.2, 1.1, 0.9), CFrame.new(0, bottom + 0.45, L / 2 + 0.25), trim, nil, { CanCollide = false })
+	Kit.box(m, Vector3.new(W * 0.55, s.bodyH * 0.32, 0.3), CFrame.new(0, bottom + s.bodyH * 0.42, -L / 2 - 0.1), Color3.fromRGB(10, 10, 12), Enum.Material.DiamondPlate, { CanCollide = false })
 
 	if s.nose then
-		-- sloped hood (wedge high at the back, low at the front)
 		local noseLen = L * 0.32
-		paintPart(Kit.wedge(m, Vector3.new(W - 0.2, s.bodyH * 0.55, noseLen), CFrame.new(0, top + s.bodyH * 0.275, -L / 2 + noseLen / 2 + 0.4), color, nil, {
+		paintPart(Kit.wedge(m, Vector3.new(W - 0.3, s.bodyH * 0.5, noseLen), CFrame.new(0, top + s.bodyH * 0.25, -L / 2 + noseLen / 2 + 0.4), color, nil, {
 			CanCollide = false,
-			Reflectance = 0.12,
 		}))
 	end
 	if s.twoTone then
-		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.45, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.25, L * 0.12), BLACK, nil, {
-			CanCollide = false,
-			Reflectance = 0.2,
-		})
+		Kit.box(m, Vector3.new(W + 0.05, s.bodyH * 0.42, L * 0.55), CFrame.new(0, bottom + s.bodyH * 0.22, L * 0.12), BLACK, nil, { CanCollide = false, Reflectance = 0.25 })
 	end
 	if s.lip then
 		Kit.box(m, Vector3.new(W, 0.25, 1), CFrame.new(0, top + 0.1, L / 2 - 0.5), BLACK, nil, { CanCollide = false })
 	end
 
-	-- cabin
+	-- cabin: glass greenhouse with pillars and roof
 	local cabinZ = L * (s.cabinZ or 0)
 	local cabinLen = L * (s.cabinLen or 0.4)
 	if not s.cage then
 		Kit.box(m, Vector3.new(W * 0.8, s.cabinH, cabinLen), CFrame.new(0, top + s.cabinH / 2, cabinZ), GLASS, Enum.Material.Glass, {
-			Transparency = 0.15,
-			Reflectance = 0.2,
+			Transparency = 0.55,
+			Reflectance = 0.25,
 			CanCollide = false,
+			CanQuery = false,
 		})
-		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, {
-			CanCollide = false,
-		}))
+		paintPart(Kit.box(m, Vector3.new(W * 0.82, 0.3, cabinLen * 0.92), CFrame.new(0, top + s.cabinH + 0.15, cabinZ), color, nil, { CanCollide = false }))
+		for _, x in ipairs({ -W * 0.4, W * 0.4 }) do
+			for _, z in ipairs({ cabinZ - cabinLen / 2 + 0.2, cabinZ + cabinLen / 2 - 0.2 }) do
+				paintPart(Kit.box(m, Vector3.new(0.3, s.cabinH, 0.35), CFrame.new(x, top + s.cabinH / 2, z), color, nil, { CanCollide = false }))
+			end
+		end
 		if s.nose then
 			Kit.wedge(m, Vector3.new(W * 0.8, s.cabinH, s.cabinH * 1.3), CFrame.new(0, top + s.cabinH / 2, cabinZ - cabinLen / 2 - s.cabinH * 0.65), GLASS, Enum.Material.Glass, {
-				Transparency = 0.15,
+				Transparency = 0.55,
 				CanCollide = false,
+				CanQuery = false,
 			})
+		end
+		-- mirrors
+		if not lite then
+			for _, x in ipairs({ -W / 2 - 0.5, W / 2 + 0.5 }) do
+				paintPart(Kit.box(m, Vector3.new(0.9, 0.5, 0.35), CFrame.new(x, top + 0.4, cabinZ - cabinLen / 2 + 0.4), color, nil, { CanCollide = false }))
+			end
 		end
 	else
 		-- roll cage
@@ -135,6 +190,51 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, -L * 0.12), BLACK, Enum.Material.Metal, { CanCollide = false })
 		Kit.box(m, Vector3.new(W * 0.8, 0.4, 0.4), CFrame.new(0, top + 3.4, L * 0.22), BLACK, Enum.Material.Metal, { CanCollide = false })
 	end
+
+	-- interior: seats, dashboard, steering wheel, centre console
+	local seatY = math.max(bottom + 0.9, top - 1.4)
+	if not lite then
+		local leather = LEATHER[(#def.id % #LEATHER) + 1]
+		local rows = (def.style == "limo" or def.style == "sedan" or def.style == "suv") and 2 or 1
+		for row = 1, rows do
+			local z = cabinZ + (row == 1 and 0 or cabinLen * 0.35)
+			for _, x in ipairs({ -W * 0.2, W * 0.2 }) do
+				Kit.box(m, Vector3.new(1.8, 0.5, 1.8), CFrame.new(x, seatY - 0.25, z), leather, Enum.Material.Fabric, { CanCollide = false, CanQuery = false })
+				Kit.box(m, Vector3.new(1.8, 2, 0.5), CFrame.new(x, seatY + 0.8, z + 1.05) * CFrame.Angles(math.rad(-12), 0, 0), leather, Enum.Material.Fabric, {
+					CanCollide = false,
+					CanQuery = false,
+				})
+			end
+		end
+		local dashZ = cabinZ - cabinLen / 2 - (s.cage and 0 or 0.2) + 0.8
+		Kit.box(m, Vector3.new(W * 0.74, 0.9, 1.2), CFrame.new(0, top - 0.1, dashZ), Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		Kit.box(m, Vector3.new(1.4, 0.6, 0.1), CFrame.new(-W * 0.2, top + 0.2, dashZ + 0.55), Color3.fromRGB(90, 200, 255), Enum.Material.Neon, { CanCollide = false, CanQuery = false })
+		local wheelCF = CFrame.new(-W * 0.2, top - 0.05, dashZ + 1) * CFrame.Angles(math.rad(65), 0, 0)
+		Kit.cyl(m, 0.25, 1.5, wheelCF * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(20, 20, 22), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+		Kit.cyl(m, 0.3, 0.5, wheelCF * CFrame.Angles(0, 0, math.pi / 2), C_GOLD, Enum.Material.Metal, { CanCollide = false, CanQuery = false })
+		Kit.box(m, Vector3.new(0.9, 0.6, cabinLen * 0.6), CFrame.new(0, seatY - 0.2, cabinZ + 0.2), Color3.fromRGB(26, 26, 30), Enum.Material.SmoothPlastic, { CanCollide = false, CanQuery = false })
+	end
+
+	-- doors (hinged at the front edge; opened by clients when DoorsOpen is set)
+	if not s.cage then
+		for _, side in ipairs({ -1, 1 }) do
+			local doorLen = math.min(cabinLen * 0.9, L * 0.32)
+			local dz = cabinZ + 0.3
+			local door = paintPart(Kit.box(m, Vector3.new(0.25, s.bodyH * 0.9, doorLen), CFrame.new(side * (W / 2 + 0.13), bottom + s.bodyH * 0.5, dz), color, nil, {
+				CanCollide = false,
+				CanQuery = false,
+				Name = side < 0 and "DoorL" or "DoorR",
+			}))
+			door:SetAttribute("Joint", "door")
+			door:SetAttribute("Side", side)
+			door:SetAttribute("Hinge", CFrame.new(side * (W / 2 + 0.13), bottom + s.bodyH * 0.5, dz - doorLen / 2))
+			Kit.box(m, Vector3.new(0.12, 0.25, 1), CFrame.new(side * (W / 2 + 0.3), bottom + s.bodyH * 0.7, dz + doorLen * 0.2), CHROME, Enum.Material.Metal, {
+				CanCollide = false,
+				CanQuery = false,
+			}):SetAttribute("AttachTo", door.Name)
+		end
+	end
+
 	if s.bed then
 		for _, x in ipairs({ -W / 2 + 0.3, W / 2 - 0.3 }) do
 			paintPart(Kit.box(m, Vector3.new(0.6, 1.2, L * 0.4), CFrame.new(x, top + 0.6, L * 0.27), color, nil, { CanCollide = false }))
@@ -144,7 +244,7 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		Kit.cyl(m, 1, 3.2, CFrame.new(0, top - 0.8, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), BLACK, nil, { CanCollide = false })
 	end
 	if s.grille then
-		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.1), CHROME, Enum.Material.Metal, {
+		Kit.box(m, Vector3.new(W * 0.3, s.bodyH * 0.7, 0.4), CFrame.new(0, bottom + s.bodyH * 0.45, -L / 2 - 0.15), CHROME, Enum.Material.Metal, {
 			CanCollide = false,
 			Reflectance = 0.5,
 		})
@@ -156,23 +256,47 @@ local function buildCar(m: Model, def, color: Color3, anchored: boolean)
 		end
 		paintPart(Kit.box(m, Vector3.new(W, 0.25, 1.6), CFrame.new(0, top + 1.3, L / 2 - 1.2), color, nil, { CanCollide = false }))
 	end
+	-- exhaust tips
+	for _, x in ipairs({ -W * 0.28, W * 0.28 }) do
+		Kit.cyl(m, 0.8, 0.7, CFrame.new(x, bottom + 0.35, L / 2 + 0.6) * CFrame.Angles(0, math.pi / 2, 0), CHROME, Enum.Material.Metal, { CanCollide = false, CanQuery = false })
+	end
 
 	-- wheels
-	for _, z in ipairs({ frontZ, rearZ }) do
-		for _, x in ipairs({ -W / 2 + 0.6, W / 2 - 0.6 }) do
-			Kit.cyl(m, 1.3, D, CFrame.new(x, D / 2, z), BLACK, Enum.Material.SmoothPlastic, { CanCollide = false })
-			Kit.cyl(m, 1.4, D * 0.6, CFrame.new(x, D / 2, z), RIM, Enum.Material.Metal, { CanCollide = false, Reflectance = 0.4 })
-		end
-	end
-	-- lights
-	for _, x in ipairs({ -W * 0.35, W * 0.35 }) do
-		local head = Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, -L / 2 - 0.05), Color3.fromRGB(255, 250, 230), Enum.Material.Neon, { CanCollide = false })
-		head.Name = "Headlight"
-		Kit.box(m, Vector3.new(1.4, 0.5, 0.3), CFrame.new(x, top - 0.5, L / 2 + 0.05), Color3.fromRGB(255, 30, 30), Enum.Material.Neon, { CanCollide = false })
+	local width = def.style == "suv" and 1.6 or 1.4
+	wheel(m, "WheelFL", Vector3.new(-W / 2 + 0.6, D / 2, frontZ), D, width, -1, lite)
+	wheel(m, "WheelFR", Vector3.new(W / 2 - 0.6, D / 2, frontZ), D, width, 1, lite)
+	wheel(m, "WheelRL", Vector3.new(-W / 2 + 0.6, D / 2, rearZ), D, width, -1, lite)
+	wheel(m, "WheelRR", Vector3.new(W / 2 - 0.6, D / 2, rearZ), D, width, 1, lite)
+	for _, n in ipairs({ "WheelFL", "WheelFR" }) do
+		(m:FindFirstChild(n) :: BasePart):SetAttribute("Front", true)
 	end
 
-	-- seats (left-hand drive)
-	local seatY = math.max(bottom + 0.9, top - 1.4)
+	-- lights: headlights (with real spotlights), DRLs, tail/brake lights, indicators
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * W * 0.34
+		local head = light(m, Vector3.new(1.5, 0.5, 0.3), CFrame.new(x, top - 0.55, -L / 2 - 0.05), Color3.fromRGB(255, 250, 232))
+		head.Name = "Headlight"
+		if not lite then
+			local spot = Instance.new("SpotLight")
+			spot.Face = Enum.NormalId.Front
+			spot.Angle = 55
+			spot.Range = 60
+			spot.Brightness = 3
+			spot.Color = Color3.fromRGB(255, 244, 220)
+			spot.Shadows = false
+			spot.Enabled = false
+			spot.Parent = head
+			CollectionService:AddTag(spot, "Headlight")
+		end
+		light(m, Vector3.new(1.6, 0.18, 0.2), CFrame.new(x, top - 0.18, -L / 2 + 0.05), Color3.fromRGB(220, 240, 255))
+		local tail = light(m, Vector3.new(1.6, 0.5, 0.3), CFrame.new(x, top - 0.55, L / 2 + 0.05), Color3.fromRGB(150, 10, 10), "BrakeLight")
+		tail.Name = "TailLight"
+		local tagName = side < 0 and "IndicatorL" or "IndicatorR"
+		light(m, Vector3.new(0.5, 0.35, 0.25), CFrame.new(side * (W / 2 - 0.4), top - 0.9, -L / 2 - 0.05), Color3.fromRGB(80, 50, 10), tagName)
+		light(m, Vector3.new(0.5, 0.35, 0.25), CFrame.new(side * (W / 2 - 0.4), top - 0.9, L / 2 + 0.05), Color3.fromRGB(80, 50, 10), tagName)
+	end
+
+	-- seats players sit in (left-hand drive)
 	seat(m, true, CFrame.new(-W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
 	seat(m, false, CFrame.new(W * 0.2, seatY, cabinZ + (s.cage and 0.5 or 0)), anchored)
 	if def.style == "limo" or def.style == "sedan" or def.style == "suv" then
@@ -378,7 +502,8 @@ function VehicleModels.applyPaint(model: Model, def, paintId: string?)
 end
 
 -- Builds a vehicle. anchored = true gives a static display model.
-function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean): Model
+-- detail = "lite" skips interiors and small trim (garage & distant displays).
+function VehicleModels.build(vehicleId: string, paintId: string?, anchored: boolean, detail: string?): Model
 	local def = Vehicles.ById[vehicleId]
 	assert(def, "unknown vehicle " .. tostring(vehicleId))
 	local m = Instance.new("Model")
@@ -386,7 +511,7 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	local color = def.color
 	local root
 	if def.class == "car" then
-		root = buildCar(m, def, color, anchored)
+		root = buildCar(m, def, color, anchored, detail == "lite")
 	elseif def.class == "heli" then
 		root = buildHeli(m, def, color, anchored)
 	elseif def.class == "jet" then
@@ -409,10 +534,29 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	if not anchored then
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") and d ~= root and d.Name ~= "Rotor" then
-				local w = Instance.new("WeldConstraint")
-				w.Part0 = root
-				w.Part1 = d
-				w.Parent = d
+				local joint = d:GetAttribute("Joint")
+				local attachTo = d:GetAttribute("AttachTo")
+				if joint then
+					-- wheels & doors hang on Motor6D joints so clients can animate them
+					local m6 = Instance.new("Motor6D")
+					m6.Name = "Joint"
+					m6.Part0 = root
+					m6.Part1 = d
+					if joint == "door" then
+						local hinge = d:GetAttribute("Hinge") :: CFrame
+						m6.C0 = root.CFrame:ToObjectSpace(hinge)
+						m6.C1 = d.CFrame:ToObjectSpace(hinge)
+					else
+						m6.C0 = root.CFrame:ToObjectSpace(d.CFrame)
+					end
+					m6.Parent = d
+				else
+					local target = attachTo and m:FindFirstChild(attachTo) or root
+					local w = Instance.new("WeldConstraint")
+					w.Part0 = target :: BasePart
+					w.Part1 = d
+					w.Parent = d
+				end
 			end
 		end
 		root.CustomPhysicalProperties = PhysicalProperties.new(2, 0, 0, 100, 100)
@@ -425,6 +569,7 @@ function VehicleModels.build(vehicleId: string, paintId: string?, anchored: bool
 	end
 	m:SetAttribute("VehicleId", vehicleId)
 	m:SetAttribute("Class", def.class)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return m
 end
 

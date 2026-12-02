@@ -31,6 +31,10 @@ function TravelService.teleport(player: Player, cf: CFrame)
 		end
 		task.wait(0.05)
 	end
+	-- stream the destination in first so players never land in empty space
+	pcall(function()
+		player:RequestStreamAroundAsync(cf.Position, 5)
+	end)
 	character:PivotTo(cf + Vector3.new(0, 2, 0))
 	return true
 end

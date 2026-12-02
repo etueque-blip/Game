@@ -60,7 +60,33 @@ local function buildSlot(index: number, parent: Instance)
 	}
 end
 
+-- Terrain water pools ------------------------------------------------------------------
+local function carvePools(list)
+	local terrain = Workspace.Terrain
+	for _, p in ipairs(list) do
+		local basin = p.cf * CFrame.new(0, -2, 0)
+		terrain:FillBlock(basin * CFrame.new(0, 1.5, 0), p.size + Vector3.new(0, 3, 0), Enum.Material.Air)
+		terrain:FillBlock(basin, p.size, Enum.Material.Water)
+	end
+end
+
+local function refillPools(list)
+	local terrain = Workspace.Terrain
+	for _, p in ipairs(list or {}) do
+		terrain:FillBlock(p.cf * CFrame.new(0, -2, 0), p.size + Vector3.new(2, 0, 2), Enum.Material.Sand)
+	end
+end
+
+local function takePools()
+	local list = PropertyModels.pendingPools
+	PropertyModels.pendingPools = {}
+	return list
+end
+
 local function clearSlot(slot)
+	refillPools(slot.pools and slot.pools.mansion)
+	refillPools(slot.pools and slot.pools.island)
+	slot.pools = {}
 	slot.mansion:ClearAllChildren()
 	slot.island:ClearAllChildren()
 	slot.penthouse:ClearAllChildren()
@@ -86,8 +112,14 @@ function PropertyService.refresh(profile)
 	if slot.sigs.mansion ~= mSig then
 		slot.sigs.mansion = mSig
 		slot.mansion:ClearAllChildren()
+		slot.pools = slot.pools or {}
+		refillPools(slot.pools.mansion)
+		slot.pools.mansion = nil
 		if mansion then
+			takePools()
 			PropertyModels.mansion(slot.mansion, slot.lot, mansion.tier, true)
+			slot.pools.mansion = takePools()
+			carvePools(slot.pools.mansion)
 		end
 	end
 	slot.starPrompt.Enabled = mansion ~= nil
@@ -119,7 +151,7 @@ function PropertyService.refresh(profile)
 			local _, spots = PropertyModels.garageBays(slot.garage, slot.lot, #shown)
 			for i = 1, #shown do
 				local id = cars[#cars - i + 1]
-				local model = VehicleModels.build(id, data.paints[id], true)
+				local model = VehicleModels.build(id, data.paints[id], true, "lite")
 				VehicleModels.placeOn(model, spots[i])
 				model.Parent = slot.garage
 			end
@@ -132,8 +164,14 @@ function PropertyService.refresh(profile)
 	if slot.sigs.island ~= iSig then
 		slot.sigs.island = iSig
 		slot.island:ClearAllChildren()
+		slot.pools = slot.pools or {}
+		refillPools(slot.pools.island)
+		slot.pools.island = nil
 		if island then
+			takePools()
 			PropertyModels.islandEstate(slot.island, Locations.islandCFrame(index), island.tier)
+			slot.pools.island = takePools()
+			carvePools(slot.pools.island)
 		end
 	end
 	slot.islandLabel.Text = island and (string.upper(name) .. "'S " .. string.upper(island.name)) or ("ISLAND " .. index .. " · FOR SALE")

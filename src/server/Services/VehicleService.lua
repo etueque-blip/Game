@@ -21,11 +21,11 @@ local function ps()
 end
 
 function VehicleService.buildDisplay(id: string, paintId: string?): Model
-	return VehicleModels.build(id, paintId, true)
+	return VehicleModels.build(id, paintId, true, "lite")
 end
 
-function VehicleService.placeDisplay(id: string, groundCF: CFrame, parent: Instance, paintId: string?): Model
-	local m = VehicleModels.build(id, paintId, true)
+function VehicleService.placeDisplay(id: string, groundCF: CFrame, parent: Instance, paintId: string?, detail: string?): Model
+	local m = VehicleModels.build(id, paintId, true, detail)
 	VehicleModels.placeOn(m, groundCF)
 	m.Parent = parent
 	return m
@@ -175,6 +175,9 @@ function VehicleService.spawn(player: Player, profile, id: string)
 	end
 	local model = VehicleModels.build(id, profile.data.paints[id], false)
 	local groundCF = spawnCFrame(player, def)
+	pcall(function()
+		player:RequestStreamAroundAsync(groundCF.Position, 5)
+	end)
 	VehicleModels.placeOn(model, groundCF * CFrame.new(0, 0.4, 0))
 	model.Name = player.Name .. "_" .. def.name
 	model:SetAttribute("OwnerUserId", player.UserId)
@@ -189,6 +192,24 @@ function VehicleService.spawn(player: Player, profile, id: string)
 	end)
 
 	local seat = model:FindFirstChild("DriveSeat") :: VehicleSeat
+
+	-- doors: the owner can open / close them (clients animate the hinges)
+	if model:FindFirstChild("DoorL") then
+		local doorPrompt = Instance.new("ProximityPrompt")
+		doorPrompt.ActionText = "Open doors"
+		doorPrompt.ObjectText = def.name
+		doorPrompt.KeyboardKeyCode = Enum.KeyCode.F
+		doorPrompt.MaxActivationDistance = 12
+		doorPrompt.RequiresLineOfSight = false
+		doorPrompt.Parent = root
+		doorPrompt.Triggered:Connect(function(who)
+			if who == player then
+				local open = not model:GetAttribute("DoorsOpen")
+				model:SetAttribute("DoorsOpen", open)
+				doorPrompt.ActionText = open and "Close doors" or "Open doors"
+			end
+		end)
+	end
 	local entry = { model = model, id = id, def = def, root = root, seat = seat, lastPos = root.Position, idleSince = os.clock() }
 	active[player] = entry
 
