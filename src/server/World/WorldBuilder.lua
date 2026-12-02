@@ -319,17 +319,147 @@ local function nightGlow(part: BasePart)
 	return part
 end
 
-local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?)
+local DECOR = { CanCollide = false, CanQuery = false, CastShadow = false }
+
+-- Vertical aluminium mullion fins on the faces of a w x d volume between
+-- heights y0 and y1. `faces` = "all" | "frontback" | "sides".
+local function facadeFins(m, x: number, z: number, w: number, d: number, y0: number, y1: number, color: Color3, spacing: number?, faces: string?)
+	local h = y1 - y0
+	local cy = (y0 + y1) / 2
+	spacing = spacing or 7
+	faces = faces or "all"
+	local function along(len: number, place)
+		local n = math.max(2, math.floor(len / spacing))
+		for k = 1, n - 1 do
+			place(-len / 2 + k * len / n)
+		end
+	end
+	if faces ~= "sides" then
+		for _, s in ipairs({ -1, 1 }) do
+			along(w, function(off)
+				Kit.box(m, Vector3.new(0.5, h, 1.1), CFrame.new(x + off, cy, z + s * (d / 2 + 0.45)), color, Enum.Material.Metal, DECOR)
+			end)
+		end
+	end
+	if faces ~= "frontback" then
+		for _, s in ipairs({ -1, 1 }) do
+			along(d, function(off)
+				Kit.box(m, Vector3.new(1.1, h, 0.5), CFrame.new(x + s * (w / 2 + 0.45), cy, z + off), color, Enum.Material.Metal, DECOR)
+			end)
+		end
+	end
+end
+
+-- Corner columns that frame a glass volume
+local function cornerColumns(m, x: number, z: number, w: number, d: number, y0: number, y1: number, color: Color3)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(1.8, y1 - y0, 1.8), CFrame.new(x + sx * w / 2, (y0 + y1) / 2, z + sz * d / 2), color, Enum.Material.Metal, { CastShadow = false })
+		end
+	end
+end
+
+-- Floor bands (spandrels) that light up as windows at night
+local function bands(m, x: number, z: number, w: number, d: number, y0: number, y1: number, step: number, cf: CFrame?)
+	for y = y0 + step * 0.6, y1 - 2, step do
+		local at = cf and (cf * CFrame.new(0, y - cf.Position.Y, 0)) or CFrame.new(x, y, z)
+		windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), at)
+	end
+end
+
+-- Two-storey podium: plinth, glass lobby, columns, lit canopy and planters.
+-- Footprint and height (top at LAND + 11) are fixed: landmark signs and doors
+-- are placed against them.
+local function podium(m, x: number, z: number, w: number, d: number, frame: Color3)
+	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
+	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
+	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
+	-- lobby columns along the entrance (north) face
+	local fz = z - (d + 10) / 2 - 0.6
+	local cols = math.max(3, math.floor((w + 10) / 10))
+	for k = 0, cols do
+		local cx = x - (w + 10) / 2 + k * (w + 10) / cols
+		Kit.box(m, Vector3.new(1.2, 6, 1.2), CFrame.new(cx, LAND + 7, fz), frame, Enum.Material.Metal, { CastShadow = false })
+	end
+	-- entrance canopy with a warm downlight strip
+	Kit.box(m, Vector3.new(16, 0.6, 7), CFrame.new(x, LAND + 8.6, z - d / 2 - 8.5), frame, Enum.Material.Metal, { CanCollide = false })
+	nightGlow(Kit.box(m, Vector3.new(14, 0.2, 0.5), CFrame.new(x, LAND + 8.2, z - d / 2 - 11.6), C.warmLight, Enum.Material.Neon, DECOR))
+	-- planters either side of the entrance
+	for _, s in ipairs({ -1, 1 }) do
+		Kit.hedge(m, CFrame.new(x + s * 12, LAND, z - d / 2 - 8.5), Vector3.new(5, 2, 3))
+	end
+end
+
+-- Rooftop crowns: every tower gets one of these
+local function crown(m, x: number, z: number, w: number, d: number, top: number, color: Color3, frame: Color3, reflect: number)
+	local kind = rng:NextInteger(1, 7)
+	if kind == 1 then
+		-- plant room + antenna with an aircraft warning light
+		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
+		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
+		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
+	elseif kind == 2 then
+		-- glass lantern with an LED ring
+		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
+	elseif kind == 3 then
+		-- helipad
+		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
+		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
+		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
+	elseif kind == 4 then
+		-- stepped ziggurat with a gold cap
+		for k = 1, 3 do
+			local f = 1 - k * 0.22
+			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
+		end
+	elseif kind == 5 then
+		-- four crown blades rising from the corners, lit at the tips
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				Kit.box(m, Vector3.new(1.6, 22, 1.6), CFrame.new(x + sx * (w / 2 - 0.8), top + 11, z + sz * (d / 2 - 0.8)), C.gold, Enum.Material.Metal, { CanCollide = false })
+				nightGlow(Kit.box(m, Vector3.new(1.7, 2, 1.7), CFrame.new(x + sx * (w / 2 - 0.8), top + 22, z + sz * (d / 2 - 0.8)), C.warmLight, Enum.Material.Neon, DECOR))
+			end
+		end
+		Kit.box(m, Vector3.new(w * 0.6, 8, d * 0.6), CFrame.new(x, top + 4, z), color, Enum.Material.Glass, { Reflectance = reflect })
+	elseif kind == 6 then
+		-- sky pool deck with glass balustrade
+		Kit.box(m, Vector3.new(w, 1.2, d), CFrame.new(x, top + 0.6, z), Color3.fromRGB(225, 215, 195), Enum.Material.Marble)
+		nightGlow(Kit.box(m, Vector3.new(w * 0.7, 0.4, d * 0.4), CFrame.new(x, top + 1.3, z + d * 0.15), Color3.fromRGB(70, 190, 230), Enum.Material.Glass, { Transparency = 0.15, Reflectance = 0.2, CanCollide = false }))
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(w, 3, 0.3), CFrame.new(x, top + 2.7, z + s * (d / 2 - 0.15)), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6 })
+			Kit.box(m, Vector3.new(0.3, 3, d), CFrame.new(x + s * (w / 2 - 0.15), top + 2.7, z), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6 })
+		end
+		Kit.box(m, Vector3.new(w * 0.3, 6, d * 0.3), CFrame.new(x, top + 4.2, z - d * 0.28), C.darkConcrete, Enum.Material.Metal)
+	else
+		-- slender needle spire
+		Kit.box(m, Vector3.new(w * 0.4, 8, d * 0.4), CFrame.new(x, top + 4, z), frame, Enum.Material.Metal)
+		Kit.vcyl(m, 50, 2.4, CFrame.new(x, top + 33, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		Kit.vcyl(m, 20, 1, CFrame.new(x, top + 68, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		nightGlow(Kit.ball(m, 1.6, CFrame.new(x, top + 78.5, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false }))
+	end
+end
+
+local TOWER_STYLES = { "curtain", "stepped", "twist", "round", "octagon", "slant", "balcony", "twin", "curtain", "slant" }
+
+-- A city tower. `style` picks the architecture (random when nil);
+-- opts.fins = false keeps the facades flat (for towers with signs on them).
+local function glassTower(parent, x: number, z: number, w: number, d: number, h: number, style: string?, opts)
+	opts = opts or {}
 	local m = Kit.model("Tower", parent)
 	local color = GLASS[rng:NextInteger(1, #GLASS)]
 	local reflect = rng:NextNumber(0.15, 0.35)
 	local frame = ({ C.concrete, C.darkConcrete, Color3.fromRGB(230, 230, 232), C.gold })[rng:NextInteger(1, 4)]
-	-- podium with a glass lobby band and entrance canopy
-	Kit.box(m, Vector3.new(w + 12, 4, d + 12), CFrame.new(x, LAND + 2, z), C.concrete, Enum.Material.Limestone)
-	Kit.box(m, Vector3.new(w + 10, 6, d + 10), CFrame.new(x, LAND + 7, z), Color3.fromRGB(150, 190, 215), Enum.Material.Glass, { Transparency = 0.2, Reflectance = 0.25 })
-	Kit.box(m, Vector3.new(w + 12, 1, d + 12), CFrame.new(x, LAND + 10.5, z), frame, Enum.Material.Metal)
-	Kit.box(m, Vector3.new(14, 0.6, 6), CFrame.new(x, LAND + 8, z - d / 2 - 8), frame, Enum.Material.Metal, { CanCollide = false })
-	style = style or ({ "box", "stepped", "twist", "round", "fins", "box" })[rng:NextInteger(1, 6)]
+	local fins = opts.fins ~= false
+	podium(m, x, z, w, d, frame)
+	style = style or TOWER_STYLES[rng:NextInteger(1, #TOWER_STYLES)]
+	if style == "box" then
+		style = "curtain"
+	end
+	if style == "twin" and w < 30 then
+		style = "curtain"
+	end
+	m:SetAttribute("Style", style)
 	local base = LAND + 11
 	local top = base
 	local bandStep = rng:NextNumber(14, 20)
@@ -340,19 +470,22 @@ local function glassTower(parent, x: number, z: number, w: number, d: number, h:
 			local scale = 1 - (i - 1) * 0.2
 			local sw, sd = w * scale, d * scale
 			Kit.box(m, Vector3.new(sw, sh, sd), CFrame.new(x, top + sh / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
-			for y = top + bandStep * 0.6, top + sh - 2, bandStep do
-				windowBand(m, Vector3.new(sw + 0.4, 1.4, sd + 0.4), CFrame.new(x, y, z))
+			bands(m, x, z, sw, sd, top, top + sh, bandStep)
+			if fins then
+				facadeFins(m, x, z, sw, sd, top, top + sh - 1, frame, 9)
 			end
-			Kit.box(m, Vector3.new(sw + 1, 1.2, sd + 1), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
+			Kit.box(m, Vector3.new(sw + 2.4, 1.4, sd + 2.4), CFrame.new(x, top + sh, z), frame, Enum.Material.Metal)
 			top += sh
 		end
 	elseif style == "twist" then
-		local slabs = 12
+		local slabs = 16
 		local sh = h / slabs
 		for i = 1, slabs do
-			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 7.5), 0)
+			local cf = CFrame.new(x, top + sh / 2, z) * CFrame.Angles(0, math.rad(i * 90 / slabs), 0)
 			Kit.box(m, Vector3.new(w, sh - 1, d), cf, color, Enum.Material.Glass, { Reflectance = reflect })
 			windowBand(m, Vector3.new(w + 0.4, 1, d + 0.4), cf * CFrame.new(0, sh / 2 - 0.5, 0))
+			-- slab edge highlight
+			Kit.box(m, Vector3.new(w + 1.2, 0.4, d + 1.2), cf * CFrame.new(0, sh / 2, 0), frame, Enum.Material.Metal, DECOR)
 			top += sh
 		end
 	elseif style == "round" then
@@ -361,53 +494,116 @@ local function glassTower(parent, x: number, z: number, w: number, d: number, h:
 		for y = top + bandStep * 0.6, top + h - 2, bandStep do
 			windowBand(m, Vector3.new(dia + 0.4, 1.4, dia + 0.4), CFrame.new(x, y, z), true)
 		end
-		top += h
-	else
-		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
-		for y = top + bandStep * 0.6, top + h - 2, bandStep do
-			windowBand(m, Vector3.new(w + 0.4, 1.4, d + 0.4), CFrame.new(x, y, z))
-		end
-		if style == "fins" then
-			-- vertical aluminium fins on the facades
-			for k = -2, 2 do
-				for _, sz in ipairs({ -1, 1 }) do
-					Kit.box(m, Vector3.new(0.6, h, 1.4), CFrame.new(x + k * w / 5, top + h / 2, z + sz * (d / 2 + 0.7)), frame, Enum.Material.Metal, { CanCollide = false })
-				end
+		if fins then
+			for k = 0, 11 do
+				local a = k / 12 * math.pi * 2
+				local p = Vector3.new(x + math.cos(a) * (dia / 2 + 0.3), top + h / 2, z + math.sin(a) * (dia / 2 + 0.3))
+				Kit.box(m, Vector3.new(0.6, h, 1.2), CFrame.lookAt(p, Vector3.new(x, p.Y, z)), frame, Enum.Material.Metal, DECOR)
 			end
+		end
+		Kit.vcyl(m, 2, dia + 2, CFrame.new(x, top + h + 1, z), frame, Enum.Material.Metal)
+		top += h + 2
+	elseif style == "octagon" then
+		-- chamfered plan: two crossed slabs plus four diagonal corner fills
+		local c = math.min(w, d) * 0.22
+		Kit.box(m, Vector3.new(w, h, d - 2 * c), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		Kit.box(m, Vector3.new(w - 2 * c, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				local cx, cz = x + sx * (w / 2 - c), z + sz * (d / 2 - c)
+				Kit.box(m, Vector3.new(c * math.sqrt(2), h, c * math.sqrt(2)), CFrame.new(cx, top + h / 2, cz) * CFrame.Angles(0, math.rad(45), 0), C.glassDark, Enum.Material.Glass, { Reflectance = reflect })
+				-- lit chamfer edge
+				local ex, ez = cx + sx * c / 2, cz + sz * c / 2
+				nightGlow(Kit.box(m, Vector3.new(0.5, h * 0.96, 0.5), CFrame.new(ex + sx * 0.1, top + h * 0.49, ez + sz * 0.1), C.warmLight, Enum.Material.Neon, DECOR))
+			end
+		end
+		for y = top + bandStep * 0.6, top + h - 2, bandStep do
+			windowBand(m, Vector3.new(w + 0.4, 1.4, d - 2 * c), CFrame.new(x, y, z))
+			windowBand(m, Vector3.new(w - 2 * c, 1.4, d + 0.4), CFrame.new(x, y, z))
+		end
+		top += h
+	elseif style == "slant" then
+		-- angular tower with a sloped glass roof (lit ridge at night)
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		bands(m, x, z, w, d, top, top + h, bandStep)
+		if fins then
+			facadeFins(m, x, z, w, d, top, top + h, frame)
+		end
+		cornerColumns(m, x, z, w, d, top, top + h, frame)
+		top += h
+		local rise = math.min(w, d) * rng:NextNumber(0.7, 1.1)
+		local turn = rng:NextInteger(0, 3)
+		local size = (turn % 2 == 0) and Vector3.new(w, rise, d) or Vector3.new(d, rise, w)
+		local roofCF = CFrame.new(x, top + rise / 2, z) * CFrame.Angles(0, turn * math.pi / 2, 0)
+		Kit.wedge(m, size, roofCF, color, Enum.Material.Glass, { Reflectance = reflect })
+		local slope = math.sqrt(size.Z ^ 2 + rise ^ 2)
+		nightGlow(Kit.box(m, Vector3.new(size.X + 0.4, 0.5, 0.5), roofCF * CFrame.new(0, rise / 2, size.Z / 2), C.warmLight, Enum.Material.Neon, DECOR))
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.box(m, Vector3.new(0.8, 0.8, slope), roofCF * CFrame.new(s * size.X / 2, 0, 0) * CFrame.Angles(-math.atan2(rise, size.Z), 0, 0), frame, Enum.Material.Metal, DECOR)
+		end
+		top += rise
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		return m, top -- the slope is the crown
+	elseif style == "balcony" then
+		-- residential tower: recessed glass with white balcony slabs
+		local glass = Color3.fromRGB(120, 160, 185)
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), glass, Enum.Material.Glass, { Reflectance = reflect })
+		local step = 12
+		for y = top + step, top + h - 4, step do
+			windowBand(m, Vector3.new(w + 0.2, 1.2, d + 0.2), CFrame.new(x, y - 5, z))
+			for _, s in ipairs({ -1, 1 }) do
+				Kit.box(m, Vector3.new(w - 2, 0.8, 3.2), CFrame.new(x, y, z + s * (d / 2 + 1.5)), C.white, Enum.Material.Concrete, { CastShadow = true })
+				Kit.box(m, Vector3.new(w - 2, 2.4, 0.2), CFrame.new(x, y + 1.6, z + s * (d / 2 + 3)), Color3.fromRGB(200, 230, 255), Enum.Material.Glass, { Transparency = 0.6, CanCollide = false, CastShadow = false })
+			end
+		end
+		cornerColumns(m, x, z, w, d, top, top + h, C.white)
+		top += h
+	elseif style == "twin" then
+		-- twin towers joined by a sky bridge
+		local tw = w * 0.4
+		local heights = { h, h * 0.88 }
+		for i, sx in ipairs({ -1, 1 }) do
+			local cx = x + sx * w * 0.3
+			local th = heights[i]
+			Kit.box(m, Vector3.new(tw, th, d), CFrame.new(cx, top + th / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+			bands(m, cx, z, tw, d, top, top + th, bandStep)
+			if fins then
+				facadeFins(m, cx, z, tw, d, top, top + th, frame, 6, "frontback")
+			end
+			Kit.box(m, Vector3.new(tw * 0.6, 10, d * 0.6), CFrame.new(cx, top + th + 5, z), frame, Enum.Material.Metal)
+			Kit.vcyl(m, 26, 1.2, CFrame.new(cx, top + th + 23, z), C.glassSilver, Enum.Material.Metal, { CanCollide = false })
+		end
+		local by = top + h * 0.62
+		local span = w * 0.6 - tw + 1
+		Kit.box(m, Vector3.new(span, 8, d * 0.5), CFrame.new(x, by, z), C.glassSilver, Enum.Material.Glass, { Reflectance = 0.3 })
+		nightGlow(Kit.box(m, Vector3.new(span, 0.5, d * 0.5 + 0.2), CFrame.new(x, by - 4, z), C.warmLight, Enum.Material.Neon, DECOR))
+		top += heights[2]
+		m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
+		return m, top
+	else -- "curtain"
+		Kit.box(m, Vector3.new(w, h, d), CFrame.new(x, top + h / 2, z), color, Enum.Material.Glass, { Reflectance = reflect })
+		bands(m, x, z, w, d, top, top + h, bandStep)
+		if fins then
+			facadeFins(m, x, z, w, d, top, top + h, frame)
+			cornerColumns(m, x, z, w, d, top, top + h, frame)
 		end
 		top += h
 	end
 	-- corner light strips (glow at night)
-	if style ~= "round" and style ~= "twist" then
+	if style == "curtain" or style == "stepped" then
+		local out = (fins and style == "curtain") and 1.1 or 0.25 -- against the corner column, or the glass
 		for _, sx in ipairs({ -1, 1 }) do
-			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + 0.25), base + (top - base) * 0.48, z - d / 2 - 0.25), C.warmLight, Enum.Material.Neon, {
-				CanCollide = false,
-				CanQuery = false,
-			}))
+			nightGlow(Kit.box(m, Vector3.new(0.6, (top - base) * 0.95, 0.6), CFrame.new(x + sx * (w / 2 + out), base + (top - base) * 0.48, z - d / 2 - out), C.warmLight, Enum.Material.Neon, DECOR))
 		end
 	end
-	-- crown: every tower gets one of several rooftop designs
-	local crown = rng:NextInteger(1, 4)
-	if crown == 1 then
-		Kit.box(m, Vector3.new(w * 0.5, 6, d * 0.5), CFrame.new(x, top + 3, z), C.darkConcrete, Enum.Material.Metal)
-		Kit.vcyl(m, 34, 1, CFrame.new(x, top + 23, z), C.darkConcrete, Enum.Material.Metal, { CanCollide = false })
-		Kit.ball(m, 2, CFrame.new(x, top + 40, z), Color3.fromRGB(255, 60, 60), Enum.Material.Neon, { CanCollide = false })
-	elseif crown == 2 then
-		-- LED crown ring
-		Kit.box(m, Vector3.new(w * 0.8, 10, d * 0.8), CFrame.new(x, top + 5, z), color, Enum.Material.Glass, { Reflectance = reflect })
-		nightGlow(Kit.box(m, Vector3.new(w * 0.8 + 0.4, 1.2, d * 0.8 + 0.4), CFrame.new(x, top + 9, z), Color3.fromRGB(120, 200, 255), Enum.Material.Neon, { CanCollide = false }))
-	elseif crown == 3 then
-		-- rooftop helipad
-		Kit.box(m, Vector3.new(w * 0.7, 3, d * 0.7), CFrame.new(x, top + 1.5, z), C.darkConcrete, Enum.Material.Concrete)
-		local pad = Kit.vcyl(m, 0.5, math.min(w, d) * 0.65, CFrame.new(x, top + 3.25, z), Color3.fromRGB(60, 60, 66), Enum.Material.Concrete)
-		Kit.sign(pad, Enum.NormalId.Right, "H", { pps = 4 })
-	else
-		-- stepped pyramid top
-		for k = 1, 3 do
-			local f = 1 - k * 0.22
-			Kit.box(m, Vector3.new(w * f, 4, d * f), CFrame.new(x, top + k * 4 - 2, z), k == 3 and C.gold or frame, Enum.Material.Metal)
-		end
+	local cw, cd = w, d
+	if style == "stepped" then
+		cw, cd = w * 0.6, d * 0.6
+	elseif style == "round" or style == "twist" then
+		-- round tops and the 90-degree twisted top slab: keep the crown inside the footprint
+		cw, cd = math.min(w, d) * 0.7, math.min(w, d) * 0.7
 	end
+	crown(m, x, z, cw, cd, top, color, frame, reflect)
 	m.LevelOfDetail = Enum.ModelLevelOfDetail.StreamingMesh
 	return m, top
 end
@@ -608,7 +804,7 @@ end
 local function buildExchange(parent)
 	local m = Kit.model("OilExchange", parent)
 	local c = Vector3.new(-630, LAND, 210)
-	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "box")
+	glassTower(m, c.X, c.Z - 10, 60, 50, 160, "curtain", { fins = false })
 	local ticker = Kit.box(m, Vector3.new(70, 10, 1), CFrame.new(c + Vector3.new(0, 30, 15.4)), Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
 	local _, label = Kit.sign(ticker, Enum.NormalId.Back, "DUBAI OIL EXCHANGE", {
 		pps = 8,
@@ -797,11 +993,11 @@ local function buildMarina(parent)
 	-- towers along both sides
 	for i = 0, 2 do
 		local x = -870 + i * 64
-		glassTower(m, x, -800, 34, 34, rng:NextNumber(140, 300), i % 2 == 0 and "twist" or nil)
+		glassTower(m, x, -800, 34, 34, rng:NextNumber(140, 300), ({ "twist", "balcony", "twist" })[i + 1])
 	end
 	for i = 0, 2 do
 		local x = -870 + i * 64
-		glassTower(m, x, -610, 32, 32, rng:NextNumber(120, 240), i == 2 and "twist" or nil)
+		glassTower(m, x, -610, 32, 32, rng:NextNumber(120, 240), ({ "balcony", "octagon", "twist" })[i + 1])
 	end
 	-- Marina Sky Tower (penthouse tower)
 	local p = Locations.PENTHOUSE_TOWER
