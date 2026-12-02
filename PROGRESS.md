@@ -23,6 +23,8 @@ _Last updated: 2026-12-02_
 | Performance (StreamingEnabled, LOD, distance culling, Low/Medium/High/Ultra settings) | ✅ Done |
 | Saving (session-locked DataStores, autosave, offline earnings) | ✅ Done |
 | Map QC (0 floating parts) and preview pictures in `docs/screenshots/` | ✅ Done |
+| Building upgrade: facade fins, 8 tower styles, 7 rooftop designs, new Sail Hotel, Golden Frame, Future Museum | ✅ Done |
+| Slots for your own building models (`ServerStorage/ImportedModels`, see README) | ✅ Done |
 
 Checks at the last commit: `selene src` reports 0 errors and 0 warnings, `lune run tests/server_test` and `lune run tests/client_test` both pass, and `rojo build` succeeds.
 
@@ -39,7 +41,8 @@ The headless tests cannot simulate Roblox physics or rendering, so these need a 
 ## Ideas if you want to keep developing
 
 - Replace the placeholder engine sounds with real recorded audio.
-- Add uploaded meshes for the hero cars. Right now everything is built from parts in code.
+- Import real 3D building or car models in Studio and drop them into `ServerStorage/ImportedModels` (README → "Using your own building models"). Buildings swap in automatically; cars would need a similar hook.
+- Upgrade the Grand Mall, the dealership and the Exchange facades the same way as the towers.
 - Run a balance pass after real players have tried it. The pacing targets are in the README.
 
 ## Continuing in a new Claude Code session

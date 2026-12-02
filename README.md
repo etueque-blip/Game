@@ -17,12 +17,15 @@ The whole game, including the map, the models and the UI, is generated from Luau
 | ![Oil Rush panel](docs/screenshots/ui_panel_clicker.jpg) Oil Rush: auto extractors | ![Oil field at night](docs/screenshots/world_oilfield_night.jpg) The same field at night |
 | ![Dealership](docs/screenshots/ui_panel_shop_cars.jpg) Dealership with rotating 3D previews | ![Car meet](docs/screenshots/world_carmeet_day.jpg) Car Meet Plaza |
 | ![Properties](docs/screenshots/ui_panel_shop_properties.jpg) Property shop | ![Palm mansion](docs/screenshots/world_palm_mansion.jpg) Palm mansions with pools |
-| ![Market](docs/screenshots/ui_panel_market.jpg) Oil market with live price chart | ![Marina](docs/screenshots/world_marina_day.jpg) Dubai Marina |
+| ![Market](docs/screenshots/ui_panel_market.jpg) Oil market with live price chart | ![Marina](docs/screenshots/world_marina_day.jpg) Dubai Marina, with balcony and twisted towers |
 | ![Dashboard](docs/screenshots/ui_panel_dashboard.jpg) Empire dashboard | ![Palm aerial](docs/screenshots/world_palm_aerial.jpg) The Palm and World Islands |
 | ![Business](docs/screenshots/ui_panel_business.jpg) Business empire | ![Island estate](docs/screenshots/world_island_estate.jpg) A private island estate |
 | ![Settings](docs/screenshots/ui_panel_settings.jpg) Graphics settings (Auto/Low/Medium/High/Ultra) | ![Skyline](docs/screenshots/world_skyline_day.jpg) Skyline by day |
 | ![Goals](docs/screenshots/ui_panel_goals.jpg) Daily missions | ![Supercar close-up](docs/screenshots/world_supercar_closeup.jpg) Supercars at sunset |
 | ![Phone HUD](docs/screenshots/ui_hud_phone.jpg) Phone (844×390): the UI scales down | ![Phone panel](docs/screenshots/ui_panel_phone.jpg) A phone-sized panel |
+| ![Sail Hotel](docs/screenshots/world_sail_hotel.jpg) The Sail Hotel in front of the skyline | ![Sail Hotel at night](docs/screenshots/world_sail_hotel_night.jpg) Its sail glows at night |
+| ![Golden Frame](docs/screenshots/world_golden_frame.jpg) The Golden Frame | ![Future Museum](docs/screenshots/world_future_museum.jpg) The ring-shaped Future Museum |
+| ![Future Museum at night](docs/screenshots/world_future_museum_night.jpg) Its calligraphy windows light up at night | |
 
 ![Map overview](docs/map-overview.png)
 
