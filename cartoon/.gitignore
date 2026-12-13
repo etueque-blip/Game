@@ -4,3 +4,4 @@ out/*/stills/
 out/*/sfx.json
 out/*/PREVIEW-*.mp4
 out/*/timeline.json
+__pycache__/
