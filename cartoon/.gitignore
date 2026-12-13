@@ -5,3 +5,4 @@ out/*/sfx.json
 out/*/PREVIEW-*.mp4
 out/*/timeline.json
 __pycache__/
+out/*/voice.wav

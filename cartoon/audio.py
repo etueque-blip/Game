@@ -167,7 +167,7 @@ def main():
 
     voice = np.zeros(n)
     if tl["voiced"]:
-        v = load(os.path.join(d, "voice.mp3"))
+        v = load(os.path.join(d, tl.get("voice_file") or "voice.mp3"))
         i = int(tl["lead"] * SR)
         voice[i:i + len(v)] = v[:n - i]
         voice /= max(np.abs(voice).max(), 1e-6) / 0.9

@@ -3,6 +3,9 @@
 
   python3 voice.py en            # ElevenLabs voice + word timings
   python3 voice.py ru --estimate # no API call: guessed timings for previewing the animation
+  python3 voice.py en --audio my.mp3 [--tempo 1.04]
+                                 # your own recording (e.g. made on elevenlabs.io): pauses are
+                                 # tightened, word timings come from speech recognition
 
 Writes out/<lang>/timeline.json (and voice.mp3 when voiced).
 The ElevenLabs key is read from ELEVENLABS_API_KEY; in a Claude cloud session the
@@ -15,7 +18,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 FPS = 30
 LEAD = 0.35   # seconds of picture before the voice starts
-TAIL = 1.6    # seconds after the voice ends
+TAIL = 1.3    # seconds after the voice ends
 
 # Premade voices that every ElevenLabs account can use through the API.
 DEFAULT_VOICE = "TX3LPaxmHKxFdv7VOQHJ"  # Liam: energetic narrator
@@ -121,6 +124,92 @@ def eleven(spoken, voice, speed):
     return base64.b64decode(res["audio_base64"]), al["character_start_times_seconds"], al["character_end_times_seconds"]
 
 
+def own_audio(src, dst, tempo, max_pause=0.3):
+    """Tighten pauses longer than max_pause, optionally speed up (pitch kept), save as WAV."""
+    sr = 44100
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    a = np.frombuffer(raw, dtype=np.float32)
+    hop = sr // 100
+    rms = np.array([np.sqrt(np.mean(a[i:i + hop] ** 2)) for i in range(0, len(a), hop)])
+    quiet = 20 * np.log10(rms + 1e-9) < -40
+    keep, i = np.ones(len(a), bool), 0
+    while i < len(quiet):
+        if quiet[i]:
+            j = i
+            while j < len(quiet) and quiet[j]:
+                j += 1
+            n = j - i
+            if n * hop > max_pause * sr:
+                half = int(max_pause * sr / 2)
+                lo, hi = i * hop + half, j * hop - half
+                if i == 0:
+                    lo = 0  # leading silence: drop it all
+                if j == len(quiet):
+                    hi = len(a)  # trailing silence too
+                keep[lo:max(lo, hi)] = False
+            i = j
+        else:
+            i += 1
+    b = a[keep]
+    af = ["-af", f"atempo={tempo}"] if tempo != 1 else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", *af, dst],
+                   input=b.tobytes(), check=True)
+    print(f"voice: {len(a) / sr:.1f}s -> {len(b) / sr / tempo:.1f}s")
+
+
+def norm(w):
+    w = w.lower().replace("ё", "е")
+    return re.sub(r"[^\w]", "", w)
+
+
+def recognize(path, spoken, lang):
+    """Word timings for the script's spoken words, from faster-whisper + sequence alignment."""
+    import difflib
+    from faster_whisper import WhisperModel
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    audio = np.frombuffer(raw, dtype=np.float32)
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    segs, _ = model.transcribe(audio, language=lang, word_timestamps=True, beam_size=5)
+    heard = [(w.word.strip(), w.start, w.end) for s in segs for w in s.words]
+    # the script's spoken words, with char offsets
+    toks = [(m.group(), m.start(), m.end()) for m in re.finditer(r"\S+", spoken)]
+    a, b = [norm(t[0]) for t in toks], [norm(h[0]) for h in heard]
+    times = [None] * len(toks)
+    for blk in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        tag, i1, i2, j1, j2 = blk
+        if tag == "equal":
+            for k in range(i2 - i1):
+                times[i1 + k] = (heard[j1 + k][1], heard[j1 + k][2])
+        elif tag == "replace":  # spread the heard span over the script span by length
+            t0, t1 = heard[j1][1], heard[j2 - 1][2]
+            lens = [len(toks[i][0]) for i in range(i1, i2)]
+            tot, acc = sum(lens), 0
+            for k, i in enumerate(range(i1, i2)):
+                times[i] = (t0 + (t1 - t0) * acc / tot, t0 + (t1 - t0) * (acc + lens[k]) / tot)
+                acc += lens[k]
+    matched = sum(t is not None for t in times)
+    # fill words the recognizer missed from their neighbours
+    for i, t in enumerate(times):
+        if t is None:
+            prev = next((times[j][1] for j in range(i - 1, -1, -1) if times[j]), 0.0)
+            nxt = next((times[j][0] for j in range(i + 1, len(times)) if times[j]), prev + 0.4)
+            times[i] = (prev, max(prev, nxt))
+    print(f"aligned {matched}/{len(toks)} words")
+    if os.environ.get("ALIGN_DEBUG"):
+        print(" ".join(f"{w}[{s:.2f}]" for w, s, _ in heard))
+    cs, ce = [0.0] * len(spoken), [0.0] * len(spoken)
+    for (w, s, e), (t0, t1) in zip(toks, times):
+        for c in range(s, e):
+            k0, k1 = (c - s) / (e - s), (c - s + 1) / (e - s)
+            cs[c], ce[c] = t0 + (t1 - t0) * k0, t0 + (t1 - t0) * k1
+    for c in range(1, len(spoken)):  # spaces take the time of the char before
+        if spoken[c] == " ":
+            cs[c] = ce[c] = ce[c - 1]
+    return cs, ce
+
+
 def envelope(mp3, n_frames):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
                          capture_output=True, check=True).stdout
@@ -142,6 +231,8 @@ def main():
     ap.add_argument("--estimate", action="store_true")
     ap.add_argument("--voice", default=DEFAULT_VOICE)
     ap.add_argument("--speed", type=float, default=1.08)
+    ap.add_argument("--audio", help="use this recording instead of calling the API")
+    ap.add_argument("--tempo", type=float, default=1.0, help="speed up --audio (pitch kept)")
     args = ap.parse_args()
 
     script = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8"))
@@ -153,6 +244,10 @@ def main():
     if args.estimate:
         cs, ce = estimate_times(spoken)
         voice_file = None
+    elif args.audio:
+        voice_file = os.path.join(outdir, "voice.wav")
+        own_audio(args.audio, voice_file, args.tempo)
+        cs, ce = recognize(voice_file, spoken, args.lang)
     else:
         audio, cs, ce = eleven(spoken, args.voice, args.speed)
         voice_file = os.path.join(outdir, "voice.mp3")
@@ -182,6 +277,7 @@ def main():
                for f in range(n_frames)]
 
     tl = dict(lang=args.lang, fps=FPS, lead=LEAD, duration=duration, frames=n_frames, voiced=bool(voice_file),
+              voice_file=os.path.basename(voice_file) if voice_file else None,
               words=tl_words, anchors=anchors, scenes=scenes, env=env)
     json.dump(tl, open(os.path.join(outdir, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False)
     print(f"{args.lang}: {duration:.1f}s, {len(tl_words)} words, scenes at",

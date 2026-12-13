@@ -658,7 +658,7 @@ if (!/render/.test(location.search)) {
     const btn = document.createElement("button"); btn.id = "play"; btn.textContent = "▶ PLAY"; document.body.append(btn);
     btn.onclick = () => {
       btn.remove();
-      const au = tl.voiced ? new Audio(`out/${lang}/voice.mp3`) : null;
+      const au = tl.voiced ? new Audio(`out/${lang}/${tl.voice_file}`) : null;
       const start = performance.now();
       if (au) setTimeout(() => au.play(), 350);
       (function loop() { const t = (performance.now() - start) / 1000; draw(Math.min(t, tl.duration)); if (t < tl.duration) requestAnimationFrame(loop); })();

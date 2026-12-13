@@ -19,6 +19,17 @@ made the way the reference reel shows: **idea → facts → code → check → r
 ./build.sh en --estimate    # preview without a voice
 ```
 
+### With a voice made on elevenlabs.io
+
+Paste the narration into ElevenLabs, download the MP3 into `voices/`, then:
+
+```bash
+python3 voice.py en --audio voices/en-brian.mp3 --tempo 1.04   # tightens pauses, speeds up 4% (pitch kept)
+node render.js en && python3 audio.py en
+```
+
+Word timings come from speech recognition (`pip install faster-whisper`) matched against the script.
+
 Output: `out/<lang>/burj-khalifa-<lang>.mp4`.
 Open `scene.html?lang=en` from a local web server to watch the animation live in a browser.
 
