@@ -232,14 +232,21 @@ def main():
     ap.add_argument("--voice", default=DEFAULT_VOICE)
     ap.add_argument("--speed", type=float, default=1.08)
     ap.add_argument("--audio", help="use this recording instead of calling the API")
+    ap.add_argument("--script", default="script.json", help="script file (relative to this folder)")
+    ap.add_argument("--part", help="for a series: which part of the script, e.g. part1")
+    ap.add_argument("--out", help="output folder (default out/<lang>)")
+    ap.add_argument("--name", help="final video name (default burj-khalifa-<lang>)")
+    ap.add_argument("--music", default="hijaz", choices=["hijaz", "story"])
     ap.add_argument("--tempo", type=float, default=1.0, help="speed up --audio (pitch kept)")
     ap.add_argument("--max-pause", type=float, default=0.3, help="longest pause kept in --audio, seconds")
     ap.add_argument("--tail", type=float, default=TAIL, help="seconds of picture after the last word")
     args = ap.parse_args()
 
-    script = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8"))
+    script = json.load(open(os.path.join(HERE, args.script), encoding="utf-8"))
+    if args.part:
+        script = script[args.part]
     spoken, words = parse(script[args.lang])
-    outdir = os.path.join(HERE, "out", args.lang)
+    outdir = os.path.join(HERE, args.out) if args.out else os.path.join(HERE, "out", args.lang)
     os.makedirs(outdir, exist_ok=True)
     print(spoken)
 
@@ -280,6 +287,7 @@ def main():
 
     tl = dict(lang=args.lang, fps=FPS, lead=LEAD, duration=duration, frames=n_frames, voiced=bool(voice_file),
               voice_file=os.path.basename(voice_file) if voice_file else None,
+              part=args.part, music=args.music, name=args.name or f"burj-khalifa-{args.lang}",
               words=tl_words, anchors=anchors, scenes=scenes, env=env)
     json.dump(tl, open(os.path.join(outdir, "timeline.json"), "w", encoding="utf-8"), ensure_ascii=False)
     print(f"{args.lang}: {duration:.1f}s, {len(tl_words)} words, scenes at",

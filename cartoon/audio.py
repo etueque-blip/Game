@@ -152,6 +152,52 @@ def music(dur):
     return out / np.abs(out).max() * 0.5
 
 
+# ---------------------------------------------------------------- music for stories: 88 bpm lo-fi, A minor, Am-F-C-G
+def story_music(dur):
+    bpm = 88
+    beat = 60 / bpm
+    n = int(dur * SR) + SR
+    out = np.zeros(n)
+
+    def put(x, t, g=1.0):
+        i = int(t * SR)
+        if i >= n:
+            return
+        x = x[:n - i]
+        out[i:i + len(x)] += g * x
+
+    def keys(freqs, d):  # soft electric-piano chord
+        t = tt(d)
+        x = sum(np.sin(2 * np.pi * f * t) * (1 + 0.3 * np.sin(2 * np.pi * 2 * f * t)) for f in freqs)
+        return x * np.exp(-t * 1.6) * np.minimum(t / 0.01, 1)
+
+    def kick():
+        d = 0.3
+        return np.sin(2 * np.pi * np.cumsum(np.linspace(120, 45, int(d * SR))) / SR) * env(int(d * SR), 0.002, 0.09)
+
+    snare_src = bandpass(rnd.standard_normal(int(0.2 * SR)), 900, 7000)
+    snare = snare_src / np.abs(snare_src).max() * env(len(snare_src), 0.001, 0.05)
+    hat_src = bandpass(rnd.standard_normal(int(0.04 * SR)), 6000, 12000)
+    hat = hat_src / np.abs(hat_src).max() * env(len(hat_src), 0.001, 0.01)
+    chords = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [261.63, 329.63, 392.0], [196.0, 246.94, 293.66]]
+    bass = [110.0, 87.31, 130.81, 98.0]
+    bars = int(dur / (4 * beat)) + 2
+    for b in range(bars):
+        t0 = b * 4 * beat
+        c = b % 4
+        put(keys(chords[c], 4 * beat), t0, 0.25)
+        put(keys(chords[c], 2 * beat), t0 + 2.5 * beat, 0.12)
+        put(np.sin(2 * np.pi * bass[c] * tt(4 * beat)) * np.exp(-tt(4 * beat) * 0.8), t0, 0.35)
+        if b >= 1:  # drums come in after the first bar
+            for k in (0, 2.5):
+                put(kick(), t0 + k * beat, 0.8)
+            for k in (1, 3):
+                put(snare, t0 + k * beat, 0.25)
+            for k in range(8):
+                put(hat, t0 + k * beat / 2, 0.07 if k % 2 else 0.1)
+    return out / np.abs(out).max() * 0.5
+
+
 def load(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
@@ -159,8 +205,9 @@ def load(path):
 
 
 def main():
-    lang = sys.argv[1] if len(sys.argv) > 1 else "en"
-    d = os.path.join(HERE, "out", lang)
+    # python3 audio.py en   |   python3 audio.py out/homeless/part1/en
+    arg = sys.argv[1] if len(sys.argv) > 1 else "en"
+    d = os.path.join(HERE, arg) if "/" in arg else os.path.join(HERE, "out", arg)
     tl = json.load(open(os.path.join(d, "timeline.json"), encoding="utf-8"))
     events = json.load(open(os.path.join(d, "sfx.json")))
     n = int(tl["duration"] * SR)
@@ -172,7 +219,7 @@ def main():
         voice[i:i + len(v)] = v[:n - i]
         voice /= max(np.abs(voice).max(), 1e-6) / 0.9
 
-    m = music(tl["duration"])[:n]
+    m = (story_music if tl.get("music") == "story" else music)(tl["duration"])[:n]
     # duck the music under the voice (envelope smoothed over ~150 ms)
     k = int(0.15 * SR)
     venv = np.convolve(np.abs(voice), np.ones(k) / k, mode="same")
@@ -192,7 +239,8 @@ def main():
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", wav],
                    input=pcm.tobytes(), check=True)
 
-    final = os.path.join(d, f"burj-khalifa-{lang}.mp4")
+    # without a voice it is only a preview of the drawing and the music
+    final = os.path.join(d, ("" if tl["voiced"] else "PREVIEW-") + tl.get("name", "video") + ".mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(d, "frames.mp4"), "-i", wav,
                     "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "44100", "-ac", "2",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", final],

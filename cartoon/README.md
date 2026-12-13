@@ -33,6 +33,19 @@ Word timings come from speech recognition (`pip install faster-whisper`) matched
 Output: `out/<lang>/burj-khalifa-<lang>.mp4`.
 Open `scene.html?lang=en` from a local web server to watch the animation live in a browser.
 
+## Series: "POV: you're homeless" (3 parts)
+
+The story lives in `stories/homeless.json` (part1..part3, en/ru) and is drawn by `story.html`.
+For each part and language, with the voice saved as `voices/homeless-partN-<lang>.mp3`:
+
+    python3 voice.py en --script stories/homeless.json --part part1 --out out/homeless/part1/en \
+        --name homeless-part1-en --music story --audio voices/homeless-part1-en.mp3
+    node render.js en --dir out/homeless/part1/en --page story.html
+    python3 audio.py out/homeless/part1/en      # -> out/homeless/part1/en/homeless-part1-en.mp4
+
+Use `--estimate` instead of `--audio …` to check the drawing without a voice: `audio.py` then
+writes `PREVIEW-<name>.mp4`, with music and sound effects only.
+
 ## Script markup
 
 - `{shown|spoken}` — captions show the first part and the voice says the second, e.g. `{828|восемьсот двадцать восемь}`.

@@ -1,0 +1,58 @@
+{
+  "_format": "Same markup as script.json. One object per part, each with en/ru scene lists.",
+  "idea": "POV: you're homeless — from zero to millionaire, in parts",
+  "part1": {
+    "en": [
+      "[title]{POV:|P.O.V.:} you're homeless. [part]Part one.",
+      "[wake]You wake up on a cold bench. [zero]{$0.|Zero dollars.} [phone]Dead phone. [food]Empty stomach. [people]People walk past like you're invisible.",
+      "Then you see it: [coin]a coin under the bench. [one]{$1.|One dollar.}",
+      "[store]At the wholesale store, a dollar buys [bottles]two bottles of water. [hot]It's scorching hot. [sell]You sell them at the traffic light for a dollar each. [more]Then you buy more. [more2]And more.",
+      "[sunset]By sunset: [forty]{$40.|forty dollars.}",
+      "But then [guard]a security guard [grab]grabs your arm…"
+    ],
+    "ru": [
+      "[title]{POV:|Представь:} ты бомж. [part]Часть первая.",
+      "[wake]Ты просыпаешься на холодной скамейке. [zero]{$0.|Ноль долларов.} [phone]Телефон сел. [food]Живот урчит. [people]Люди проходят мимо, будто тебя нет.",
+      "И тут ты видишь: [coin]под скамейкой монета. [one]{$1.|Один доллар.}",
+      "[store]На оптовом складе на доллар можно купить [bottles]две бутылки воды. [hot]На улице жара. [sell]Ты продаёшь их на светофоре по доллару. [more]Потом покупаешь ещё. [more2]И ещё.",
+      "[sunset]К закату у тебя [forty]{$40.|сорок долларов.}",
+      "Но тут [guard]охранник [grab]хватает тебя за руку…"
+    ]
+  },
+  "part2": {
+    "en": [
+      "[title]{POV:|P.O.V.:} you're homeless. [part]Part two.",
+      "The guard doesn't call the police. [say]He says: [bubble]“My brother runs a car wash. He needs hands.”",
+      "[wash]So you wash cars. [hours]Twelve hours a day, [pay]{$40|forty dollars} a day. [shelter]You sleep at a shelter [save]and save every cent.",
+      "[notice]And you notice something: [wait]rich clients hate waiting.",
+      "[idea]So you buy [bucket]a bucket, a sponge and a scooter, [ride]and you go to them.",
+      "Your first client drives [rolls]a white Rolls-Royce… [deal]and he offers you a deal."
+    ],
+    "ru": [
+      "[title]{POV:|Представь:} ты бомж. [part]Часть вторая.",
+      "Охранник не вызывает полицию. [say]Он говорит: [bubble]«У моего брата автомойка. Ему нужны руки».",
+      "[wash]И ты моешь машины. [hours]Двенадцать часов в день, [pay]{$40|сорок долларов} в день. [shelter]Ночуешь в приюте [save]и копишь каждый цент.",
+      "[notice]И замечаешь: [wait]богатые клиенты ненавидят ждать.",
+      "[idea]Ты покупаешь [bucket]ведро, губку и самокат — [ride]и едешь к ним сам.",
+      "Твой первый клиент — [rolls]на белом Роллс-Ройсе… [deal]и он предлагает тебе сделку."
+    ]
+  },
+  "part3": {
+    "en": [
+      "[title]{POV:|P.O.V.:} you're homeless. [part]Part three.",
+      "The man in the Rolls-Royce [towers]owns {12|twelve} office towers. [say]“Wash every car in my parking lots. [week]Every week.”",
+      "[cars]That's {300|three hundred} cars. [alone]You can't do it alone.",
+      "[shelter]So you go back to the shelter [hire]and hire three guys who slept next to you.",
+      "[year]One year later: [workers]{20|twenty} workers, [vans]five vans, [flat]and your own apartment.",
+      "[bench]And today you went back to that bench… [bill]and left a {$100 bill|hundred-dollar bill} under it. [follow]Follow for part four."
+    ],
+    "ru": [
+      "[title]{POV:|Представь:} ты бомж. [part]Часть третья.",
+      "У мужчины на Роллс-Ройсе [towers]{12|двенадцать} офисных башен. [say]«Помой все машины на моих парковках. [week]Каждую неделю».",
+      "[cars]Это {300|триста} машин. [alone]Одному не справиться.",
+      "[shelter]Ты возвращаешься в приют [hire]и нанимаешь трёх парней, которые спали рядом с тобой.",
+      "[year]Через год: [workers]{20|двадцать} работников, [vans]пять фургонов [flat]и своя квартира.",
+      "[bench]А сегодня ты вернулся к той скамейке… [bill]и оставил под ней {$100|сто долларов}. [follow]Подпишись на четвёртую часть."
+    ]
+  }
+}

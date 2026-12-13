@@ -9,14 +9,16 @@ const fs = require("fs"), path = require("path");
 
 const lang = process.argv[2] || "en";
 const opt = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const dir = path.join(__dirname, "out", lang);
+// --dir out/homeless/part1/en and --page story.html select a series part and its drawing
+const dir = opt("--dir") ? path.resolve(__dirname, opt("--dir")) : path.join(__dirname, "out", lang);
+const pageFile = opt("--page") || "scene.html";
 const tl = JSON.parse(fs.readFileSync(path.join(dir, "timeline.json"), "utf8"));
 
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on("pageerror", (e) => { console.error("page error:", e.message); process.exitCode = 1; });
-  await page.goto("file://" + path.join(__dirname, "scene.html") + "?render=1");
+  await page.goto("file://" + path.join(__dirname, pageFile) + "?render=1");
   await page.evaluate(async (tl) => {
     await Promise.all([900, 800, 500].map((w) => document.fonts.load(`${w} 40px Rubik`, "AБв")));
     await document.fonts.load('40px "Noto Color Emoji"', "👑");

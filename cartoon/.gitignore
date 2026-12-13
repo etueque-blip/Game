@@ -1,8 +1,8 @@
-out/*/frames.mp4
-out/*/mix.wav
-out/*/stills/
-out/*/sfx.json
-out/*/PREVIEW-*.mp4
-out/*/timeline.json
+out/**/frames.mp4
+out/**/mix.wav
+out/**/stills/
+out/**/sfx.json
+out/**/PREVIEW-*.mp4
+out/**/timeline.json
 __pycache__/
-out/*/voice.wav
+out/**/voice.wav
