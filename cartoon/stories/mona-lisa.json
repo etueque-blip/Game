@@ -1,0 +1,21 @@
+{
+  "_format": "Same markup as script.json: {shown|spoken} and [anchor]. Drawn by mona.html.",
+  "idea": "Who stole the Mona Lisa?",
+  "_facts": "Stolen Monday 21 Aug 1911 while the Louvre was closed, by Vincenzo Peruggia, an Italian handyman who had worked at the Louvre fitting protective glass. Missed until the next day. Apollinaire was arrested and Picasso questioned. Crowds came to see the empty wall. Peruggia kept it in a trunk in his Paris room for over two years, then offered it to a dealer in Florence (Dec 1913) and was arrested. Back in the Louvre in Jan 1914.",
+  "en": [
+    "[q]Who stole the Mona Lisa? [no]Not a master thief — [hand]a former Louvre handyman!",
+    "[date]Monday, August {21|twenty-first}, {1911|nineteen eleven}. [closed]The Louvre is closed. [vin]Vincenzo Peruggia, who once [glass]put glass on its paintings, [grab]lifts her off the wall.",
+    "[walk]And he simply walks out with her. [day]Nobody notices until the next day!",
+    "[police]Police even questioned [picasso]Pablo Picasso. [crowd]And crowds came just to stare at the [wall]empty wall.",
+    "[trunk]For over two years she hid in a trunk in his room. [florence]Then he tried to sell her in Florence — [caught]and got caught!",
+    "[back]She went home to the Louvre, [famous]now the most famous painting on Earth. [follow]Follow for more!"
+  ],
+  "ru": [
+    "[q]Кто украл Мону Лизу? [no]Не гениальный вор, [hand]а бывший рабочий Лувра!",
+    "[date]Понедельник, {21|двадцать первое} августа {1911|тысяча девятьсот одиннадцатого}. [closed]Лувр закрыт. [vin]Винченцо Перуджа, который когда-то [glass]ставил стёкла на картины, [grab]снимает её со стены.",
+    "[walk]И просто уходит с ней. [day]Пропажу замечают только на следующий день!",
+    "[police]Полиция допрашивала даже [picasso]Пабло Пикассо. [crowd]А толпы приходили посмотреть на [wall]пустую стену.",
+    "[trunk]Больше двух лет картина пролежала в сундуке у него в комнате. [florence]Потом он попытался продать её во Флоренции — [caught]и попался!",
+    "[back]Картина вернулась в Лувр [famous]и стала самой знаменитой в мире. [follow]Подписывайся!"
+  ]
+}

@@ -198,6 +198,60 @@ def story_music(dur):
     return out / np.abs(out).max() * 0.5
 
 
+# ---------------------------------------------------------------- music for a heist: 104 bpm, D minor, tiptoe bass + finger snaps
+def heist_music(dur):
+    bpm = 104
+    e8 = 60 / bpm / 2
+    n = int(dur * SR) + SR
+    out = np.zeros(n)
+
+    def put(x, t, g=1.0):
+        i = int(t * SR)
+        if i >= n:
+            return
+        x = x[:n - i]
+        out[i:i + len(x)] += g * x
+
+    def pluck(f, d=0.22, bright=3):  # pizzicato: short, plucked, a few harmonics
+        t = tt(d)
+        x = sum(np.sin(2 * np.pi * f * k * t) * np.exp(-t * (14 + 6 * k)) / k ** 1.2 for k in range(1, bright + 1))
+        return x * np.minimum(t / 0.003, 1)
+
+    def vibe(f, d=0.9):  # soft vibraphone-like bell with tremolo
+        t = tt(d)
+        x = (np.sin(2 * np.pi * f * t) + 0.25 * np.sin(2 * np.pi * 4 * f * t) * np.exp(-t * 6)) * np.exp(-t * 2.6)
+        return x * (1 + 0.25 * np.sin(2 * np.pi * 5.5 * t)) * np.minimum(t / 0.005, 1)
+
+    snap_src = bandpass(rnd.standard_normal(int(0.05 * SR)), 1800, 7000)
+    snap = snap_src / np.abs(snap_src).max() * env(len(snap_src), 0.0008, 0.012)
+    hat_src = bandpass(rnd.standard_normal(int(0.03 * SR)), 6000, 12000)
+    hat = hat_src / np.abs(hat_src).max() * env(len(hat_src), 0.001, 0.008)
+    hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
+    # one bar = 8 eighths; a creeping bass line over Dm | Dm | Bb | A
+    bass = [[38, None, 41, None, 45, None, 44, 45],
+            [38, None, 41, None, 45, None, 46, 45],
+            [34, None, 38, None, 41, None, 40, 41],
+            [33, None, 37, None, 40, None, 43, 44]]
+    tune = {1: [(0, 74), (3, 77), (5, 76)], 3: [(0, 73), (2, 76), (4, 79), (6, 81)]}  # sparse bells, bars 2 and 4
+    bars = int(dur / (8 * e8)) + 2
+    for b in range(bars):
+        t0 = b * 8 * e8
+        for s, m in enumerate(bass[b % 4]):
+            if m:
+                put(pluck(hz(m)), t0 + s * e8, 0.55)
+        for beat in (2, 6):
+            put(snap, t0 + beat * e8, 0.35)
+        for s in range(8):
+            put(hat, t0 + s * e8 + (e8 * 0.12 if s % 2 else 0), 0.05 if s % 2 else 0.08)
+        if b >= 2:
+            for s, m in tune.get(b % 4, []):
+                put(vibe(hz(m)), t0 + s * e8, 0.16)
+    t = np.arange(n) / SR
+    pad = sum(np.sin(2 * np.pi * f * t) for f in (hz(50), hz(57)))  # low D + A drone
+    out += 0.025 * pad * np.minimum(t / 2, 1)
+    return out / np.abs(out).max() * 0.5
+
+
 def load(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
@@ -219,7 +273,7 @@ def main():
         voice[i:i + len(v)] = v[:n - i]
         voice /= max(np.abs(voice).max(), 1e-6) / 0.9
 
-    m = (story_music if tl.get("music") == "story" else music)(tl["duration"])[:n]
+    m = {"story": story_music, "heist": heist_music}.get(tl.get("music"), music)(tl["duration"])[:n]
     # duck the music under the voice (envelope smoothed over ~150 ms)
     k = int(0.15 * SR)
     venv = np.convolve(np.abs(voice), np.ones(k) / k, mode="same")

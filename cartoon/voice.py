@@ -236,7 +236,7 @@ def main():
     ap.add_argument("--part", help="for a series: which part of the script, e.g. part1")
     ap.add_argument("--out", help="output folder (default out/<lang>)")
     ap.add_argument("--name", help="final video name (default burj-khalifa-<lang>)")
-    ap.add_argument("--music", default="hijaz", choices=["hijaz", "story"])
+    ap.add_argument("--music", default="hijaz", choices=["hijaz", "story", "heist"])
     ap.add_argument("--tempo", type=float, default=1.0, help="speed up --audio (pitch kept)")
     ap.add_argument("--max-pause", type=float, default=0.3, help="longest pause kept in --audio, seconds")
     ap.add_argument("--tail", type=float, default=TAIL, help="seconds of picture after the last word")
