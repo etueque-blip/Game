@@ -730,8 +730,12 @@ function put3d(group, name, x, y, z, ry = 0, o = {}) {
   const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx ?? 0, ry, 0, 'YXZ')), sv);
   PLACED.push({ group, name, m, o });
 }
+// На опубликованной странице модели лежат как ассеты: models.json даёт их адреса; локально — папка models/
+const MODEL_URLS = fetch('models.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
 async function loadModel(name, variant) {
-  const g = await gltfLoader.loadAsync(`models/${name}.glb`);
+  const url = (await MODEL_URLS)[name];
+  const g = url ? await gltfLoader.loadAsync(url).catch(() => gltfLoader.loadAsync(`models/${name}.glb`))
+                : await gltfLoader.loadAsync(`models/${name}.glb`);
   g.scene.updateMatrixWorld(true);
   const vext = g.parser.json.extensions?.KHR_materials_variants;
   const vi = variant && vext ? vext.variants.findIndex(v => v.name === variant) : -1;
