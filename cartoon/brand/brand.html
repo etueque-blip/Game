@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Jamal Explains: brand</title>
+<style>
+@font-face{font-family:Rubik;font-weight:800;src:url(../fonts/Rubik-800.ttf)}
+@font-face{font-family:Rubik;font-weight:900;src:url(../fonts/Rubik-900.ttf)}
+body{margin:0;background:#888}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>
+"use strict";
+const cv = document.getElementById("c"); let g = cv.getContext("2d");
+const INK = "#1B1530", GOLD = "#FFD23F", B = "#D9A05B", BD = "#B97F3E", RED = "#E8414B";
+const TEXT = {
+  en: { name: "JAMAL", sub: "EXPLAINS", tag: "Surprising facts in 40 seconds" },
+  ru: { name: "ДЖАМАЛ", sub: "ОБЪЯСНЯЕТ", tag: "Удивительные факты за 40 секунд" },
+};
+const THEME = {
+  en: { top: "#2E9BF0", mid: "#8DD4FF", bot: "#FFE7AE", city: "#5F87AA", far: "#86AFCF", sand: "#F2C879" },
+  ru: { top: "#4C2A85", mid: "#EF5B5E", bot: "#FFBE6B", city: "#5A3365", far: "#8D4C78", sand: "#F2C879" },
+};
+const font = (w, s) => `${w} ${s}px Rubik`;
+function size(w, h) { cv.width = w; cv.height = h; g.clearRect(0, 0, w, h); }
+function fit(s, px, maxW, w = 900) { g.font = font(w, px); const m = g.measureText(s).width; return m > maxW ? px * maxW / m : px; }
+function outlinedText(s, x, y, px, fill, stroke = 0, align = "left") {
+  g.font = font(900, px); g.textAlign = align; g.textBaseline = "middle"; g.lineJoin = "round";
+  if (stroke) { g.lineWidth = stroke; g.strokeStyle = INK; g.strokeText(s, x, y); }
+  g.fillStyle = fill; g.fillText(s, x, y);
+}
+
+// the narrator from the cartoon: neck, scarf and head, in the same shapes as scene.html
+function camelBust(mouth = .55) {
+  g.save();
+  g.lineWidth = 7; g.strokeStyle = INK; g.lineJoin = "round"; g.lineCap = "round";
+  g.rotate(-.15);
+  g.beginPath(); g.moveTo(-40, 30); g.quadraticCurveTo(-10, -120, 40, -200); g.lineTo(100, -185); g.quadraticCurveTo(50, -90, 55, 40); g.closePath();
+  g.fillStyle = B; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-28, -40); g.quadraticCurveTo(20, -10, 62, -40); g.lineTo(62, -10); g.quadraticCurveTo(20, 20, -30, -10); g.closePath(); g.fillStyle = RED; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(40, -20); g.lineTo(70, 60); g.lineTo(40, 64); g.closePath(); g.fill(); g.stroke();
+  g.translate(70, -215); g.rotate(.15);
+  g.beginPath(); g.ellipse(-6, -30, 22, 14, -.5, 0, 7); g.fillStyle = BD; g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(25, 0, 82, 58, 0, 0, 7); g.fillStyle = B; g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(88, 18, 48, 42, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(112, 4, 7, 5, .6, 0, 7); g.fillStyle = INK; g.fill();
+  g.beginPath(); g.ellipse(92, 40, 26 + mouth * 4, 3 + mouth * 17, 0, 0, 7); g.fillStyle = "#5A1E2E"; g.fill(); g.lineWidth = 5; g.stroke();
+  g.beginPath(); g.ellipse(92, 48 + mouth * 4, 14, 6 * mouth, 0, 0, 7); g.fillStyle = "#FF7A8A"; g.fill();
+  g.beginPath(); g.ellipse(30, -8, 26, 30, 0, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 5; g.stroke();
+  g.beginPath(); g.arc(34, -8, 12, 0, 7); g.fillStyle = INK; g.fill();
+  g.beginPath(); g.arc(38, -13, 4, 0, 7); g.fillStyle = "#fff"; g.fill();
+  g.beginPath(); g.lineWidth = 7; g.moveTo(8, -54); g.lineTo(52, -60); g.stroke();
+  g.beginPath(); g.ellipse(60, 16, 14, 8, 0, 0, 7); g.fillStyle = "rgba(255,110,110,.45)"; g.fill();
+  g.restore();
+}
+function bubble(x, y, r, ch, flip = 1) {
+  g.save(); g.translate(x, y); g.scale(flip, 1);
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.moveTo(-r * .55, r * .75); g.lineTo(-r * 1.05, r * 1.25); g.lineTo(-r * .1, r * .95);
+  g.fillStyle = GOLD; g.fill(); g.lineWidth = r * .12; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke();
+  g.scale(flip, 1); outlinedText(ch, 0, r * .08, r * 1.3, INK, 0, "center");
+  g.restore();
+}
+function tower(x, base, h, color) { // simple stepped silhouette
+  g.fillStyle = color;
+  const steps = [[.22, .2], [.18, .36], [.14, .5], [.11, .62], [.08, .74], [.055, .86], [.035, 1]];
+  steps.forEach(([w, k]) => g.fillRect(x - w * h * .5, base - k * h * .72, w * h, k * h * .72));
+  g.beginPath(); g.moveTo(x - .03 * h, base - .72 * h); g.lineTo(x, base - h); g.lineTo(x + .03 * h, base - .72 * h); g.fill();
+}
+function skyline(w, base, t, scale = 1) {
+  const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(9);
+  for (let x = -20; x < w; ) {
+    const bw = (60 + r() * 90) * scale, bh = (80 + r() * 260) * scale;
+    g.fillStyle = r() < .5 ? t.far : t.city; g.fillRect(x, base - bh, bw, bh); x += bw + 8 * scale;
+  }
+}
+
+// ---------------------------------------------------------------- 1. profile picture (1024x1024, works as a circle)
+function avatar(lang) { size(1024, 1024); avatarArt(lang); }
+function avatarArt(lang) {
+  const t = THEME[lang];
+  const gr = g.createLinearGradient(0, 0, 0, 1024);
+  gr.addColorStop(0, t.top); gr.addColorStop(.62, t.mid); gr.addColorStop(1, t.bot);
+  g.fillStyle = gr; g.fillRect(0, 0, 1024, 1024);
+  g.beginPath(); g.arc(600, 250, 95, 0, 7); g.fillStyle = "rgba(255,241,184,.75)"; g.fill();
+  tower(215, 900, 720, t.city);
+  skyline(1024, 900, t, 1.1);
+  g.fillStyle = t.sand; g.beginPath(); g.moveTo(0, 880); g.quadraticCurveTo(512, 800, 1024, 880); g.lineTo(1024, 1024); g.lineTo(0, 1024); g.fill();
+  g.save(); g.translate(370, 1090); g.scale(2.7, 2.7); camelBust(.6); g.restore();
+  bubble(800, 245, 88, "?");
+}
+
+function badge(lang, x, y, r) {
+  const off = document.createElement("canvas"); off.width = off.height = 1024;
+  const main = g; g = off.getContext("2d"); avatarArt(lang); g = main;
+  g.save();
+  g.beginPath(); g.arc(x + r * .05, y + r * .07, r * 1.1, 0, 7); g.fillStyle = INK; g.fill();
+  g.beginPath(); g.arc(x, y, r * 1.1, 0, 7); g.fillStyle = GOLD; g.fill(); g.lineWidth = r * .045; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+  g.drawImage(off, x - r, y - r, 2 * r, 2 * r);
+  g.restore();
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = r * .045; g.strokeStyle = INK; g.stroke();
+}
+
+// ---------------------------------------------------------------- 2. logo with the name (transparent)
+function wordmark(lang, w = 1800, h = 760) {
+  const L = TEXT[lang]; size(w, h);
+  badge(lang, 330, 380, 285);
+  const x = 700, maxW = w - x - 50;
+  const s1 = fit(L.name, 250, maxW);
+  g.save(); g.translate(10, 14); outlinedText(L.name, x, 290, s1, INK, 26); g.restore();
+  outlinedText(L.name, x, 290, s1, GOLD, 26);
+  const s2 = fit(L.sub, 110, maxW - 80);
+  g.font = font(900, s2); const pw = g.measureText(L.sub).width + 80, ph = s2 * 1.45;
+  g.beginPath(); g.roundRect(x + 4, 450, pw, ph, ph / 2); g.fillStyle = INK; g.fill();
+  g.lineWidth = 9; g.strokeStyle = GOLD; g.stroke();
+  outlinedText(L.sub, x + 4 + pw / 2, 450 + ph / 2 + 4, s2, "#fff", 0, "center");
+}
+
+// ---------------------------------------------------------------- 3. YouTube banner (2560x1440, logo inside the 1546x423 safe area)
+function banner(lang) {
+  const t = THEME[lang], L = TEXT[lang]; size(2560, 1440);
+  const gr = g.createLinearGradient(0, 0, 0, 1440);
+  gr.addColorStop(0, t.top); gr.addColorStop(.6, t.mid); gr.addColorStop(1, t.bot);
+  g.fillStyle = gr; g.fillRect(0, 0, 2560, 1440);
+  g.beginPath(); g.arc(560, 520, 150, 0, 7); g.fillStyle = "rgba(255,241,184,.85)"; g.fill();
+  tower(2050, 1160, 1000, t.city);
+  skyline(2560, 1160, t, 1.3);
+  g.fillStyle = t.sand; g.beginPath(); g.moveTo(0, 1130); g.quadraticCurveTo(1280, 1040, 2560, 1130); g.lineTo(2560, 1440); g.lineTo(0, 1440); g.fill();
+  // panel behind the safe area so the name reads on any background
+  g.beginPath(); g.roundRect(507, 510, 1546, 420, 60); g.fillStyle = "rgba(27,21,48,.55)"; g.fill();
+  badge(lang, 720, 720, 165);
+  const x = 935, maxW = 1080;
+  const s1 = fit(L.name, 190, maxW);
+  outlinedText(L.name, x, 615, s1, GOLD, 22);
+  const s2 = fit(L.sub, 80, maxW);
+  g.font = font(900, s2); const pw = g.measureText(L.sub).width + 64, ph = s2 * 1.45;
+  g.beginPath(); g.roundRect(x, 712, pw, ph, ph / 2); g.fillStyle = INK; g.fill(); g.lineWidth = 7; g.strokeStyle = GOLD; g.stroke();
+  outlinedText(L.sub, x + pw / 2, 712 + ph / 2 + 3, s2, "#fff", 0, "center");
+  outlinedText(L.tag, x, 880, fit(L.tag, 54, maxW, 800), "#fff", 0);
+}
+window.brand = { avatar, wordmark, banner };
+</script>
+</body></html>
