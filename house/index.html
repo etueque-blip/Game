@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Дом с патио — 3D</title>
-<meta name="claude:search" content="Интерактивная 3D-модель двухэтажного дома с внутренним двором, собранная на three.js в реальных метрах по эскизному проекту. Кинематографичная прогулка проходит через двор, портал, двусветный холл, лестницу, галерею и спальню; можно открыть планы этажей в разрезе, зайти в любую комнату и переключить день и вечер. Похоже на архитектурную визуализацию или презентацию дома от застройщика.">
+<meta name="claude:search" content="Интерактивная 3D-модель двухэтажного дома с внутренним двором: бежевый известняковый фасад, двор с зеркальным бассейном, фонтаном, оливами и самшитом, интерьеры с настоящими 3D-моделями мебели и люстр. Кинематографичная прогулка проходит через двор, портал, двусветный холл, кухню, лестницу, галерею, спальню, террасу и лаунж-бар с бильярдом; можно открыть планы этажей в разрезе, зайти в любую комнату и переключить день и вечер. Похоже на премиальную архитектурную визуализацию.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
@@ -28,6 +28,7 @@ body.clean .ui>*{pointer-events:none}
 .brand{line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.45),0 1px 14px rgba(0,0,0,.5)}
 .brand b{display:block;font-size:22px;font-weight:800;letter-spacing:.02em}
 .brand span{font-size:12px;color:#e4d9cb;display:block;margin-top:3px}
+.brand .cr{display:block;margin-top:4px;font-size:10px;line-height:1.3;color:rgba(228,217,203,.62);max-width:300px}
 .tabs{display:flex;gap:2px;padding:4px;border-radius:99px}
 .tabs button{padding:8px 15px;border-radius:99px;font-size:13px;font-weight:600;color:var(--mut);min-height:36px;transition:background .25s,color .25s}
 .tabs button.on{background:var(--ink);color:#17130f}
@@ -144,7 +145,7 @@ body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
 
 <div class="ui">
   <header class="top">
-    <div class="brand"><b>Дом с патио</b><span id="ctx">Эскизный проект · 983,81 м²</span></div>
+    <div class="brand"><b>Дом с патио</b><span id="ctx">Эскизный проект · 983,81 м²</span><small class="cr">3D-модели: Poly Haven (CC0) · Wayfair, Khronos glTF Sample Assets (CC BY 4.0)</small></div>
     <nav class="tabs glass" id="tabs" aria-label="Разделы">
       <button type="button" data-tab="ext" class="on">Дом</button>
       <button type="button" data-tab="f1">1 этаж</button>
