@@ -43,6 +43,10 @@ For each part and language, with the voice saved as `voices/homeless-partN-<lang
     node render.js en --dir out/homeless/part1/en --page story.html
     python3 audio.py out/homeless/part1/en      # -> out/homeless/part1/en/homeless-part1-en.mp4
 
+Voices (the same as the Burj Khalifa videos): EN "Brian - Deep, Resonant and Comforting", the
+professional version `Gubgw9l4dtIoQA9YZHgx`; RU "Leonid Fomichev" `bg9LrEYQkRYwqkxA8VOy`.
+Model eleven_v4, stability 40 %, similarity 80 %.
+
 Use `--estimate` instead of `--audio …` to check the drawing without a voice: `audio.py` then
 writes `PREVIEW-<name>.mp4`, with music and sound effects only.
 
