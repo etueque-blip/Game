@@ -1,0 +1,20 @@
+{
+  "_format": "One entry per scene. {shown|spoken} shows the first part in captions and speaks the second. [name] marks the moment the next word is spoken, so the animation can react to it.",
+  "idea": "Who owns Burj Khalifa?",
+  "en": [
+    "[q]Who owns the tallest building on Earth? [no]Not the sheikh it's named after!",
+    "[stats]Burj Khalifa: [h]{828} meters, [fl]{163} floors. [own]It belongs to Emaar, a Dubai developer [founder]founded by Mohamed Alabbar.",
+    "But it was meant to be called [bd]Burj Dubai. Then in [y09]{2009} Dubai [broke]ran out of money, and [ad]Abu Dhabi bailed it out with [money]{$10 billion|ten billion dollars}.",
+    "So on [open]opening day in {2010}, it was [rename]renamed after Abu Dhabi's ruler, [kh]Sheikh Khalifa.",
+    "And the [apt]apartments? [sold]Sold to private buyers. Billionaire [shetty]B.R. Shetty bought the [f100]entire {100th} floor!",
+    "So who owns it? [c1]A company, [c2]a sheikh's name, [c3]and hundreds of neighbours. [follow]Follow for more!"
+  ],
+  "ru": [
+    "[q]Кому принадлежит самое высокое здание в мире? [no]Точно не шейху, чьё имя оно носит!",
+    "[stats]Бурдж-Халифа: [h]{828|восемьсот двадцать восемь} метров, [fl]{163|сто шестьдесят три} этажа. [own]Владелец — компания «Эмаар», [founder]её основал Мохаммед Аль-Аббар.",
+    "А называться башня должна была [bd]«Бурдж-Дубай». Но в [y09]{2009|две тысячи девятом} году у Дубая [broke]кончились деньги, и [ad]Абу-Даби дал ему [money]{$10 млрд|десять миллиардов долларов}.",
+    "Поэтому в [open]день открытия, в {2010|две тысячи десятом}, башню [rename]назвали в честь правителя Абу-Даби — [kh]шейха Халифы.",
+    "А [apt]квартиры? [sold]Их раскупили частные владельцы. Миллиардер [shetty]{Б. Р. Шетти|Би Ар Шетти} купил [f100]целый {100-й|сотый} этаж!",
+    "Так чья башня? [c1]Компании, [c2]имя — шейха, [c3]а квартиры — сотен соседей. [follow]Подписывайся!"
+  ]
+}
