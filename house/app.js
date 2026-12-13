@@ -226,6 +226,36 @@ function buildTextures() {
     veins(g, s, 9, 'rgba(150,140,128,A)', 0.5, 1.4); veins(g, s, 4, 'rgba(196,186,174,A)', 2, 4);
     grid(g, s, 2, 2, 2, 'rgba(170,160,150,.8)');
   }, (g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); grid(g, s, 2, 2, 3, '#000'); }, 1024, 2.4, 2.5);
+  // Венецианская штукатурка: тёплый беж, мраморные облака, следы шпателя и едва видимые прожилки
+  T.venetian = mk((g, s) => {
+    g.fillStyle = '#e6d4b8'; g.fillRect(0, 0, s, s);
+    blobs(g, s, 46, 'rgba(198,168,128,A)', 50, 210, 0.24); blobs(g, s, 38, 'rgba(246,238,224,A)', 40, 170, 0.32);
+    for (let i = 0; i < 520; i++) {
+      const x = rnd() * s, y = rnd() * s, r = R(30, 110), a0 = rnd() * 6, light = rnd() < 0.5;
+      g.strokeStyle = light ? `rgba(250,243,231,${R(0.05, 0.14)})` : `rgba(178,152,118,${R(0.04, 0.1)})`; g.lineWidth = R(6, 22);
+      for (const [ox, oy] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) { g.beginPath(); g.arc(x + ox, y + oy, r, a0, a0 + R(0.3, 0.9)); g.stroke(); }
+    }
+    veins(g, s, 4, 'rgba(176,148,110,A)', 0.3, 0.8); veins(g, s, 3, 'rgba(250,244,232,A)', 1.5, 3);
+    dots(g, s, 2600, ['#d3c2a8', '#f3eadb'], 0.5, 1.3, 0.1, 0.3);
+  }, (g, s) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 420; i++) { const x = rnd() * s, y = rnd() * s, r = R(30, 110), a0 = rnd() * 6; g.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.08)'; g.lineWidth = R(6, 20); for (const [ox, oy] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) { g.beginPath(); g.arc(x + ox, y + oy, r, a0, a0 + R(0.3, 0.9)); g.stroke(); } }
+  }, 1024, 2.8, 1.2);
+  // Пол: бежевый мрамор крема-марфиль, плиты 1,2 × 1,2 м
+  T.crema = mk((g, s) => {
+    const n = 2, c = s / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = `hsl(${R(35, 38)},${R(40, 46)}%,${R(79, 82)}%)`; g.fillRect(i * c, j * c, c, c); }
+    blobs(g, s, 40, 'rgba(196,166,124,A)', 40, 180, 0.2); blobs(g, s, 30, 'rgba(250,242,228,A)', 30, 150, 0.35);
+    veins(g, s, 8, 'rgba(150,118,82,A)', 0.4, 1.2); veins(g, s, 4, 'rgba(252,246,236,A)', 1.5, 3.5);
+    dots(g, s, 5000, ['#cdb796', '#f4ead8', '#bba27e'], 0.4, 1.2, 0.12, 0.35);
+    grid(g, s, n, n, 2, 'rgba(150,128,100,.55)');
+  }, (g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); grid(g, s, 2, 2, 3, '#000'); }, 1024, 2.4, 2.5);
+  // Тёплый калакатта: светлый камень с золотисто-серыми жилами — столешницы, ванные, камины, акцентные стены
+  T.calacatta = mk((g, s) => {
+    g.fillStyle = '#f4eee5'; g.fillRect(0, 0, s, s); blobs(g, s, 26, 'rgba(206,194,176,A)', 80, 260, 0.28); blobs(g, s, 14, 'rgba(255,252,246,A)', 60, 200, 0.4);
+    veins(g, s, 2, 'rgba(196,184,166,A)', 6, 10); veins(g, s, 3, 'rgba(122,108,92,A)', 1.4, 2.8); veins(g, s, 3, 'rgba(178,150,106,A)', 0.5, 1.1);
+    dots(g, s, 2000, ['#d9ccba', '#ffffff'], 0.4, 1.1, 0.1, 0.3);
+  }, null, 1024, 2.6);
   T.paving = mk((g, s) => {
     const cols = 4, rows = 6, cw = s / cols, rh = s / rows;
     for (let r = 0; r < rows; r++) for (let c = -1; c <= cols; c++) {
@@ -312,10 +342,11 @@ function buildMaterials() {
     glass: std({ color: 0xc9d6dc, metalness: 0.9, roughness: 0.03, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.8 }),
     glassIn: std({ color: 0xe4eef0, metalness: 0.3, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
     panel: std({ color: 0x4f4b47, roughness: 0.5, metalness: 0.2 }),
-    wallIn: std({ color: 0xf1e9dd, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.12, 0.12), roughness: 0.95 }),
+    wallIn: std({ ...n(T.venetian, 0.35), roughness: 0.5, envMapIntensity: 0.55 }),
+    ceil: std({ color: 0xf4ece0, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.1, 0.1), roughness: 0.95 }),
     cap: std({ color: 0x2e2926, roughness: 0.9 }),
     parquet: std({ ...n(T.parquet, 0.6), roughness: 0.42 }),
-    floorStone: std({ ...n(T.marbleW, 0.35), color: 0xf6eee2, roughness: 0.11, envMapIntensity: 1.15 }),
+    floorStone: std({ ...n(T.crema, 0.35), roughness: 0.1, envMapIntensity: 0.85 }),
     concrete: std({ ...T.concrete, roughness: 0.85 }),
     paving: std({ ...n(T.paving, 0.8), roughness: 0.82 }),
     lawn: std({ ...n(T.lawn, 1.0), roughness: 1, envMapIntensity: 0.6 }),
@@ -327,7 +358,7 @@ function buildMaterials() {
     walnut: std({ ...T.walnut, roughness: 0.5 }),
     oak: std({ ...T.oak, roughness: 0.55 }),
     stone: std({ ...T.marbleW, color: 0xe6ddd0, roughness: 0.3 }),
-    stoneW: std({ ...T.marbleW, roughness: 0.14 }),
+    stoneW: std({ ...T.calacatta, roughness: 0.12, envMapIntensity: 1.1 }),
     black: std({ color: 0x1d1c1b, roughness: 0.35, metalness: 0.3 }),
     brass: std({ color: 0xc8a065, metalness: 1, roughness: 0.25 }),
     ceramic: std({ color: 0xfbfaf8, roughness: 0.08 }),
@@ -409,7 +440,7 @@ function add(group, mat, geo) {
   let b = buckets.get(k); if (!b) { b = { group, mat, geos: [] }; buckets.set(k, b); }
   b.geos.push(prep(geo));
 }
-const BOX_UV = new Set(['stucco', 'trim', 'plinth', 'marble', 'stoneW', 'walnut', 'walnutD', 'oak', 'hedge', 'cypress']);
+const BOX_UV = new Set(['stucco', 'trim', 'plinth', 'marble', 'stoneW', 'wallIn', 'walnut', 'walnutD', 'oak', 'hedge', 'cypress']);
 function boxUV(g) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -915,7 +946,7 @@ function curtains(o, m, t, floorY, railY, group) {
 // Скрытая подсветка потолка: гипсовый короб по периметру + светодиодная лента + точечные светильники
 function cove(group, x0, z0, x1, z1, top, inset = 0.38) {
   const y = top - 0.2, b = 0.12;
-  for (const [ax, az, bx, bz] of [[x0, z0, x1, z0 + inset], [x0, z1 - inset, x1, z1], [x0, z0 + inset, x0 + inset, z1 - inset], [x1 - inset, z0 + inset, x1, z1 - inset]]) add(group, 'wallIn', slab(rect(ax, az, bx, bz), y, b));
+  for (const [ax, az, bx, bz] of [[x0, z0, x1, z0 + inset], [x0, z1 - inset, x1, z1], [x0, z0 + inset, x0 + inset, z1 - inset], [x1 - inset, z0 + inset, x1, z1 - inset]]) add(group, 'ceil', slab(rect(ax, az, bx, bz), y, b));
   const e = 0.02, yi = y + b + 0.01;
   for (const [ax, az, bx, bz] of [[x0 + inset, z0 + inset, x1 - inset, z0 + inset + e], [x0 + inset, z1 - inset - e, x1 - inset, z1 - inset], [x0 + inset, z0 + inset, x0 + inset + e, z1 - inset], [x1 - inset - e, z0 + inset, x1 - inset, z1 - inset]]) add(group, 'cove', slab(rect(ax, az, bx, bz), yi, 0.01));
   const glow = new THREE.PlaneGeometry(x1 - x0 - 2 * inset, z1 - z0 - 2 * inset); glow.rotateX(PI / 2); glow.translate((x0 + x1) / 2, top - 0.01, (z0 + z1) / 2); add(group, 'coveGlow', glow);
@@ -973,8 +1004,8 @@ function buildHouse() {
   const slabOuter = [[16.45, -0.2], [33.9, -0.2], [33.9, 7.1], [31.7, 7.1], [31.7, 29.9], [16.45, 29.9]];
   const voidHall = rect(16.85, 7.3, 24.0, 21.1), stairHole = rect(26.0, 15.3, 31.3, 21.1);
   const s2 = slab(slabOuter, C1, FL2 - C1, [voidHall, stairHole]);
-  add(G.L2, 'wallIn', s2);
-  add(G.L3, 'wallIn', slab(slabOuter, C2, 0.4));
+  add(G.L2, 'ceil', s2);
+  add(G.L3, 'ceil', slab(slabOuter, C2, 0.4));
 
   // Полы 1 этажа
   const y1 = FL1 + 0.003;
@@ -1091,7 +1122,7 @@ function buildStair() {
   for (const zc of [16.15, 20.25]) {
     for (let i = 0; i < n; i++) add(G.L2, 'floorStone', boxG(run + 0.01, rise + 0.04, 1.3, 29.6 - run * (i + 0.5), land + rise * i, zc));
     const sh = new THREE.Shape([new THREE.Vector2(29.6, land - 0.3), new THREE.Vector2(26.0, FL2 - 0.3), new THREE.Vector2(26.0, FL2), new THREE.Vector2(29.6, land)]);
-    const q = new THREE.ExtrudeGeometry(sh, { depth: 1.3, bevelEnabled: false }); q.translate(0, 0, zc - 0.65); add(G.L2, 'wallIn', q);
+    const q = new THREE.ExtrudeGeometry(sh, { depth: 1.3, bevelEnabled: false }); q.translate(0, 0, zc - 0.65); add(G.L2, 'ceil', q);
     const zin = zc < 18 ? 16.87 : 19.53;
     cheek(zin, 26.0, 29.6, FL2, land, (x, y) => y - 0.3, G.L2);
   }
@@ -1122,8 +1153,8 @@ function buildWings() {
   for (const [a, b, ins] of [[[-0.2, -0.25], [16.4, -0.25], CT_IN], [[2.15, 6.45], [16.4, 6.45], CT_IN], [[-6.15, -0.25], [-6.15, 29.95], LW_IN], [[-6.15, -0.25], [-0.2, -0.25], LW_IN], [[2.15, 6.45], [2.15, 29.95], LW_IN], [[2.15, 29.95], [-6.15, 29.95], LW_IN]])
     cornice(a, b, ins, G.wingRoof, WING_CORNICE);
   const sky1 = rect(2.45, 1.7, 6.05, 4.1), sky2 = rect(10.6, 1.7, 14.2, 4.1);
-  add(G.wingRoof, 'wallIn', slab(rect(-0.2, -0.25, 16.4, 6.45), WING - 0.12, 0.42, [sky1, sky2]));
-  add(G.wingRoof, 'wallIn', slab(rect(-6.15, -0.25, 2.15, 29.95), WING - 0.12, 0.42));
+  add(G.wingRoof, 'ceil', slab(rect(-0.2, -0.25, 16.4, 6.45), WING - 0.12, 0.42, [sky1, sky2]));
+  add(G.wingRoof, 'ceil', slab(rect(-6.15, -0.25, 2.15, 29.95), WING - 0.12, 0.42));
   hipRoof(-0.6, -0.7, 16.4, 6.95, WING + 0.3, 0.75, G.wingRoof);
   hipRoof(-6.65, -0.7, 2.65, 30.45, WING + 0.3, 1.1, G.wingRoof);
   for (const [x0, z0, x1, z1] of [[2.45, 1.7, 6.05, 4.1], [10.6, 1.7, 14.2, 4.1]]) {
