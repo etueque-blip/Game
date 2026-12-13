@@ -233,6 +233,8 @@ def main():
     ap.add_argument("--speed", type=float, default=1.08)
     ap.add_argument("--audio", help="use this recording instead of calling the API")
     ap.add_argument("--tempo", type=float, default=1.0, help="speed up --audio (pitch kept)")
+    ap.add_argument("--max-pause", type=float, default=0.3, help="longest pause kept in --audio, seconds")
+    ap.add_argument("--tail", type=float, default=TAIL, help="seconds of picture after the last word")
     args = ap.parse_args()
 
     script = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8"))
@@ -246,7 +248,7 @@ def main():
         voice_file = None
     elif args.audio:
         voice_file = os.path.join(outdir, "voice.wav")
-        own_audio(args.audio, voice_file, args.tempo)
+        own_audio(args.audio, voice_file, args.tempo, args.max_pause)
         cs, ce = recognize(voice_file, spoken, args.lang)
     else:
         audio, cs, ce = eleven(spoken, args.voice, args.speed)
@@ -262,12 +264,12 @@ def main():
 
     n_scenes = len(script[args.lang])
     first = [min(w["t0"] for w in tl_words if w["scene"] == i) for i in range(n_scenes)]
-    duration = round(ce[-1] + LEAD + TAIL, 3)
+    duration = round(float(ce[-1]) + LEAD + args.tail, 3)
     scenes = []
     for i in range(n_scenes):
         t0 = 0.0 if i == 0 else first[i] - 0.25
         t1 = first[i + 1] - 0.25 if i + 1 < n_scenes else duration
-        scenes.append(dict(t0=round(t0, 3), t1=round(t1, 3)))
+        scenes.append(dict(t0=round(float(t0), 3), t1=round(float(t1), 3)))
 
     n_frames = int(round(duration * FPS))
     if voice_file:
