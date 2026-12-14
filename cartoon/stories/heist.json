@@ -1,0 +1,21 @@
+{
+  "_format": "Same markup as script.json: {shown|spoken} and [anchor]. Drawn by heist.html.",
+  "idea": "The bank robbed through the sewers (Nice, 1976)",
+  "_facts": "July 1976, over the long Bastille Day weekend, Albert Spaggiari's gang broke into the vault of the Société Générale bank in Nice through an ~8 m tunnel dug from the city sewers over about two months. They opened hundreds of safe-deposit boxes, ate a meal in the vault and left the message 'Sans armes, ni haine, ni violence'. Loot estimated at 46-50 million francs; most of it was never recovered. Spaggiari was arrested in October 1976 and escaped on 10 March 1977 by jumping from the investigating judge's office window onto a car roof and riding off on a waiting motorcycle. He was never caught again and died in 1989.",
+  "en": [
+    "[q]How do you rob a bank without hurting anyone? [sewer]Through the sewers!",
+    "[nice]Nice, France, {1976|nineteen seventy-six}. [dig]For two months a gang digs a tunnel [tunnel]right under a bank vault.",
+    "[weekend]Over a holiday weekend [in]they crawl inside [boxes]and open hundreds of safe boxes. [picnic]They even have a picnic in there!",
+    "[note]On the wall they leave a message: [words]“No weapons, no hatred, no violence.”",
+    "[boss]The leader, Albert Spaggiari, [caught]got caught. [window]But he jumped out of the judge's window [moto]and sped off on a motorcycle.",
+    "[never]He was never caught again, [money]and most of the money was never found. [follow]Follow for more!"
+  ],
+  "ru": [
+    "[q]Как ограбить банк и никого не ранить? [sewer]Через канализацию!",
+    "[nice]Ницца, {1976|семьдесят шестой} год. [dig]Два месяца банда роет тоннель [tunnel]прямо под хранилище банка.",
+    "[weekend]На праздничные выходные [in]они пробираются внутрь [boxes]и вскрывают сотни ячеек. [picnic]И даже устраивают там пикник!",
+    "[note]А на стене оставляют надпись: [words]«Без оружия, без ненависти, без насилия».",
+    "[boss]Главаря, Альбера Спаджари, [caught]поймали. [window]Но он выпрыгнул в окно кабинета судьи [moto]и умчался на мотоцикле.",
+    "[never]Его так и не нашли. [money]Как и большую часть денег. [follow]Подписывайся!"
+  ]
+}

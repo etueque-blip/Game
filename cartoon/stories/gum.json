@@ -1,0 +1,19 @@
+{
+  "_format": "Same markup as script.json: {shown|spoken} and [anchor]. Drawn by gum.html.",
+  "idea": "Is chewing gum after a meal bad? (Gum myths)",
+  "_facts": "ADA: clinical studies link chewing sugarless gum for 20 minutes after meals with fewer cavities; chewing raises saliva flow, which washes away food debris and neutralises acid; it does not replace brushing. Swallowed gum does not stay in the stomach for 7 years: the gum base isn't digested but passes through like other indigestible food within days (Duke, Mayo Clinic, Cleveland Clinic). Swallowing a lot of gum, especially regularly, can cause blockages; large amounts of sugar alcohols upset the stomach.",
+  "en": [
+    "[q]Is chewing gum after a meal bad for you? [no]Quite the opposite!",
+    "[dentist]Dentists say: [twenty]twenty minutes of sugar-free gum after eating. [saliva]You make more saliva, [wash]it washes away food [teeth]and helps protect your teeth.",
+    "[sugar]But only sugar-free! [brush]And it doesn't replace brushing.",
+    "[myth]And if you swallow it, [seven]does it stay in your stomach for seven years? [no2]No! [out]It passes in a few days.",
+    "[many]Still, don't swallow lots of it. [follow]Follow for more!"
+  ],
+  "ru": [
+    "[q]Правда, что жвачку вредно жевать после еды? [no]Всё наоборот!",
+    "[dentist]Стоматологи советуют [twenty]двадцать минут жвачки без сахара после еды. [saliva]Слюны становится больше, [wash]она смывает остатки пищи [teeth]и защищает зубы.",
+    "[sugar]Но только без сахара! [brush]И чистку зубов она не заменяет.",
+    "[myth]А если проглотить, [seven]она останется в желудке на семь лет? [no2]Нет! [out]Выйдет сама за несколько дней.",
+    "[many]Но глотать много жвачки всё-таки не стоит. [follow]Подписывайся!"
+  ]
+}

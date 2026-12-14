@@ -1,0 +1,21 @@
+{
+  "_format": "Same markup as script.json: {shown|spoken} and [anchor]. Drawn by moon.html.",
+  "idea": "Who owns the Moon?",
+  "_facts": "The 1967 Outer Space Treaty bars any nation from claiming the Moon. In 1980 Dennis Hope (Nevada) argued it says nothing about individuals, wrote to the UN claiming ownership, got no reply, and has sold 'lunar plots' since (Lunar Embassy), historically $19.99 an acre, more recently ~$35. He says millions of plots/buyers (self-reported). Legal experts: the deeds have no legal force; he calls them novelty gifts.",
+  "en": [
+    "[q]Who owns the Moon? [nobody]Officially, nobody. [but]But one American sells it piece by piece!",
+    "[treaty]In {1967|nineteen sixty-seven} countries agreed: [nocountry]no nation can claim the Moon.",
+    "[dennis]In {1980|nineteen eighty} Dennis Hope noticed: [people]it says nothing about people! [letter]He wrote to the UN, [silence]got no answer,",
+    "[sell]and started selling plots, [price]from about twenty dollars an acre. [millions]He says millions have bought one!",
+    "[law]But lawyers say: [paper]that certificate is just a pretty piece of paper.",
+    "[flag]So the Moon still belongs to no one. [follow]Follow for more!"
+  ],
+  "ru": [
+    "[q]Кому принадлежит Луна? [nobody]Официально — никому. [but]Но один американец продаёт её по кусочкам!",
+    "[treaty]В {1967|шестьдесят седьмом} году страны договорились: [nocountry]ни одна страна не может присвоить Луну.",
+    "[dennis]А в {1980|восьмидесятом} Деннис Хоуп заметил: [people]про людей там ни слова! [letter]Он написал в ООН, [silence]ответа не получил",
+    "[sell]и начал продавать участки [price]от двадцати долларов за акр. [millions]Говорит, покупателей — миллионы!",
+    "[law]Вот только юристы говорят: [paper]такой сертификат — просто красивая бумажка.",
+    "[flag]Так что Луна по-прежнему ничья. [follow]Подписывайся!"
+  ]
+}

@@ -84,3 +84,39 @@ January 1914.
 
 Requirements: Python 3 + numpy, Node + Playwright (Chromium), ffmpeg.
 Font: Rubik (SIL Open Font License), in `fonts/`.
+
+## Three more: the sewer heist, who owns the Moon, chewing gum after meals
+
+Shared drawing code (helpers, captions, people, the camel, cards, frame, preview) now lives in
+`common.js`; each page defines only its text, `world(t)`, `cards(t)`, `camelOpts()` and `sfxEvents()`.
+
+| Video | Script | Page | Music |
+|---|---|---|---|
+| Ограбление века (Nice, 1976) | `stories/heist.json` | `heist.html` (camel in a burglar mask) | heist |
+| Кому принадлежит Луна? | `stories/moon.json` | `moon.html` (camel in a space helmet) | story |
+| Жвачка после еды: вредно? | `stories/gum.json` | `gum.html` (camel blows gum bubbles) | story |
+
+Russian voices: Leonid `bg9LrEYQkRYwqkxA8VOy`, eleven_v4, saved as `voices/<name>-ru.mp3`. English scripts
+are in the same files, ready to voice with Brian.
+
+    python3 voice.py ru --script stories/heist.json --out out/heist/ru --name heist-ru --music heist \
+        --audio voices/heist-ru.mp3 --tempo 1.05 --max-pause 0.35 --tail 2.0
+    python3 voice.py ru --script stories/moon.json --out out/moon/ru --name moon-ru --music story \
+        --audio voices/moon-ru.mp3 --tempo 1.05 --max-pause 0.35 --tail 2.0
+    python3 voice.py ru --script stories/gum.json --out out/gum/ru --name gum-ru --music story \
+        --audio voices/gum-ru.mp3 --tempo 1.04 --max-pause 0.4 --tail 2.2
+    node render.js ru --dir out/heist/ru --page heist.html && python3 audio.py out/heist/ru
+
+Facts:
+- **Heist.** July 1976, over the long Bastille Day weekend, Albert Spaggiari's gang entered the Société
+  Générale vault in Nice through a tunnel (~8 m) dug from the sewers over about two months, opened hundreds
+  of safe-deposit boxes, ate a meal there and left "Sans armes, ni haine, ni violence" on the wall.
+  Loot estimated at 46–50 million francs, mostly never recovered. Spaggiari was arrested in October 1976,
+  escaped on 10 March 1977 by jumping from the judge's office window onto a car and riding off on a waiting
+  motorcycle, and was never caught again.
+- **Moon.** The 1967 Outer Space Treaty bars nations from claiming the Moon. In 1980 Dennis Hope wrote to
+  the UN claiming it, got no reply, and has sold "lunar plots" since (historically $19.99 an acre). His
+  sales figures are self-reported; legal experts say the certificates have no legal force.
+- **Gum.** ADA: chewing sugar-free gum for 20 minutes after meals is linked to fewer cavities (more saliva
+  washes food away); it doesn't replace brushing. Swallowed gum doesn't stay 7 years: it passes like other
+  indigestible food within days (Duke, Mayo Clinic); swallowing a lot can cause problems.

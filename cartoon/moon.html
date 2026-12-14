@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who owns the Moon? cartoon</title>
+<style>
+@font-face{font-family:Rubik;font-weight:500;src:url(fonts/Rubik-500.ttf)}
+@font-face{font-family:Rubik;font-weight:800;src:url(fonts/Rubik-800.ttf)}
+@font-face{font-family:Rubik;font-weight:900;src:url(fonts/Rubik-900.ttf)}
+html,body{margin:0;background:#111;height:100%}
+body{display:flex;align-items:center;justify-content:center;font-family:Rubik,sans-serif}
+canvas{height:100vh;max-width:100vw;aspect-ratio:9/16;display:block}
+body.render canvas{height:auto;width:1080px}
+#play{position:fixed;inset:0;margin:auto;width:220px;height:80px;border-radius:40px;border:0;font:800 28px Rubik;background:#FFD23F;color:#1B1530;cursor:pointer}
+</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="common.js"></script>
+<script>
+"use strict";
+const TEXT = {
+  en: { title: "WHO OWNS THE MOON?", officially: "OFFICIALLY", nobody: "Nobody", byLaw: "by international law", noOne: "NO ONE'S",
+        but: "BUT…", american: "One American", sells: "sells it piece by piece", forSale: "FOR SALE", treaty: "Outer Space Treaty",
+        noClaim: "no nation can claim the Moon", scroll: "OUTER SPACE TREATY · 1967", dennis: "Dennis Hope", nevada: "Nevada, USA",
+        nations: "NATIONS ✗", people: "PEOPLE ?", un: "UN", letter: "A letter to the UN", noAnswer: "no answer", waiting: "waiting…",
+        sales: "SALES", plots: "Moon plots", withDeed: "each with a certificate", price: "PRICE", perAcre: "from $20 an acre", acre: "1 acre ≈ 0.4 ha",
+        buyers: "BUYERS", millions: "Millions*", hisWords: "*according to him", lawyers: "LAWYERS", noForce: "No legal force",
+        justPaper: "just a pretty paper", invalid: "NOT VALID", deed: "MOON DEED", booth: "MOON PLOTS", bottom: "THE ANSWER",
+        stillNobody: "The Moon is no one's", forNow: "still today", follow: "FOLLOW" },
+  ru: { title: "КОМУ ПРИНАДЛЕЖИТ ЛУНА?", officially: "ОФИЦИАЛЬНО", nobody: "Никому", byLaw: "по международному праву", noOne: "НИЧЬЯ",
+        but: "НО…", american: "Один американец", sells: "продаёт её по кусочкам", forSale: "ПРОДАЁТСЯ", treaty: "Договор о космосе",
+        noClaim: "Луну нельзя присвоить", scroll: "ДОГОВОР О КОСМОСЕ · 1967", dennis: "Деннис Хоуп", nevada: "Невада, США",
+        nations: "СТРАНЫ ✗", people: "ЛЮДИ ?", un: "ООН", letter: "Письмо в ООН", noAnswer: "ответа нет", waiting: "ждёт…",
+        sales: "ПРОДАЖИ", plots: "Участки на Луне", withDeed: "с сертификатом", price: "ЦЕНА", perAcre: "от $20 за акр", acre: "1 акр ≈ 0,4 гектара",
+        buyers: "ПОКУПАТЕЛИ", millions: "Миллионы*", hisWords: "*по его словам", lawyers: "ЮРИСТЫ", noForce: "Не имеет силы",
+        justPaper: "просто красивая бумажка", invalid: "НЕДЕЙСТВИТЕЛЕН", deed: "СЕРТИФИКАТ", booth: "УЧАСТКИ НА ЛУНЕ", bottom: "ОТВЕТ",
+        stillNobody: "Луна — ничья", forNow: "по-прежнему", follow: "ПОДПИШИСЬ" },
+};
+const DENNIS = { skin: "#F0C8A0", hair: "#8A6A4A", style: "cowboy", hatColor: "#C89A5A", mustache: true, top: "#B04A3A", pants: "#3A5A8A", outfit: "suit", tie: "#1E1E26", expr: "happy" };
+const DIPL = [
+  { skin: "#F2C29B", hair: "#3B2A20", style: "neat", top: "#2E3A5A", pants: "#1E2440", outfit: "suit", tie: "#C8553D", expr: "neutral" },
+  { skin: "#8D5A3B", hair: "#1A1A1A", style: "short", top: "#3A2A4A", pants: "#241A30", outfit: "suit", tie: GOLD, expr: "neutral" },
+  { skin: "#E8C39E", hair: "#1A1A1A", style: "bun", top: "#4A6A5A", pants: "#2A3A30", outfit: "dress", expr: "neutral" },
+];
+const LAWYER = { skin: "#C98E62", hair: "#2A2A2A", style: "short", glasses: true, top: "#4A4A5A", pants: "#2A2A36", outfit: "suit", tie: "#2E6BB0", expr: "neutral" };
+const MX = 600, MY = 1120, MR = 270;
+
+// ================================================================ places
+function space(t) {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#07061A"); gr.addColorStop(.6, "#1A1446"); gr.addColorStop(1, "#2A1E5A");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); stars(t, 110, 1600);
+  g.beginPath(); g.arc(950, 830, 58, 0, 7); g.fillStyle = "#2E7BD5"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  g.save(); g.beginPath(); g.arc(950, 830, 58, 0, 7); g.clip(); g.fillStyle = "#3FAA5A";
+  g.beginPath(); g.ellipse(930, 810, 30, 18, .5, 0, 7); g.fill(); g.beginPath(); g.ellipse(975, 855, 22, 14, -.4, 0, 7); g.fill(); g.restore();
+}
+function lunarGround(t) {
+  g.fillStyle = "#9A9AA8"; g.beginPath(); g.moveTo(0, 1560); g.quadraticCurveTo(300, 1520, 560, 1560); g.quadraticCurveTo(820, 1600, W, 1550); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fill();
+  g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  [[480, 1700, 70], [800, 1640, 50], [940, 1820, 80], [620, 1860, 40]].forEach(([x, y, r]) => { g.beginPath(); g.ellipse(x, y, r, r * .3, 0, 0, 7); g.fillStyle = "#7A7A88"; g.fill(); g.lineWidth = 4; g.stroke(); });
+}
+function moon(cx, cy, r, o = {}) {
+  g.save(); g.translate(cx, cy);
+  const glow = g.createRadialGradient(0, 0, r * .9, 0, 0, r * 1.4); glow.addColorStop(0, "rgba(255,250,220,.25)"); glow.addColorStop(1, "rgba(255,250,220,0)");
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, r * 1.4, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = "#E8E4D4"; g.fill();
+  g.save(); g.clip();
+  [[-.45, -.4, .2], [.4, -.2, .14], [-.1, .45, .24], [.5, .45, .12], [-.6, .2, .1], [.1, -.65, .1]].forEach(([x, y, cr]) => {
+    g.beginPath(); g.arc(x * r, y * r, cr * r, 0, 7); g.fillStyle = "#CFCAB8"; g.fill(); g.lineWidth = 4; g.strokeStyle = "rgba(27,21,48,.35)"; g.stroke(); });
+  if (o.grid > 0) { g.strokeStyle = `rgba(240,68,58,${.8 * o.grid})`; g.lineWidth = 5; g.setLineDash([16, 10]);
+    for (let i = -3; i <= 3; i++) { const k = i / 3.5 * r; g.beginPath(); g.moveTo(k, -r); g.lineTo(k, r); g.moveTo(-r, k); g.lineTo(r, k); g.stroke(); } g.setLineDash([]); }
+  g.fillStyle = "rgba(60,50,90,.18)"; g.beginPath(); g.arc(r * .35, r * .1, r, 0, 7); g.fill();
+  g.restore();
+  g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = 8; g.strokeStyle = INK; g.stroke();
+  // face
+  const e = o.expr || "neutral", ey = -r * .12, blink = (o.t % 4) < .12;
+  [-1, 1].forEach(d => { g.beginPath(); g.ellipse(d * r * .26, ey, r * .07, blink ? 3 : r * (e === "wow" ? .12 : .09), 0, 0, 7); g.fillStyle = INK; g.fill(); });
+  g.lineWidth = 8; g.strokeStyle = INK; g.lineCap = "round"; g.beginPath();
+  if (e === "happy") { g.arc(0, r * .12, r * .22, .15 * Math.PI, .85 * Math.PI); }
+  else if (e === "wow") { g.ellipse(0, r * .25, r * .07, r * .1, 0, 0, 7); }
+  else if (e === "worried") { g.moveTo(-r * .16, r * .3); g.quadraticCurveTo(0, r * .2, r * .16, r * .3); }
+  else { g.moveTo(-r * .14, r * .24); g.quadraticCurveTo(0, r * .3, r * .14, r * .24); }
+  g.stroke();
+  g.beginPath(); g.ellipse(-r * .45, r * .1, r * .09, r * .05, 0, 0, 7); g.ellipse(r * .45, r * .1, r * .09, r * .05, 0, 0, 7); g.fillStyle = "rgba(255,120,120,.35)"; g.fill();
+  g.restore();
+}
+function sign(x, y, label, k, color = RED, rot = 0) { // a sign on a pole, popping up
+  if (k <= 0) return;
+  g.save(); g.translate(x, y); g.rotate(rot + Math.sin(performance.now ? 0 : 0) * 0); g.scale(k, k);
+  g.lineWidth = 14; g.strokeStyle = INK; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -230); g.stroke(); g.lineWidth = 8; g.strokeStyle = "#8A6A4A"; g.stroke();
+  const sz = fitSize(label, 46, 320); g.font = FONT(900, sz); const w = g.measureText(label).width + 50;
+  rr(-w / 2, -330, w, 100, 14); g.fillStyle = color; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  text(label, 0, -278, sz, "#fff", { align: "center" });
+  g.restore();
+}
+function hall(t) {
+  const gr = g.createLinearGradient(0, 0, 0, 1500); gr.addColorStop(0, "#1E3A6A"); gr.addColorStop(1, "#3A6AA8"); g.fillStyle = gr; g.fillRect(0, 0, W, 1500);
+  g.fillStyle = "rgba(255,255,255,.06)"; for (let x = 0; x < W; x += 90) g.fillRect(x, 0, 40, 1500);
+  // a globe emblem with laurels
+  g.save(); g.translate(540, 940);
+  g.beginPath(); g.arc(0, 0, 110, 0, 7); g.fillStyle = "#DCEBFA"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.lineWidth = 4; for (let i = 1; i < 4; i++) { g.beginPath(); g.arc(0, 0, i * 30, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(-110, 0); g.lineTo(110, 0); g.moveTo(0, -110); g.lineTo(0, 110); g.stroke();
+  [-1, 1].forEach(d => { for (let i = 0; i < 7; i++) { const a = Math.PI / 2 + d * (.4 + i * .32); g.save(); g.translate(Math.cos(a) * 140, Math.sin(a) * 140); g.rotate(a + d * .9); g.beginPath(); g.ellipse(0, 0, 26, 11, 0, 0, 7); g.fillStyle = "#DCEBFA"; g.fill(); g.lineWidth = 4; g.stroke(); g.restore(); } });
+  g.restore();
+  g.fillStyle = "#6A4A3A"; g.fillRect(0, 1500, W, H - 1500); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 1500, W, 12);
+}
+function table(y) { rr(300, y, 760, 50, 10); g.fillStyle = "#8A5A3A"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.fillStyle = "#6A3E26"; g.fillRect(320, y + 50, 720, 220); g.strokeRect(320, y + 50, 720, 220); }
+function scroll(x, y, k, label) {
+  if (k <= 0) return;
+  const w = lerp(40, 560, eOut(k));
+  g.save(); g.translate(x, y);
+  rr(-w / 2, -60, w, 120, 6); g.fillStyle = "#F3E2B8"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  if (k > .6) { g.globalAlpha = clamp((k - .6) * 3); text(label, 0, -18, fitSize(label, 34, w - 40), INK, { align: "center" });
+    g.lineWidth = 4; g.strokeStyle = "#2E3A8A"; for (let i = 0; i < 3; i++) { const sx = -150 + i * 150; g.beginPath(); g.moveTo(sx - 40, 32); g.bezierCurveTo(sx - 20, 10, sx, 46, sx + 40, 22); g.stroke(); } g.globalAlpha = 1; }
+  [-1, 1].forEach(d => { rr(d * w / 2 - 16, -72, 32, 144, 14); g.fillStyle = "#C8A66A"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); });
+  g.restore();
+}
+function noFlagMoon(x, y, k) {
+  if (k <= 0) return;
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.beginPath(); g.arc(0, 0, 90, 0, 7); g.fillStyle = "#E8E4D4"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.lineWidth = 8; g.beginPath(); g.moveTo(-10, -60); g.lineTo(-10, 60); g.stroke();
+  g.beginPath(); g.moveTo(-10, -60); g.lineTo(60, -40); g.lineTo(-10, -18); g.closePath(); g.fillStyle = "#8AA0C8"; g.fill(); g.lineWidth = 5; g.stroke();
+  g.lineWidth = 18; g.strokeStyle = RED; g.beginPath(); g.arc(0, 0, 120, 0, 7); g.stroke(); g.beginPath(); g.moveTo(-85, -85); g.lineTo(85, 85); g.stroke();
+  g.restore();
+}
+function room(t) {
+  g.fillStyle = "#3A2E4A"; g.fillRect(0, 0, W, 1480);
+  g.fillStyle = "rgba(255,255,255,.05)"; for (let y = 0; y < 1480; y += 60) for (let x = (y / 60 % 2) * 45; x < W; x += 90) { g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); }
+  // a window with the Moon in it
+  rr(660, 800, 320, 300, 10); g.fillStyle = "#0E0B2A"; g.fill(); g.lineWidth = 10; g.strokeStyle = "#8A6A4A"; g.stroke();
+  g.save(); rr(660, 800, 320, 300, 10); g.clip(); stars(t, 20, 1100); moon(840, 930, 70, { t, expr: after(t, A.silence) ? "worried" : "neutral" }); g.restore();
+  g.lineWidth = 8; g.beginPath(); g.moveTo(820, 800); g.lineTo(820, 1100); g.moveTo(660, 950); g.lineTo(980, 950); g.stroke();
+  g.fillStyle = "#5A3E2A"; g.fillRect(0, 1480, W, H - 1480); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 1480, W, 12);
+}
+function desk(x, y) {
+  rr(x - 260, y, 520, 40, 8); g.fillStyle = "#8A5A3A"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#6A3E26"; g.fillRect(x - 240, y + 40, 60, 180); g.strokeRect(x - 240, y + 40, 60, 180); g.fillRect(x + 180, y + 40, 60, 180); g.strokeRect(x + 180, y + 40, 60, 180);
+  // lamp
+  g.lineWidth = 10; g.beginPath(); g.moveTo(x + 170, y); g.lineTo(x + 150, y - 120); g.lineTo(x + 100, y - 150); g.stroke();
+  g.beginPath(); g.moveTo(x + 60, y - 170); g.lineTo(x + 140, y - 130); g.lineTo(x + 100, y - 100); g.closePath(); g.fillStyle = "#2E8B57"; g.fill(); g.lineWidth = 6; g.stroke();
+  g.fillStyle = "rgba(255,240,170,.18)"; g.beginPath(); g.moveTo(x + 100, y - 120); g.lineTo(x - 120, y); g.lineTo(x + 120, y); g.closePath(); g.fill();
+}
+function bulb(x, y, k, t) {
+  if (k <= 0) return;
+  g.save(); g.translate(x, y); g.scale(k, k);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + t; g.lineWidth = 7; g.strokeStyle = GOLD; g.beginPath(); g.moveTo(Math.cos(a) * 80, Math.sin(a) * 80); g.lineTo(Math.cos(a) * 110, Math.sin(a) * 110); g.stroke(); }
+  g.beginPath(); g.arc(0, -10, 56, 0, 7); g.fillStyle = "#FFF07A"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  rr(-26, 40, 52, 40, 8); g.fillStyle = "#AAB"; g.fill(); g.stroke();
+  g.restore();
+}
+function paperBubble(x, y, k) { // the treaty, zoomed: nations no, people?
+  if (k <= 0) return;
+  g.save(); g.translate(x, y); g.scale(k, k);
+  rr(-200, -110, 400, 220, 24); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.moveTo(-60, 108); g.lineTo(-110, 170); g.lineTo(-10, 108); g.fillStyle = "#fff"; g.fill(); g.stroke();
+  text(L.nations, 0, -40, fitSize(L.nations, 54, 360), RED, { align: "center" }); text(L.people, 0, 44, fitSize(L.people, 54, 360), GREEN, { align: "center" });
+  g.restore();
+}
+function envelope(x, y, rot, s = 1) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  rr(-90, -58, 180, 116, 10); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.moveTo(-90, -58); g.lineTo(0, 10); g.lineTo(90, -58); g.stroke();
+  g.beginPath(); g.arc(50, 30, 16, 0, 7); g.fillStyle = RED; g.fill(); g.lineWidth = 4; g.stroke();
+  g.restore();
+}
+function certificate(x, y, rot, s, crumple = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  if (crumple > 0) { const r = lerp(150, 60, crumple); g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, rr2 = r * (1 - crumple * .25 * hash(i)); g.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2 * lerp(.75, 1, crumple)); } g.closePath(); g.fillStyle = "#F3E2B8"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+    g.lineWidth = 3; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(hash(i) * r - r / 2, hash(i + 9) * r - r / 2); g.lineTo(hash(i + 3) * r - r / 2, hash(i + 5) * r - r / 2); g.stroke(); }
+    if (crumple >= 1) { g.restore(); return; } }
+  if (crumple < .3) {
+    rr(-150, -105, 300, 210, 8); g.fillStyle = "#F3E2B8"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+    rr(-138, -93, 276, 186, 6); g.lineWidth = 3; g.strokeStyle = "#C8962E"; g.stroke();
+    text(L.deed, 0, -58, fitSize(L.deed, 30, 250), INK, { align: "center" });
+    g.beginPath(); g.arc(-80, 30, 34, 0, 7); g.fillStyle = "#E8E4D4"; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    g.lineWidth = 4; g.strokeStyle = GREY; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-30, 0 + i * 24); g.lineTo(120, 0 + i * 24); g.stroke(); }
+    g.beginPath(); g.arc(100, 68, 22, 0, 7); g.fillStyle = GOLD; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+  }
+  g.restore();
+}
+function boothBack(x, y) {
+  g.lineWidth = 10; g.strokeStyle = INK; g.beginPath(); g.moveTo(x - 160, y - 190); g.lineTo(x - 160, y - 150); g.moveTo(x + 160, y - 190); g.lineTo(x + 160, y - 150); g.stroke();
+  g.save(); g.beginPath(); g.rect(x - 190, y - 250, 380, 60); g.clip(); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? "#fff" : RED; g.fillRect(x - 190 + i * 48, y - 250, 48, 60); } g.restore();
+  g.lineWidth = 7; g.strokeRect(x - 190, y - 250, 380, 60);
+}
+function boothFront(x, y, label) {
+  rr(x - 170, y - 150, 340, 150, 8); g.fillStyle = "#F6EEDC"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  text(label, x, y - 75, fitSize(label, 40, 300), INK, { align: "center" });
+}
+function courtRoom(t) {
+  g.fillStyle = "#5A3A2A"; g.fillRect(0, 0, W, 1480);
+  g.fillStyle = "rgba(0,0,0,.15)"; for (let x = 40; x < W; x += 200) g.fillRect(x, 760, 120, 720);
+  g.save(); g.translate(540, 950); emoji("⚖️", 0, 0, 160); g.restore();
+  g.fillStyle = "#3A2A20"; g.fillRect(0, 1480, W, H - 1480); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 1480, W, 12);
+}
+function bin(x, y) { g.beginPath(); g.moveTo(x - 80, y - 160); g.lineTo(x + 80, y - 160); g.lineTo(x + 64, y); g.lineTo(x - 64, y); g.closePath(); g.fillStyle = "#6A7A8A"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.lineWidth = 4; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + i * 36, y - 140); g.lineTo(x + i * 30, y - 20); g.stroke(); } }
+
+// ================================================================ the story
+function world(t) {
+  const si = sceneAt(t);
+  if (si === 0 || si === 3 || si === 5) {
+    space(t);
+    const grid = si === 3 ? 1 : si === 0 ? prog(t, A.but + .4, .8) : 0;
+    const expr = si === 0 ? (after(t, A.but) ? "wow" : after(t, A.nobody) ? "happy" : "neutral") : si === 3 ? (after(t, A.millions) ? "wow" : "worried") : "happy";
+    moon(MX, MY, MR, { t, grid, expr });
+    lunarGround(t);
+    if (si === 0) {
+      qBadge(t, A.q, A.nobody, 880, 1010, 70);
+      if (after(t, A.nobody) && !after(t, A.but)) stamp(L.noOne, MX, MY + 30, pop(t, A.nobody, .3), GREEN, 80, -.12);
+      if (after(t, A.but)) { const k = eOut(prog(t, A.but, .8)); person(lerp(1300, 880, k), 1660, P(DENNIS, { s: .62, flip: true, walk: k < 1 ? t * 9 : null, look: -1, armR: [2.7, 2.9] }));
+        sign(800, 1560, L.forSale, pop(t, A.but + .6, .4), RED, -.05); }
+    } else if (si === 3) {
+      if (after(t, A.price)) { const k = pop(t, A.price, .4); g.save(); g.translate(MX + 200, MY - 220); g.rotate(.2 + Math.sin(t * 3) * .05); g.scale(k, k);
+        g.beginPath(); g.moveTo(-60, -50); g.lineTo(90, -50); g.lineTo(90, 50); g.lineTo(-60, 50); g.lineTo(-100, 0); g.closePath(); g.fillStyle = GOLD; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+        text("$20", 6, 4, 52, INK, { align: "center" }); g.restore(); }
+      boothBack(820, 1620);
+      person(820, 1640, P(DENNIS, { s: .5, flip: true, look: -1, armR: [2.4 + Math.sin(t * 6) * .3, 2.6] }));
+      boothFront(820, 1620, L.booth);
+      const n = after(t, A.millions) ? 14 : 6;
+      for (let i = 0; i < n; i++) { const d = ((t - sc(3).t0) * .5 + i / n) % 1; certificate(lerp(820, 180 + hash(i) * 800, d), lerp(1450, 820, d) - Math.sin(d * Math.PI) * 120, d * 4 + i, .3 + .15 * (1 - d)); }
+    } else {
+      sign(860, 1640, L.noOne, pop(t, A.flag + .2, .4), GREEN, .06);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t * .6; sparkle(MX + Math.cos(a) * 330, MY + Math.sin(a) * 330, t + i, .8); }
+    }
+  } else if (si === 1) {
+    hall(t);
+    const k = eOut(prog(t, A.treaty, .9));
+    DIPL.forEach((o, i) => person(460 + i * 210, 1560, P(o, { s: .62, flip: i === 2, look: i === 2 ? -1 : 1, expr: after(t, A.nocountry) ? "happy" : "neutral",
+      armR: after(t, A.treaty + .6) && i === 1 ? [1.9 + Math.sin(t * 9) * .2, 1.4] : null })));
+    table(1440);
+    scroll(680, 1360, prog(t, A.treaty, .8), L.scroll);
+    noFlagMoon(250, 1150, pop(t, A.nocountry, .45));
+  } else if (si === 2) {
+    room(t);
+    person(580, 1640, P(DENNIS, { s: .66, flip: false, look: 1, expr: after(t, A.silence) ? "worried" : after(t, A.people) ? "wow" : "neutral",
+      armR: after(t, A.letter) && !after(t, A.letter + .8) ? [1.9, 1.0] : [1.5, 2.0], armL: [1.3, 2.2],
+      hold: (hl, hr) => { if (after(t, A.letter)) return; rr(hr[0] - 10, hr[1] - 120, 110, 140, 6); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+        g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(hr[0] + 6, hr[1] - 100 + i * 26); g.lineTo(hr[0] + 86, hr[1] - 100 + i * 26); g.stroke(); } } }));
+    desk(640, 1470);
+    bulb(470, 960, pop(t, A.people, .4) * (1 - prog(t, A.letter, .3)), t);
+    paperBubble(875, 1230, pop(t, A.people + .2, .4) * (1 - prog(t, A.letter, .3)));
+    if (after(t, A.letter)) { const k = eInOut(prog(t, A.letter + .2, 1.1)); if (k < 1) envelope(lerp(720, 1250, k), lerp(1300, 900, k) - Math.sin(k * Math.PI) * 200, k * 1.5, .9);
+      if (k >= 1 || after(t, A.silence)) { // waiting: dots and a cricket
+        const dots = Math.floor(((t - A.silence) * 3) % 4); if (after(t, A.silence)) { rr(700, 1110, 220, 110, 50); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+          for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(760 + i * 50, 1165, 12, 0, 7); g.fillStyle = i < dots ? INK : "#CCC"; g.fill(); } emoji("🦗", 900, 1700, 90); } } }
+  } else if (si === 4) {
+    courtRoom(t);
+    const crump = eInOut(prog(t, A.paper + .5, .7)), toss = eInOut(prog(t, A.paper + 1.3, .8));
+    person(640, 1640, P(LAWYER, { s: .7, flip: true, look: -1, expr: after(t, A.paper) ? "angry" : "neutral", armR: crump > 0 ? [1.7, 1.2] : [1.5, 1.4], armL: crump > 0 ? [1.3, 1.5] : null }));
+    bin(900, 1760);
+    if (toss < 1) certificate(lerp(500, 900, toss), lerp(1360, 1640, toss) - Math.sin(toss * Math.PI) * 260, crump * 2 + toss * 6, lerp(.9, .6, crump), crump);
+    if (after(t, A.paper)) stamp(L.invalid, 540, 1000, pop(t, A.paper, .3), RED, 70, -.1);
+  }
+}
+
+// ================================================================ cards
+function cards(t) {
+  const X = 56, Y = 300, CW = 600, CH = 220;
+  card(t, A.nobody, A.but - .05, X, Y, CW, CH, L.officially, (w) => cardRow(w, "🌕", L.nobody, L.byLaw));
+  card(t, A.but, sc(1).t0, X, Y, CW, CH, L.but, (w) => cardRow(w, "🤠", L.american, L.sells), RED);
+  card(t, A.treaty, sc(2).t0, X, Y, CW, CH, "1967", (w) => cardRow(w, "📜", L.treaty, L.noClaim));
+  card(t, A.dennis, A.letter - .05, X, Y, CW, CH, "1980", (w) => cardRow(w, "🤠", L.dennis, L.nevada));
+  card(t, A.letter, sc(3).t0, X, Y, CW, CH, L.un, (w) => cardRow(w, "✉️", L.letter, after(t, A.silence) ? L.noAnswer : L.waiting));
+  card(t, A.sell, A.price - .05, X, Y, CW, CH, L.sales, (w) => cardRow(w, "📃", L.plots, L.withDeed));
+  card(t, A.price, A.millions - .05, X, Y, CW, CH, L.price, (w) => cardRow(w, "🏷️", L.perAcre, L.acre));
+  card(t, A.millions, sc(4).t0, X, Y, CW, CH, L.buyers, (w) => cardRow(w, "👥", L.millions, L.hisWords));
+  card(t, A.law, sc(5).t0, X, Y, CW, CH, L.lawyers, (w) => cardRow(w, "⚖️", L.noForce, L.justPaper), RED);
+  card(t, A.flag, A.follow - .05, X, Y, CW, CH, L.bottom, (w) => cardRow(w, "🌕", L.stillNobody, L.forNow));
+}
+function camelOpts() {
+  return { hat: "astro", hops: [[A.but], [A.millions], [A.follow, 3]],
+    wows: [[A.but, A.but + 1.3], [A.people, A.people + 1.2], [A.millions, A.millions + 1.4]],
+    sads: [[A.silence, A.silence + 1.4], [A.paper, A.paper + 1.2]], looks: [[A.q, A.nobody], [sc(5).t0, sc(5).t0 + 1.5]] };
+}
+function sfxEvents() {
+  return sfxList(add => {
+    add(A.q, "pop"); add(A.nobody, "stamp"); add(A.but, "whoosh"); add(A.but + .6, "pop");
+    add(A.treaty, "flip"); add(A.treaty + .8, "sparkle"); add(A.nocountry, "stamp");
+    add(A.dennis, "pop"); add(A.people, "ching"); add(A.letter, "whoosh");
+    for (let i = 0; i < 6; i++) add(A.silence + i * .33, "tick");
+    add(A.sell, "pop"); add(A.price, "coin"); add(A.millions, "ching");
+    for (let i = 0; i < 5; i++) add(A.millions + .3 + i * .2, "coin");
+    add(A.law, "pop"); add(A.paper, "stamp"); add(A.paper + .5, "flip"); add(A.paper + 2.0, "boom");
+    add(A.flag, "sparkle"); add(A.flag + .2, "pop");
+    add(A.follow, "ching"); add(A.follow + .5, "pop");
+  });
+}
+setupPage("out/moon/ru");
+</script>
+</body></html>

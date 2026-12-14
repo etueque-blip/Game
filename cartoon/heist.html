@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The heist through the sewers: cartoon</title>
+<style>
+@font-face{font-family:Rubik;font-weight:500;src:url(fonts/Rubik-500.ttf)}
+@font-face{font-family:Rubik;font-weight:800;src:url(fonts/Rubik-800.ttf)}
+@font-face{font-family:Rubik;font-weight:900;src:url(fonts/Rubik-900.ttf)}
+html,body{margin:0;background:#111;height:100%}
+body{display:flex;align-items:center;justify-content:center;font-family:Rubik,sans-serif}
+canvas{height:100vh;max-width:100vw;aspect-ratio:9/16;display:block}
+body.render canvas{height:auto;width:1080px}
+#play{position:fixed;inset:0;margin:auto;width:220px;height:80px;border-radius:40px;border:0;font:800 28px Rubik;background:#FFD23F;color:#1B1530;cursor:pointer}
+</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="common.js"></script>
+<script>
+"use strict";
+const TEXT = {
+  en: { title: "THE HEIST OF THE CENTURY", plan: "THE PLAN", sewers: "Through the sewers", noShot: "not a single shot fired",
+        y1976: "1976", nice: "Nice", france: "France, July", tunnel: "TUNNEL", months: "2 months", dug: "of digging, about 8 m",
+        weekend: "WEEKEND", holiday: "Holiday", closed: "the bank is closed", vault: "THE VAULT", boxes: "Hundreds of boxes",
+        opened: "opened one by one", truth: "TRUE STORY", picnic: "A picnic", inVault: "right in the vault", bank: "BANQUE",
+        boss: "THE BOSS", name: "Albert Spaggiari", brain: "the mastermind", caught: "CAUGHT!", y1977: "1977", jump: "Out the window",
+        judge: "of the judge's office", escaped: "ESCAPED!", wanted: "WANTED", search: "MANHUNT", never: "Never found",
+        neverSub: "he was never caught again", loot: "THE LOOT", francs: "~50 million francs", lost: "most of it never found",
+        court: "PALAIS DE JUSTICE", follow: "FOLLOW" },
+  ru: { title: "ОГРАБЛЕНИЕ ВЕКА", plan: "ПЛАН", sewers: "Через канализацию", noShot: "ни одного выстрела",
+        y1976: "1976", nice: "Ницца", france: "Франция, июль", tunnel: "ТОННЕЛЬ", months: "2 месяца", dug: "копали ход длиной ~8 м",
+        weekend: "ВЫХОДНЫЕ", holiday: "Праздник", closed: "банк закрыт", vault: "ХРАНИЛИЩЕ", boxes: "Сотни ячеек",
+        opened: "вскрыли одну за другой", truth: "ЭТО ПРАВДА", picnic: "Пикник", inVault: "прямо в хранилище", bank: "BANQUE",
+        boss: "ГЛАВАРЬ", name: "Альбер Спаджари", brain: "мозг ограбления", caught: "ПОЙМАН!", y1977: "1977", jump: "Прыжок в окно",
+        judge: "из кабинета судьи", escaped: "СБЕЖАЛ!", wanted: "РАЗЫСКИВАЕТСЯ", search: "РОЗЫСК", never: "Не найден",
+        neverSub: "его так и не поймали", loot: "ДОБЫЧА", francs: "~50 млн франков", lost: "большая часть пропала",
+        court: "PALAIS DE JUSTICE", follow: "ПОДПИШИСЬ" },
+};
+const ROBBER = { skin: "#E8B48A", hair: "#2A1C14", style: "beanie", mask: true, top: "#2A2A36", stripe: "#E8E8EE", outfit: "stripes", pants: "#2A2A36", expr: "sly" };
+const ROBBER2 = P(ROBBER, { skin: "#C98E62", hatColor: "#5A1E2E", expr: "happy" });
+const ROBBER3 = P(ROBBER, { skin: "#F0C8A0", hatColor: "#1E3A5A", expr: "happy" });
+const BOSS = { skin: "#E8B48A", hair: "#2A1C14", style: "neat", mustache: true, top: "#3A4A6B", pants: "#2A2A36", outfit: "suit", tie: "#C8553D", expr: "sly" };
+const JUDGE = { skin: "#F2C29B", hair: "#E8E8E8", style: "short", top: "#1A1A22", pants: "#1A1A22", outfit: "suit", tie: "#1A1A22", glasses: true, expr: "neutral" };
+const GROUND = 1170, SEWER_T = 1470, SEWER_B = 1800, VAULT = { x: 600, y: 1215, w: 380, h: 170 }, HOLE_X = 790;
+
+// ================================================================ places
+function palm(x, base, s, t) {
+  g.save(); g.translate(x, base); g.scale(s, s);
+  g.strokeStyle = INK; g.lineWidth = 30; g.lineCap = "round"; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(20, -150, 0, -300); g.stroke();
+  g.strokeStyle = "#7A5230"; g.lineWidth = 18; g.stroke();
+  for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * .55 + Math.sin(t * 1.5 + i) * .04;
+    g.save(); g.translate(0, -300); g.rotate(a + Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(60, -50, 130, 10); g.quadraticCurveTo(60, -10, 0, 0);
+    g.fillStyle = "#2E8B57"; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); g.restore(); }
+  g.restore();
+}
+function nightSky(t, yMax) {
+  const gr = g.createLinearGradient(0, 0, 0, yMax); gr.addColorStop(0, "#0E0B2A"); gr.addColorStop(.7, "#2A1E5A"); gr.addColorStop(1, "#5A3A7A");
+  g.fillStyle = gr; g.fillRect(0, 0, W, yMax); stars(t, 60, yMax - 200);
+  g.beginPath(); g.arc(480, 830, 50, 0, 7); g.fillStyle = "#FFF4C8"; g.fill();
+  g.beginPath(); g.arc(502, 818, 46, 0, 7); g.fillStyle = "#2A1E5A"; g.fill();
+}
+function bankFacade(x0, y0, w, h) {
+  g.fillStyle = "#E9DCC0"; g.fillRect(x0, y0, w, h); g.lineWidth = 7; g.strokeStyle = INK; g.strokeRect(x0, y0, w, h);
+  g.fillStyle = "#D6C6A4"; g.beginPath(); g.moveTo(x0 - 20, y0); g.lineTo(x0 + w / 2, y0 - 90); g.lineTo(x0 + w + 20, y0); g.closePath(); g.fill(); g.stroke();
+  rr(x0 + 40, y0 + 18, w - 80, 56, 8); g.fillStyle = INK; g.fill();
+  text(L.bank, x0 + w / 2, y0 + 48, 40, GOLD, { align: "center" });
+  for (let i = 0; i < 4; i++) { const cx = x0 + 60 + i * (w - 120) / 3; g.fillStyle = "#F6EEDC"; g.fillRect(cx - 18, y0 + 90, 36, h - 100); g.lineWidth = 5; g.strokeRect(cx - 18, y0 + 90, 36, h - 100); }
+  rr(x0 + w / 2 - 50, y0 + h - 150, 100, 150, [50, 50, 0, 0]); g.fillStyle = "#5A3A22"; g.fill(); g.lineWidth = 6; g.stroke();
+}
+function crossSection(t) {
+  nightSky(t, GROUND);
+  g.fillStyle = "#2B5A8A"; g.fillRect(0, 1060, 520, 70); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { const y = 1075 + i * 10, o = (t * 30 + i * 37) % 80; g.beginPath(); g.moveTo(o, y); g.lineTo(o + 40, y); g.moveTo(o + 200, y); g.lineTo(o + 240, y); g.stroke(); }
+  palm(120, 1135, .9, t); palm(360, 1135, .75, t + 1);
+  bankFacade(560, 880, 440, 250);
+  g.fillStyle = "#3A3A44"; g.fillRect(0, 1130, W, 40); g.fillStyle = "#F6EEDC"; for (let x = 20; x < W; x += 120) g.fillRect(x, 1147, 60, 6);
+  // soil
+  const sg = g.createLinearGradient(0, GROUND, 0, H); sg.addColorStop(0, "#6B4A2E"); sg.addColorStop(1, "#3E2A1A"); g.fillStyle = sg; g.fillRect(0, GROUND, W, H - GROUND);
+  g.fillStyle = "rgba(0,0,0,.18)"; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(hash(i) * W, GROUND + 30 + hash(i + 40) * (H - GROUND - 40), 10 + hash(i + 80) * 14, 6 + hash(i + 120) * 6, 0, 0, 7); g.fill(); }
+  // the vault under the bank
+  const v = VAULT; rr(v.x - 18, v.y - 18, v.w + 36, v.h + 36, 10); g.fillStyle = "#8A8A96"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#3A3A48"; g.fillRect(v.x, v.y, v.w, v.h);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { rr(v.x + 14 + c * 61, v.y + 12 + r * 52, 52, 44, 4); g.fillStyle = "#B8B8C4"; g.fill(); g.lineWidth = 3; g.stroke(); g.beginPath(); g.arc(v.x + 40 + c * 61, v.y + 34 + r * 52, 5, 0, 7); g.fillStyle = INK; g.fill(); }
+  // the sewer
+  g.fillStyle = "#1E1A22"; rr(-20, SEWER_T, W + 40, SEWER_B - SEWER_T, 90); g.fill();
+  g.lineWidth = 14; g.strokeStyle = "#8A5A3E"; g.stroke(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#4A6A4A"; g.fillRect(0, SEWER_B - 46, W, 46); g.strokeStyle = "rgba(200,255,200,.35)"; g.lineWidth = 4;
+  for (let i = 0; i < 9; i++) { const x = ((i * 140 - t * 60) % (W + 140) + W + 140) % (W + 140) - 70; g.beginPath(); g.moveTo(x, SEWER_B - 30); g.quadraticCurveTo(x + 20, SEWER_B - 38, x + 40, SEWER_B - 30); g.stroke(); }
+}
+function tunnelUp(t) { // dug from the sewer ceiling up to the vault floor
+  const k = A.dig == null ? 0 : eInOut(prog(t, A.dig + .2, Math.max(.8, (A.tunnel ?? A.dig + 2) + .6 - A.dig)));
+  if (k <= 0) return k;
+  const top = lerp(SEWER_T + 10, VAULT.y + VAULT.h, k);
+  g.fillStyle = "#1E1A22"; g.fillRect(HOLE_X - 42, top, 84, SEWER_T + 20 - top);
+  g.strokeStyle = "#A07040"; g.lineWidth = 8; for (let y = SEWER_T - 30; y > top; y -= 50) { g.beginPath(); g.moveTo(HOLE_X - 42, y); g.lineTo(HOLE_X + 42, y); g.stroke(); }
+  g.lineWidth = 5; g.strokeStyle = INK; g.strokeRect(HOLE_X - 42, top, 84, SEWER_T + 20 - top);
+  return k;
+}
+function vaultRoom(t, opened) {
+  g.fillStyle = "#4A4A58"; g.fillRect(0, 0, W, 1480);
+  const cols = 8, rows = 6, bw = 118, bh = 96, x0 = (W - cols * bw) / 2, y0 = 820;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, x = x0 + c * bw, y = y0 + r * bh, ok = opened > hash(i + 7) * .95;
+    rr(x + 6, y + 6, bw - 12, bh - 12, 6); g.fillStyle = ok ? "#1E1A22" : "#B8B8C4"; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    if (ok) { emoji(["💰", "💎", "💵", "📿"][Math.floor(hash(i + 3) * 4)], x + bw / 2, y + bh / 2, 46);
+      g.save(); g.translate(x + 6, y + 6); g.transform(.35, -.12, 0, 1, 0, 0); rr(-30, 0, bw - 12, bh - 12, 6); g.fillStyle = "#9A9AA8"; g.fill(); g.lineWidth = 4; g.stroke(); g.restore(); }
+    else { g.beginPath(); g.arc(x + bw / 2, y + bh / 2, 9, 0, 7); g.fillStyle = INK; g.fill(); }
+  }
+  g.fillStyle = "#6A6A78"; g.fillRect(0, 1480, W, H - 1480);
+  g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 3; for (let x = 0; x < W; x += 135) { g.beginPath(); g.moveTo(x, 1480); g.lineTo(x - 80, H); g.stroke(); }
+  g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 1480, W, 12);
+}
+function floorHole() { g.beginPath(); g.ellipse(HOLE_X, 1590, 120, 38, 0, 0, 7); g.fillStyle = "#14101A"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#8A8A96"; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.beginPath(); g.arc(HOLE_X + Math.cos(a) * 140, 1590 + Math.sin(a) * 50, 14, 0, 7); g.fill(); g.lineWidth = 4; g.stroke(); } }
+function picnic(t, k) {
+  if (k <= 0) return;
+  g.save(); g.translate(730, 1770); g.scale(k, k);
+  g.beginPath(); g.ellipse(0, 0, 240, 64, 0, 0, 7); g.save(); g.clip();
+  for (let i = -6; i < 6; i++) for (let j = -2; j < 2; j++) { g.fillStyle = (i + j) % 2 ? "#E8414B" : "#fff"; g.fillRect(i * 44, j * 32, 44, 32); }
+  g.restore(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  emoji("🥖", -110, -20, 80); emoji("🍷", 0, -40, 80); emoji("🧀", 110, -10, 70);
+  g.restore();
+}
+function sprayWall(t) {
+  g.fillStyle = "#7A7A86"; g.fillRect(0, 0, W, 1480);
+  g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 3; for (let y = 840; y < 1480; y += 80) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) { rr(14 + c * 118, 826 + r * 96, 106, 84, 6); g.fillStyle = "#1E1A22"; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); }
+  g.fillStyle = "#6A6A78"; g.fillRect(0, 1480, W, H - 1480);
+  const lines = ["SANS ARMES,", "NI HAINE,", "NI VIOLENCE"], k = A.note == null ? 0 : prog(t, A.note + .2, Math.max(1.6, (A.words ?? A.note) + 2.2 - A.note));
+  let pen = null;
+  lines.forEach((s, i) => {
+    const y = 960 + i * 150, sz = fitSize(s, 120, 700), x = 270, part = clamp(k * 3 - i);
+    if (part <= 0) return;
+    g.font = FONT(900, sz); const w = g.measureText(s).width;
+    g.save(); g.beginPath(); g.rect(x - 10, y - 90, (w + 20) * part, 180); g.clip();
+    g.translate(x, y); g.rotate(-.04);
+    text(s, 0, 0, sz, "#E8414B", { stroke: 6, strokeColor: "#7A1E24" });
+    g.restore();
+    if (part < 1) pen = [x + w * part, y];
+  });
+  return pen;
+}
+function court(t) {
+  const gr = g.createLinearGradient(0, 0, 0, 1500); gr.addColorStop(0, "#7EC8F0"); gr.addColorStop(1, "#CDEBFA"); g.fillStyle = gr; g.fillRect(0, 0, W, 1500);
+  g.fillStyle = "#EADFC8"; g.fillRect(60, 780, 960, 720); g.lineWidth = 7; g.strokeStyle = INK; g.strokeRect(60, 780, 960, 720);
+  rr(200, 800, 680, 70, 10); g.fillStyle = INK; g.fill(); text(L.court, 540, 836, fitSize(L.court, 48, 640), GOLD, { align: "center" });
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) { const x = 130 + c * 230, y = 920 + r * 260; if (r === 0 && c === 2) continue;
+    rr(x, y, 140, 190, [70, 70, 6, 6]); g.fillStyle = "#5A8AB0"; g.fill(); g.lineWidth = 6; g.stroke(); g.beginPath(); g.moveTo(x + 70, y + 10); g.lineTo(x + 70, y + 190); g.moveTo(x, y + 100); g.lineTo(x + 140, y + 100); g.lineWidth = 4; g.stroke(); }
+  g.fillStyle = "#9A9AA4"; g.fillRect(0, 1500, W, 120); g.fillStyle = "#4A4A54"; g.fillRect(0, 1620, W, H - 1620);
+  g.fillStyle = "#F6EEDC"; for (let x = 0; x < W; x += 160) g.fillRect(x + 20, 1760, 80, 10);
+}
+const WIN = { x: 590, y: 920, w: 140, h: 190 };
+function openWindow(inner) {
+  const { x, y, w, h } = WIN;
+  rr(x, y, w, h, [70, 70, 6, 6]); g.fillStyle = "#2A2030"; g.fill();
+  g.save(); rr(x, y, w, h, [70, 70, 6, 6]); g.clip(); inner(); g.restore();
+  rr(x, y, w, h, [70, 70, 6, 6]); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#5A8AB0"; g.save(); g.translate(x, y + 10); g.transform(-.5, .1, 0, 1, 0, 0); g.fillRect(0, 0, 70, 180); g.lineWidth = 5; g.strokeRect(0, 0, 70, 180); g.restore();
+}
+function car(x, y, dent) {
+  g.save(); g.translate(x, y);
+  g.lineWidth = 7; g.strokeStyle = INK;
+  g.beginPath(); g.moveTo(-170, 40); g.lineTo(-160, -10); g.quadraticCurveTo(-100, -20, -80, -30); g.lineTo(-50, -90 + dent); g.quadraticCurveTo(0, -100 + dent * 1.6, 70, -90 + dent); g.lineTo(110, -30); g.quadraticCurveTo(160, -20, 170, 0); g.lineTo(170, 40); g.closePath();
+  g.fillStyle = "#E8414B"; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-60, -34); g.lineTo(-38, -80 + dent * .8); g.lineTo(0, -80 + dent); g.lineTo(0, -34); g.closePath(); g.fillStyle = "#BFE6F7"; g.fill(); g.lineWidth = 5; g.stroke();
+  g.beginPath(); g.moveTo(14, -34); g.lineTo(14, -80 + dent); g.lineTo(60, -80 + dent * .8); g.lineTo(92, -34); g.closePath(); g.fill(); g.stroke();
+  [-100, 110].forEach(wx => { g.beginPath(); g.arc(wx, 40, 36, 0, 7); g.fillStyle = "#222"; g.fill(); g.lineWidth = 6; g.stroke(); g.beginPath(); g.arc(wx, 40, 14, 0, 7); g.fillStyle = "#CCC"; g.fill(); });
+  g.restore();
+}
+function moto(x, y, riders, t, speed) {
+  g.save(); g.translate(x, y);
+  if (speed) { g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 6; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-170 - i * 20, -60 + i * 30); g.lineTo(-260 - i * 30, -60 + i * 30); g.stroke(); }
+    for (let i = 0; i < 4; i++) { const d = (t * 3 + i * .25) % 1; g.globalAlpha = 1 - d; g.beginPath(); g.arc(-150 - d * 160, 30 - d * 40, 20 + d * 40, 0, 7); g.fillStyle = "#D8D0C0"; g.fill(); g.globalAlpha = 1; } }
+  [-90, 100].forEach(wx => { g.beginPath(); g.arc(wx, 30, 46, 0, 7); g.fillStyle = "#222"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(wx, 30, 18, 0, 7); g.fillStyle = "#AAA"; g.fill(); });
+  g.beginPath(); g.moveTo(-90, 30); g.lineTo(-40, -30); g.lineTo(60, -30); g.lineTo(100, 30); g.lineWidth = 10; g.strokeStyle = INK; g.stroke();
+  rr(-60, -60, 120, 44, 18); g.fillStyle = "#2E6BB0"; g.fill(); g.lineWidth = 6; g.stroke();
+  g.beginPath(); g.moveTo(70, -30); g.lineTo(90, -90); g.lineTo(120, -96); g.lineWidth = 9; g.stroke();
+  riders();
+  g.restore();
+}
+function poster(t) {
+  g.fillStyle = "#8A4A3A"; g.fillRect(0, 0, W, 1500);
+  g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 4;
+  for (let y = 780, r = 0; y < 1500; y += 60, r++) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); for (let x = (r % 2) * 70; x < W; x += 140) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 60); g.stroke(); } }
+  g.fillStyle = "#4A4A54"; g.fillRect(0, 1500, W, H - 1500);
+  const sw = Math.sin(t * 2.2) * .02;
+  g.save(); g.translate(660, 830); g.rotate(sw);
+  rr(-250, 0, 500, 620, 8); g.fillStyle = "#F3E2B8"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  text(L.wanted, 0, 70, fitSize(L.wanted, 76, 440), "#7A1E24", { align: "center" });
+  g.beginPath(); g.arc(0, 270, 120, 0, 7); g.fillStyle = "#3A3040"; g.fill(); g.lineWidth = 6; g.stroke();
+  g.beginPath(); g.ellipse(0, 450, 170, 90, 0, Math.PI, 0); g.fill(); g.stroke();
+  text("?", 0, 280, 170, GOLD, { align: "center", stroke: 10 });
+  text("A. SPAGGIARI", 0, 560, 40, INK, { align: "center" });
+  g.beginPath(); g.arc(0, 18, 10, 0, 7); g.fillStyle = RED; g.fill();
+  g.restore();
+}
+
+// ================================================================ the story
+function world(t) {
+  const si = sceneAt(t);
+  if (si <= 1) {
+    crossSection(t);
+    const dug = tunnelUp(t);
+    qBadge(t, A.q, A.sewer, 780, 900, 70);
+    // the gang walks into the sewer, then digs
+    const enter = eOut(prog(t, A.sewer, 1.2));
+    if (after(t, A.sewer)) {
+      const crew = [[ROBBER, 0], [ROBBER2, 130], [ROBBER3, 250]];
+      crew.forEach(([o, dx], i) => {
+        const digging = after(t, A.dig) && i === 0, x = lerp(1250 + dx, [HOLE_X - 10, HOLE_X + 110, HOLE_X + 200][i], enter);
+        const swing = digging ? Math.sin(t * 10) * .4 : 0;
+        person(x, SEWER_B - 46, P(o, { s: .31, flip: true, walk: enter < 1 ? t * 9 : null, lookUp: digging ? 1 : 0,
+          armR: digging ? [2.9 + swing, 3.0] : null, armL: digging ? [2.7 + swing, 3.1] : null,
+          hold: (hl, hr) => { if (!digging) return; g.lineWidth = 14; g.strokeStyle = "#7A5230"; g.beginPath(); g.moveTo(hr[0], hr[1] + 40); g.lineTo(hr[0], hr[1] - 160); g.stroke();
+            g.beginPath(); g.moveTo(hr[0] - 40, hr[1] - 160); g.lineTo(hr[0] + 40, hr[1] - 160); g.lineTo(hr[0], hr[1] - 230); g.closePath(); g.fillStyle = "#AAB"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); } }));
+      });
+      // flashlight cone
+      g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = "rgba(255,240,170,.12)";
+      g.beginPath(); g.moveTo(lerp(1250, HOLE_X + 70, enter), SEWER_T + 80); g.lineTo(lerp(1250, HOLE_X + 70, enter) - 380, SEWER_T + 10); g.lineTo(lerp(1250, HOLE_X + 70, enter) - 380, SEWER_B - 40); g.closePath(); g.fill(); g.restore();
+    }
+    if (after(t, A.dig) && dug < 1) for (let i = 0; i < 6; i++) { const d = (t * 2 + i / 6) % 1; g.beginPath(); g.arc(HOLE_X + Math.sin(i * 2.3) * 60 * d, lerp(SEWER_T, SEWER_B - 60, d) - Math.sin(d * Math.PI) * 60, 9, 0, 7); g.fillStyle = "#8A6A4A"; g.fill(); }
+    if (dug >= 1) { const k = prog(t, A.tunnel + .6, .5); if (k > 0 && k < 1) for (let i = 0; i < 6; i++) sparkle(HOLE_X + (i - 2.5) * 50, VAULT.y + VAULT.h + 10, t + i, .7 * (1 - k)); }
+    // arrow from the bank down to the sewer
+    if (si === 0 && after(t, A.sewer)) { const k = pop(t, A.sewer, .4); g.save(); g.translate(560, 1290 + Math.sin(t * 6) * 12); g.scale(k, k); g.beginPath(); g.moveTo(-34, -90); g.lineTo(34, -90); g.lineTo(34, 0); g.lineTo(80, 0); g.lineTo(0, 90); g.lineTo(-80, 0); g.lineTo(-34, 0); g.closePath(); g.fillStyle = GOLD; g.fill(); g.lineWidth = 8; g.strokeStyle = INK; g.stroke(); g.restore(); emoji("🐀", 980, SEWER_B - 70, 70 * k); }
+  } else if (si <= 3) {
+    if (si === 2) {
+      vaultRoom(t, A.boxes == null ? 0 : eOut(prog(t, A.boxes, 1.8)));
+      floorHole();
+      const k = eOut(prog(t, A.in, .9)), sitting = after(t, A.picnic + .3);
+      [[ROBBER, 940, 0], [ROBBER2, 520, .25], [ROBBER3, 730, .5]].forEach(([o, x, dl], i) => {
+        const up = eBack(prog(t, A.in + dl, .7)); if (up <= 0) return;
+        const px = sitting ? [540, 920, 730][i] : lerp(HOLE_X, x, eOut(prog(t, A.in + dl + .6, .6)));
+        person(px, 1730, P(o, { s: .62 * clamp(up, 0, 1.2), flip: px > 640, look: i === 1 ? 1 : -1, expr: "happy",
+          armR: after(t, A.boxes) && !sitting ? [2.6 + Math.sin(t * 8 + i) * .3, 2.8] : sitting ? [1.5, 2.2] : null }));
+      });
+      picnic(t, pop(t, A.picnic, .5));
+      if (after(t, A.boxes) && !after(t, A.picnic)) for (let i = 0; i < 8; i++) { const d = (t * .8 + i / 8) % 1; g.globalAlpha = 1 - d; emoji(["💵", "💎", "💰"][i % 3], 200 + hash(i) * 700, 1400 - d * 500, 60); g.globalAlpha = 1; }
+    } else {
+      const pen = sprayWall(t);
+      const x = pen ? pen[0] + 80 : 960, y = FEET + 100;
+      person(Math.min(x, 980), y, P(ROBBER, { s: .62, flip: true, look: -1, armR: pen ? [3.4, 3.6] : null,
+        hold: (hl, hr) => { if (!pen) return; rr(hr[0] - 16, hr[1] - 70, 32, 70, 8); g.fillStyle = RED; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); } }));
+      if (pen) for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(pen[0] + hash(i + Math.floor(t * 20)) * 30 - 15, pen[1] + hash(i * 3 + Math.floor(t * 20)) * 40 - 20, 4, 0, 7); g.fillStyle = "rgba(232,65,75,.7)"; g.fill(); }
+    }
+  } else if (si === 4) {
+    court(t);
+    const jumped = after(t, A.window), jk = prog(t, A.window, .7), onMoto = after(t, A.moto), go = eInOut(prog(t, A.moto + .2, 1.2));
+    const dent = jumped && jk >= .75 ? 18 : 0;
+    openWindow(() => {
+      person(WIN.x + 38, WIN.y + 450, P(JUDGE, { s: .55, flip: false, expr: jumped ? "wow" : "neutral" }));
+      if (!jumped) person(WIN.x + 108, WIN.y + 430, P(BOSS, { s: .55, flip: true, look: -1, expr: after(t, A.caught) ? "sly" : "neutral" }));
+    });
+    car(560, 1560, dent);
+    const mx = lerp(1350, 830, eOut(prog(t, (A.window ?? 0) - .6, .8))) + go * 700;
+    moto(mx, 1610, () => {
+      person(-10, 20, P(ROBBER2, { s: .42, flip: false, mask: false, style: "beanie", hatColor: "#1E1E26", outfit: null, top: "#5A3A22", look: -1, expr: "happy", armR: [1.6, 1.0] }));
+      if (onMoto) person(-70, 20, P(BOSS, { s: .42, flip: false, expr: "happy" }));
+    }, t, go > 0);
+    if (jumped && !onMoto) {
+      const k = clamp(jk), land = 1480;
+      const px = k < .75 ? lerp(WIN.x + 70, 560, k / .75) : lerp(560, mx - 70, eInOut(prog(t, A.window + .75, Math.max(.3, A.moto - A.window - .75))));
+      const py = k < .75 ? lerp(WIN.y + 410, land, (k / .75) ** 2) - Math.sin(k / .75 * Math.PI) * 120 : land + eOut(prog(t, A.window + .75, .4)) * 130;
+      person(px, py, P(BOSS, { s: .5, flip: false, expr: "wow", armR: [2.8, 3.0], armL: [2.8, 3.0] }));
+    }
+  } else {
+    poster(t);
+    if (after(t, A.money)) { emoji("💰", 860, 1640, 150);
+      for (let i = 0; i < 12; i++) { const d = ((t - A.money) * (.45 + hash(i + 30) * .4) + hash(i + 60)) % 1; g.save(); g.translate(860 + d * 700 * (hash(i) - .55), 1600 - d * 900 - Math.sin(d * 9 + i) * 30); g.rotate(d * 6 + i); g.globalAlpha = 1 - d * .7;
+        rr(-50, -26, 100, 52, 6); g.fillStyle = "#8FD18F"; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); text("F", 0, 2, 30, "#2A6A2A", { align: "center" }); g.restore(); } g.globalAlpha = 1; }
+  }
+}
+function flashTimes() { return [A.tunnel != null ? A.tunnel + .6 : null]; }
+function dimAt(t) { return 0; }
+
+// ================================================================ cards
+function cards(t) {
+  const X = 56, Y = 300, CW = 600, CH = 220;
+  card(t, A.sewer, A.nice - .05, X, Y, CW, CH, L.plan, (w) => cardRow(w, "🐀", L.sewers, L.noShot));
+  card(t, A.nice, A.dig - .05, X, Y, CW, CH, L.y1976, (w) => cardRow(w, "📍", L.nice, L.france));
+  card(t, A.dig, sc(2).t0, X, Y, CW, CH, L.tunnel, (w) => { clock(110, 110, 66, t, A.dig); text(L.months, 205, 96, fitSize(L.months, 62, w - 230), INK); text(L.dug, 207, 160, fitSize(L.dug, 34, w - 230, 800), GREY, { weight: 800 }); });
+  card(t, A.weekend, A.boxes - .05, X, Y, CW, CH, L.weekend, (w) => cardRow(w, "🎆", L.holiday, L.closed));
+  card(t, A.boxes, A.picnic - .05, X, Y, CW, CH, L.vault, (w) => cardRow(w, "🔓", L.boxes, L.opened));
+  card(t, A.picnic, sc(3).t0, X, Y, CW, CH, L.truth, (w) => cardRow(w, "🧺", L.picnic, L.inVault), RED);
+  card(t, A.boss, A.window - .05, X, Y, CW, CH, L.boss, (w) => cardRow(w, "🕶️", L.name, L.brain), RED);
+  if (after(t, A.caught) && t < A.window) stamp(L.caught, 860, 470, pop(t, A.caught, .3) * (1 - prog(t, A.window - .2, .2)), RED, 64, .1);
+  card(t, A.window, sc(5).t0, X, Y, CW, CH, L.y1977, (w) => cardRow(w, "🪟", L.jump, L.judge));
+  if (after(t, A.moto) && t < sc(5).t0 + .2) stamp(L.escaped, 860, 470, pop(t, A.moto, .3) * (1 - prog(t, sc(5).t0, .2)), RED, 64, .1);
+  card(t, A.never, A.money - .05, X, Y, CW, CH, L.search, (w) => cardRow(w, "🔎", L.never, L.neverSub), RED);
+  card(t, A.money, A.follow - .05, X, Y, CW, CH, L.loot, (w) => cardRow(w, "💰", L.francs, L.lost));
+}
+function camelOpts() {
+  return { hat: "mask", hops: [[A.moto], [A.follow, 3]],
+    wows: [[A.sewer, A.sewer + 1.3], [A.picnic, A.picnic + 1.4], [A.window, A.moto + .8], [A.words, A.words + 1.5]],
+    sads: [[A.caught, A.caught + 1]], looks: [[A.dig, A.tunnel + 1]] };
+}
+function sfxEvents() {
+  return sfxList(add => {
+    add(A.q, "pop"); add(A.sewer, "whoosh"); add(A.sewer + .3, "pop"); add(A.nice, "flip");
+    for (let i = 0; i < 10; i++) add(A.dig + .2 + i * .22, "tick");
+    add(A.tunnel + .6, "boom"); add(A.tunnel + .7, "sparkle");
+    add(A.weekend, "pop"); add(A.in, "pop"); add(A.in + .25, "pop"); add(A.in + .5, "pop");
+    for (let i = 0; i < 6; i++) add(A.boxes + i * .28, "coin");
+    add(A.picnic, "ching"); add(A.note, "whoosh");
+    for (let i = 0; i < 8; i++) add(A.note + .3 + i * .3, "tick");
+    add(A.boss, "pop"); add(A.caught, "stamp"); add(A.window, "whoosh"); add(A.window + .55, "boom");
+    add(A.moto, "stamp"); add(A.moto + .2, "whoosh");
+    add(A.never, "sad"); add(A.money, "coin"); add(A.money + .3, "coin");
+    add(A.follow, "ching"); add(A.follow + .5, "pop");
+  });
+}
+setupPage("out/heist/ru");
+</script>
+</body></html>

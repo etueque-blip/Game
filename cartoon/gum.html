@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chewing gum after meals: cartoon</title>
+<style>
+@font-face{font-family:Rubik;font-weight:500;src:url(fonts/Rubik-500.ttf)}
+@font-face{font-family:Rubik;font-weight:800;src:url(fonts/Rubik-800.ttf)}
+@font-face{font-family:Rubik;font-weight:900;src:url(fonts/Rubik-900.ttf)}
+html,body{margin:0;background:#111;height:100%}
+body{display:flex;align-items:center;justify-content:center;font-family:Rubik,sans-serif}
+canvas{height:100vh;max-width:100vw;aspect-ratio:9/16;display:block}
+body.render canvas{height:auto;width:1080px}
+#play{position:fixed;inset:0;margin:auto;width:220px;height:80px;border-radius:40px;border:0;font:800 28px Rubik;background:#FFD23F;color:#1B1530;cursor:pointer}
+</style></head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="common.js"></script>
+<script>
+"use strict";
+const TEXT = {
+  en: { title: "GUM AFTER MEALS: BAD?", myth: "MYTH", bad: "Bad after a meal?", really: "actually it helps", opposite: "OPPOSITE!",
+        dentists: "DENTISTS", advise: "Recommend it", sugarFree: "sugar-free gum", after: "AFTER EATING", minutes: "20 minutes",
+        chew: "of chewing", how: "HOW IT WORKS", saliva: "More saliva", washes: "washes food away", protects: "and protects teeth",
+        important: "IMPORTANT", onlyFree: "Sugar-free only", feeds: "sugar feeds cavity germs", but: "BUT", brush: "Keep brushing",
+        stillNeed: "gum doesn't replace it", myth2: "MYTH #2", years: "7 years inside?", theySay: "that's what they say", no: "NO!",
+        truth: "TRUTH", days: "A few days", passes: "and it passes on its own", careful: "CAREFUL", notMany: "Don't swallow lots",
+        bellyAche: "your tummy won't like it", pack: "SUGAR FREE", sevenY: "7 YEARS?", follow: "FOLLOW" },
+  ru: { title: "ЖВАЧКА ПОСЛЕ ЕДЫ: ВРЕДНО?", myth: "МИФ", bad: "Вредно после еды?", really: "на самом деле — полезно", opposite: "НАОБОРОТ!",
+        dentists: "СТОМАТОЛОГИ", advise: "Советуют", sugarFree: "жвачку без сахара", after: "ПОСЛЕ ЕДЫ", minutes: "20 минут",
+        chew: "жевать", how: "КАК ЭТО РАБОТАЕТ", saliva: "Больше слюны", washes: "смывает остатки еды", protects: "и защищает зубы",
+        important: "ВАЖНО", onlyFree: "Только без сахара", feeds: "сахар кормит микробов", but: "НО", brush: "Чистить зубы",
+        stillNeed: "всё равно нужно", myth2: "МИФ №2", years: "7 лет в желудке?", theySay: "так говорят", no: "НЕТ!",
+        truth: "ПРАВДА", days: "Несколько дней", passes: "и выйдет сама", careful: "ОСТОРОЖНО", notMany: "Не глотай много",
+        bellyAche: "животу это не понравится", pack: "БЕЗ САХАРА", sevenY: "7 ЛЕТ?", follow: "ПОДПИШИСЬ" },
+};
+const GUY = { skin: "#F2C29B", hair: "#6A3E1E", style: "curly", top: "#3FA7D6", pants: "#2A3A5A", expr: "happy" };
+const DENTIST = { skin: "#C98E62", hair: "#1A1A1A", style: "bun", top: "#FFFFFF", sleeve: "#FFFFFF", pants: "#5AB0C8", outfit: "coat", shirt: "#8FD3E8", mirror: true, expr: "happy" };
+const TX = 730, TY = 1180;
+
+// ================================================================ things
+function kitchen(t) {
+  g.fillStyle = "#FFE6A8"; g.fillRect(0, 0, W, 1450);
+  g.strokeStyle = "rgba(180,120,40,.18)"; g.lineWidth = 3; for (let y = 800; y < 1450; y += 70) for (let x = (y / 70 % 2) * 35; x < W; x += 70) g.strokeRect(x, y, 70, 70);
+  rr(120, 800, 300, 260, 12); g.fillStyle = "#9AD8F0"; g.fill(); g.lineWidth = 10; g.strokeStyle = "#FFF"; g.stroke(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.moveTo(270, 800); g.lineTo(270, 1060); g.moveTo(120, 930); g.lineTo(420, 930); g.lineWidth = 8; g.strokeStyle = "#FFF"; g.stroke();
+  g.fillStyle = "#C88A4A"; g.fillRect(0, 1450, W, H - 1450); g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(0, 1450, W, 12);
+}
+function table(y) { rr(380, y, 700, 40, 10); g.fillStyle = "#FFF"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#E8414B"; for (let x = 390; x < 1070; x += 60) g.fillRect(x, y + 4, 30, 32); g.strokeRect(380, y, 700, 40);
+  g.fillStyle = "#8A5A3A"; g.fillRect(420, y + 40, 40, 300); g.strokeRect(420, y + 40, 40, 300); g.fillRect(1000, y + 40, 40, 300); g.strokeRect(1000, y + 40, 40, 300); }
+function plate(x, y) {
+  g.beginPath(); g.ellipse(x, y, 150, 40, 0, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.ellipse(x, y - 4, 100, 24, 0, 0, 7); g.lineWidth = 3; g.stroke();
+  g.fillStyle = "#C8853D"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x - 60 + hash(i) * 120, y - 8 + hash(i + 4) * 14, 6, 0, 7); g.fill(); }
+  g.lineWidth = 8; g.strokeStyle = "#AAB"; g.beginPath(); g.moveTo(x + 110, y - 30); g.lineTo(x + 190, y - 70); g.stroke();
+}
+function headPos(x, feet, s) { return [x, feet - 530 * HS * s]; }
+function bubble(x, y, r) { if (r <= 0) return; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = "#FF8FC8"; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.arc(x - r * .35, y - r * .35, r * .22, 0, 7); g.fillStyle = "rgba(255,255,255,.65)"; g.fill(); }
+function clinic(t) {
+  g.fillStyle = "#CFF2EA"; g.fillRect(0, 0, W, 1480);
+  g.strokeStyle = "rgba(40,140,120,.15)"; g.lineWidth = 3; for (let y = 800; y < 1480; y += 80) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = "#E6E9EE"; g.fillRect(0, 1480, W, H - 1480);
+  g.strokeStyle = "rgba(0,0,0,.08)"; for (let x = 0; x < W; x += 120) { g.beginPath(); g.moveTo(x, 1480); g.lineTo(x - 60, H); g.stroke(); }
+  g.fillStyle = "rgba(0,0,0,.15)"; g.fillRect(0, 1480, W, 10);
+}
+function tooth(x, y, s, o = {}) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.beginPath(); g.moveTo(-150, -120); g.bezierCurveTo(-170, -230, -60, -250, 0, -200); g.bezierCurveTo(60, -250, 170, -230, 150, -120);
+  g.bezierCurveTo(140, -20, 130, 60, 110, 180); g.quadraticCurveTo(90, 230, 60, 180); g.quadraticCurveTo(40, 80, 0, 80);
+  g.quadraticCurveTo(-40, 80, -60, 180); g.quadraticCurveTo(-90, 230, -110, 180); g.bezierCurveTo(-130, 60, -140, -20, -150, -120); g.closePath();
+  g.fillStyle = "#FFFDF6"; g.fill(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.ellipse(-80, -170, 30, 16, -.4, 0, 7); g.fillStyle = "rgba(255,255,255,.9)"; g.fill();
+  if (o.crumbs > 0) { g.fillStyle = "#B07A3A"; for (let i = 0; i < 9; i++) { g.globalAlpha = o.crumbs; g.beginPath(); g.arc(-110 + hash(i) * 220, -40 + hash(i + 3) * 150, 9 + hash(i + 7) * 8, 0, 7); g.fill(); } g.globalAlpha = 1; }
+  const e = o.expr || "neutral";
+  [-1, 1].forEach(d => { g.beginPath(); g.ellipse(d * 50, -100, 18, e === "wow" ? 28 : 22, 0, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(d * 50 + 5, -108, 6, 0, 7); g.fillStyle = "#fff"; g.fill(); });
+  g.lineWidth = 8; g.strokeStyle = INK; g.lineCap = "round"; g.beginPath();
+  if (e === "happy") g.arc(0, -60, 40, .15 * Math.PI, .85 * Math.PI); else if (e === "sad") { g.moveTo(-30, -20); g.quadraticCurveTo(0, -40, 30, -20); } else if (e === "wow") g.ellipse(0, -36, 14, 18, 0, 0, 7); else { g.moveTo(-24, -34); g.lineTo(24, -34); }
+  g.stroke();
+  g.beginPath(); g.ellipse(-95, -60, 22, 12, 0, 0, 7); g.ellipse(95, -60, 22, 12, 0, 0, 7); g.fillStyle = "rgba(255,130,150,.45)"; g.fill();
+  if (o.shield > 0) { g.save(); g.translate(170, 40); g.scale(o.shield, o.shield);
+    g.beginPath(); g.moveTo(0, -80); g.quadraticCurveTo(60, -70, 70, -60); g.quadraticCurveTo(70, 40, 0, 90); g.quadraticCurveTo(-70, 40, -70, -60); g.quadraticCurveTo(-60, -70, 0, -80); g.closePath();
+    g.fillStyle = "#3FA7D6"; g.fill(); g.lineWidth = 8; g.stroke(); g.lineWidth = 10; g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(-28, 4); g.lineTo(-6, 28); g.lineTo(32, -20); g.stroke(); g.restore(); }
+  g.restore();
+}
+function drop(x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(20, -4, 22, 12, 0, 22); g.bezierCurveTo(-22, 12, -20, -4, 0, -30); g.fillStyle = "#6EC6F0"; g.fill(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.restore(); }
+function wave(t, k) { // a wave of saliva sweeping left to right
+  if (k <= 0 || k >= 1) return;
+  const x = lerp(-300, W + 300, k);
+  g.save(); g.globalAlpha = .75; g.fillStyle = "#6EC6F0";
+  g.beginPath(); g.moveTo(x - 600, 1500); for (let i = 0; i <= 12; i++) { const xx = x - 600 + i * 50; g.lineTo(xx, 1340 - Math.sin(i / 12 * Math.PI) * 120 + Math.sin(t * 10 + i) * 12); }
+  g.lineTo(x, 1500); g.closePath(); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+  g.fillStyle = "#B07A3A"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(x - 80 - i * 60, 1340 + hash(i) * 80, 10, 0, 7); g.fill(); }
+  g.restore();
+}
+function gumPack(x, y, s, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  rr(-150, -70, 300, 140, 16); g.fillStyle = "#2BB673"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  rr(-150, -20, 300, 44, 4); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 4; g.stroke();
+  text(L.pack, 0, 3, fitSize(L.pack, 34, 270), "#1E7A4A", { align: "center" });
+  g.restore();
+}
+function sugarCube(x, y, s, cross) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.beginPath(); g.moveTo(-80, -40); g.lineTo(0, -80); g.lineTo(80, -40); g.lineTo(80, 60); g.lineTo(0, 100); g.lineTo(-80, 60); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.moveTo(-80, -40); g.lineTo(0, 0); g.lineTo(80, -40); g.moveTo(0, 0); g.lineTo(0, 100); g.lineWidth = 5; g.stroke();
+  g.fillStyle = INK; [-40, 40].forEach(ex => { g.beginPath(); g.arc(ex * .6, 40, 7, 0, 7); g.fill(); });
+  g.lineWidth = 5; g.beginPath(); g.moveTo(-34, 22); g.lineTo(-10, 30); g.moveTo(34, 22); g.lineTo(10, 30); g.stroke();
+  g.beginPath(); g.moveTo(-14, 70); g.quadraticCurveTo(0, 60, 14, 70); g.stroke();
+  if (cross > 0) { g.lineWidth = 22; g.strokeStyle = RED; g.lineCap = "round"; const c = 120 * cross; g.beginPath(); g.moveTo(-c, -c); g.lineTo(c, c); g.moveTo(c, -c); g.lineTo(-c, c); g.stroke(); }
+  g.restore();
+}
+function check(x, y, k) { if (k <= 0) return; g.save(); g.translate(x, y); g.scale(k, k); g.beginPath(); g.arc(0, 0, 70, 0, 7); g.fillStyle = GREEN; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.lineWidth = 14; g.strokeStyle = "#fff"; g.lineCap = "round"; g.beginPath(); g.moveTo(-30, 2); g.lineTo(-8, 26); g.lineTo(32, -22); g.stroke(); g.restore(); }
+function toothbrush(x, y, rot, s) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+  rr(-220, -22, 340, 44, 22); g.fillStyle = "#3FA7D6"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  rr(110, -40, 120, 30, 6); g.fillStyle = "#3FA7D6"; g.fill(); g.stroke();
+  for (let i = 0; i < 6; i++) { rr(116 + i * 19, -96, 12, 58, 4); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.stroke(); }
+  g.beginPath(); g.moveTo(112, -100); g.bezierCurveTo(140, -140, 190, -90, 230, -120); g.lineTo(230, -96); g.lineTo(112, -96); g.closePath(); g.fillStyle = "#E8F6FF"; g.fill(); g.lineWidth = 4; g.stroke();
+  g.strokeStyle = RED; g.lineWidth = 6; g.beginPath(); g.moveTo(130, -112); g.bezierCurveTo(150, -128, 180, -104, 210, -116); g.stroke();
+  g.restore();
+}
+function bodyBg(t) {
+  g.fillStyle = "#FFD9E2"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(255,255,255,.35)"; for (let i = 0; i < 18; i++) { g.beginPath(); g.arc(hash(i) * W, 780 + hash(i + 9) * 1100, 20 + hash(i + 3) * 50, 0, 7); g.fill(); }
+}
+const ST = { x: 620, y: 1160 };
+function stomach(t, o = {}) {
+  g.save(); g.translate(ST.x, ST.y);
+  // the tube in and the tube out
+  g.lineCap = "round"; g.strokeStyle = INK; g.lineWidth = 74; g.beginPath(); g.moveTo(-150, -420); g.quadraticCurveTo(-170, -250, -150, -170); g.stroke();
+  g.strokeStyle = "#F28BA8"; g.lineWidth = 60; g.stroke();
+  g.strokeStyle = INK; g.lineWidth = 74; g.beginPath(); g.moveTo(170, 140); g.bezierCurveTo(260, 260, 40, 300, 120, 420); g.bezierCurveTo(180, 520, 380, 470, 420, 620); g.stroke();
+  g.strokeStyle = "#F28BA8"; g.lineWidth = 60; g.stroke();
+  g.beginPath(); g.moveTo(-170, -200); g.bezierCurveTo(-320, -60, -260, 220, -20, 200); g.bezierCurveTo(160, 190, 260, 120, 220, -20); g.bezierCurveTo(200, -110, 80, -90, 40, -150); g.bezierCurveTo(10, -200, -110, -250, -170, -200); g.closePath();
+  g.fillStyle = "#F7A1B8"; g.fill(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke();
+  g.beginPath(); g.ellipse(-120, -110, 50, 22, -.6, 0, 7); g.fillStyle = "rgba(255,255,255,.5)"; g.fill();
+  const e = o.expr || "neutral";
+  [-1, 1].forEach(d => { g.beginPath(); g.ellipse(-30 + d * 60, -10, 16, e === "wow" ? 26 : 20, 0, 0, 7); g.fillStyle = INK; g.fill(); });
+  g.lineWidth = 8; g.strokeStyle = INK; g.lineCap = "round"; g.beginPath();
+  if (e === "happy") g.arc(-30, 30, 36, .15 * Math.PI, .85 * Math.PI); else if (e === "sick") { g.moveTo(-70, 70); for (let i = 1; i <= 6; i++) g.lineTo(-70 + i * 14, 70 + (i % 2 ? -10 : 0)); } else if (e === "wow") g.ellipse(-30, 60, 14, 18, 0, 0, 7); else { g.moveTo(-54, 60); g.lineTo(-6, 60); }
+  g.stroke();
+  g.restore();
+}
+function gumBall(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = "#FF8FC8"; g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .25, 0, 7); g.fillStyle = "rgba(255,255,255,.6)"; g.fill(); }
+const PATH = [[170, 140], [215, 250], [120, 320], [120, 420], [250, 500], [420, 620], [520, 760]]; // the way out, relative to the stomach
+function along(k) { const n = PATH.length - 1, f = clamp(k) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i; return [ST.x + lerp(PATH[i][0], PATH[i + 1][0], u), ST.y + lerp(PATH[i][1], PATH[i + 1][1], u)]; }
+function yearFlip(x, y, t, t0, label) {
+  rr(x - 120, y - 110, 240, 220, 18); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  g.save(); rr(x - 120, y - 110, 240, 220, 18); g.clip(); g.fillStyle = RED; g.fillRect(x - 120, y - 110, 240, 54); g.restore();
+  rr(x - 120, y - 110, 240, 220, 18); g.lineWidth = 7; g.stroke();
+  const n = Math.min(7, 1 + Math.floor(prog(t, t0, 1.6) * 7));
+  text(label, x, y - 82, fitSize(label, 34, 210), "#fff", { align: "center" });
+  text(String(n), x, y + 36, 120, INK, { align: "center" });
+}
+
+// ================================================================ the story
+function world(t) {
+  const si = sceneAt(t);
+  if (si === 0) {
+    kitchen(t);
+    const s = .66, x = 560, [hx, hy] = headPos(x, 1610, s);
+    person(x, 1610, P(GUY, { s, look: 1, expr: after(t, A.no) ? "wow" : "happy" }));
+    const ph = (t * .7) % 1; bubble(hx + 8, hy + 62 * HS * s + 10, after(t, A.no) ? 0 : 10 + ph * 70);
+    table(1430); plate(760, 1420);
+    qBadge(t, A.q, A.no + .2, 880, 960, 80);
+  } else if (si === 1) {
+    clinic(t);
+    const crumbs = 1 - clamp(prog(t, A.wash + .3, .9) * 1.2), shield = pop(t, A.teeth, .5), happy = after(t, A.teeth);
+    tooth(TX, TY + Math.sin(t * 2.4) * 8, 1.05, { crumbs, shield, expr: happy ? "happy" : after(t, A.saliva) ? "wow" : "neutral" });
+    if (happy) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + t; sparkle(TX + Math.cos(a) * 260, TY - 40 + Math.sin(a) * 260, t + i, .8); }
+    person(440, 1640, P(DENTIST, { s: .62, look: 1, armR: after(t, A.dentist) ? [2.2, 2.0] : null }));
+    if (after(t, A.twenty)) gumPack(880, 1590, .7 * pop(t, A.twenty + .3, .4), -.1);
+    if (after(t, A.saliva) && !after(t, A.teeth + 1)) for (let i = 0; i < 10; i++) { const d = ((t - A.saliva) * .8 + i / 10) % 1; drop(TX - 220 + hash(i) * 440, lerp(800, 1500, d), .9); }
+    wave(t, prog(t, A.wash, 1.4));
+  } else if (si === 2) {
+    clinic(t);
+    sugarCube(330, 1160, 1.2, eOut(prog(t, A.sugar + .3, .4)));
+    gumPack(780, 1180, 1.05, -.08); check(900, 1040, pop(t, A.sugar + .6, .4));
+    if (after(t, A.brush)) { const k = eOut(prog(t, A.brush, .6)); toothbrush(lerp(1300, 700, k), 1420, -.2 + Math.sin(t * 10) * .05, 1.1); }
+  } else if (si >= 3) {
+    bodyBg(t);
+    const out = eInOut(prog(t, A.out + .2, 1.6)), many = si === 4;
+    stomach(t, { expr: many ? "sick" : after(t, A.no2) ? "happy" : after(t, A.seven) ? "wow" : "neutral" });
+    if (!many) {
+      if (out <= 0) gumBall(ST.x - 40, ST.y + 110 + Math.sin(t * 3) * 6, 46);
+      else { const [x, y] = along(out); gumBall(x, y, 40); }
+      if (after(t, A.seven) && !after(t, A.out)) yearFlip(850, 880, t, A.seven + .2, L.sevenY);
+      if (after(t, A.no2)) stamp(L.no, 850, 900, pop(t, A.no2, .3) * (1 - prog(t, A.out + 1.4, .3)), RED, 90, .12);
+    } else {
+      for (let i = 0; i < 9; i++) gumBall(ST.x - 150 + (i % 3) * 70 + hash(i) * 20, ST.y + 60 + Math.floor(i / 3) * 50 + Math.sin(t * 4 + i) * 4, 34);
+      const k = pop(t, A.many + .3, .4); if (k > 0) { g.save(); g.translate(880, 920); g.scale(k, k); g.beginPath(); g.moveTo(0, -110); g.lineTo(110, 80); g.lineTo(-110, 80); g.closePath(); g.fillStyle = GOLD; g.fill(); g.lineWidth = 9; g.strokeStyle = INK; g.stroke(); text("!", 0, 22, 120, INK, { align: "center" }); g.restore(); }
+    }
+  }
+}
+
+// ================================================================ cards
+function cards(t) {
+  const X = 56, Y = 300, CW = 600, CH = 220;
+  card(t, A.no, sc(1).t0, X, Y, CW, CH, L.myth, (w) => cardRow(w, "🍽️", L.bad, L.really));
+  if (after(t, A.no) && t < sc(1).t0 + .2) stamp(L.opposite, 850, 480, pop(t, A.no + .4, .3) * (1 - prog(t, sc(1).t0, .2)), GREEN, 60, .1);
+  card(t, A.dentist, A.twenty - .05, X, Y, CW, CH, L.dentists, (w) => cardRow(w, "🦷", L.advise, L.sugarFree));
+  card(t, A.twenty, A.saliva - .05, X, Y, CW, CH, L.after, (w) => { clock(110, 110, 66, t, A.twenty); text(L.minutes, 205, 96, fitSize(L.minutes, 62, w - 230), INK); text(L.chew, 207, 160, fitSize(L.chew, 34, w - 230, 800), GREY, { weight: 800 }); });
+  card(t, A.saliva, sc(2).t0, X, Y, CW, CH, L.how, (w) => cardRow(w, "💧", L.saliva, after(t, A.teeth) ? L.protects : after(t, A.wash) ? L.washes : " "));
+  card(t, A.sugar, A.brush - .05, X, Y, CW, CH, L.important, (w) => cardRow(w, "🚫", L.onlyFree, L.feeds), RED);
+  card(t, A.brush, sc(3).t0, X, Y, CW, CH, L.but, (w) => cardRow(w, "🪥", L.brush, L.stillNeed));
+  card(t, A.myth, A.no2 - .05, X, Y, CW, CH, L.myth2, (w) => cardRow(w, "😱", L.years, L.theySay), RED);
+  card(t, A.out, sc(4).t0, X, Y, CW, CH, L.truth, (w) => cardRow(w, "📅", L.days, L.passes), GREEN);
+  card(t, A.many, A.follow - .05, X, Y, CW, CH, L.careful, (w) => cardRow(w, "⚠️", L.notMany, L.bellyAche), RED);
+}
+function camelOpts() {
+  return { gum: true, hops: [[A.no], [A.no2], [A.follow, 3]],
+    wows: [[A.q, A.no], [A.seven, A.no2]], sads: [[A.many, A.many + 1.5]], looks: [[A.twenty, A.saliva]] };
+}
+function sfxEvents() {
+  return sfxList(add => {
+    add(A.q, "pop"); add(A.no, "pop"); add(A.no + .4, "stamp");
+    add(A.dentist, "pop"); add(A.twenty, "flip"); add(A.twenty + .3, "pop");
+    for (let i = 0; i < 6; i++) add(A.saliva + i * .25, "tick");
+    add(A.wash, "whoosh"); add(A.teeth, "ching"); add(A.teeth + .2, "sparkle");
+    add(A.sugar + .3, "stamp"); add(A.sugar + .6, "ching"); add(A.brush, "whoosh");
+    add(A.myth, "pop"); for (let i = 0; i < 7; i++) add(A.seven + .2 + i * .23, "flip");
+    add(A.no2, "stamp"); add(A.out + .2, "whoosh"); add(A.out + 1.8, "pop");
+    add(A.many, "sad");
+    add(A.follow, "ching"); add(A.follow + .5, "pop");
+  });
+}
+setupPage("out/gum/ru");
+</script>
+</body></html>
