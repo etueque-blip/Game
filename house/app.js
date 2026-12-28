@@ -39,8 +39,8 @@ const canvas = $('#c');
 const mobile = matchMedia('(max-width: 760px)').matches || /iPhone|iPad|Android/i.test(navigator.userAgent);
 const params = new URLSearchParams(location.search);
 const forceHigh = params.get('q') === 'high';
-// В варианте по листам 1, 2 и 5 торцы и стены за ванными без дополнительных окон.
-const planOpenings = params.get('openings') === 'plan';
+// По умолчанию — как в экстерьерном проекте: глухой южный торец, без дополнительных окон.
+const planOpenings = params.get('openings') !== 'photo';
 const lite = mobile && !forceHigh;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let PR = Math.min(devicePixelRatio, lite ? 1.15 : 1.6);
@@ -358,6 +358,107 @@ function buildTextures() {
     (g, s) => { g.fillStyle = '#707070'; g.fillRect(0, 0, s, s); dots(g, s, 14000, ['#000', '#fff'], 1, 3.4, 0.35, 0.8); }, 512, 0.9, 5);
   // Свечение скрытой подсветки потолка: ярче у краёв ниши
   T.coveGlow = (() => { const c = cnv(128, (g, s) => { const d = g.createImageData(s, s); for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const e = Math.min(x, y, s - 1 - x, s - 1 - y) / s, v = Math.exp(-e * 12) * 255, i = (y * s + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }); return new THREE.CanvasTexture(c); })();
+  buildExteriorTextures();
+}
+// Фасад и сад по экстерьерному проекту: чешуйчатый сланец, фальцевый цинк,
+// рваный камень, мощение с ромбами, гранит, асфальт, цветущие кусты, листва.
+const hash2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function buildExteriorTextures() {
+  // Рыбья чешуя: ряды скруглённых плиток, верхний ряд перекрывает нижний
+  const scale = (g, s, height) => {
+    const cols = 8, rows = 10, w = s / cols, h = s / rows;
+    g.fillStyle = height ? '#000' : '#26282b'; g.fillRect(0, 0, s, s);
+    for (let r = rows; r >= -1; r--) for (let c = -1; c <= cols; c++) {
+      const x = c * w + (r & 1) * w / 2, y = r * h, k = hash2((r + rows) % rows, (c + cols) % cols);
+      const top = y - h * 0.7, bot = y + h - w / 2;
+      g.beginPath(); g.moveTo(x + 1, top); g.lineTo(x + w - 1, top); g.lineTo(x + w - 1, bot); g.arc(x + w / 2, bot, w / 2 - 1, 0, PI); g.closePath();
+      if (height) {
+        const gr = g.createLinearGradient(0, top, 0, bot + w / 2); gr.addColorStop(0, '#303030'); gr.addColorStop(1, '#e0e0e0'); g.fillStyle = gr; g.fill();
+      } else {
+        const l = 24 + k * 13, warm = hash2(c * 3 + 1, r * 7 + 2) > 0.8;
+        const gr = g.createLinearGradient(0, top, 0, bot + w / 2); gr.addColorStop(0, `hsl(${warm ? 28 : 212},${warm ? 7 : 6}%,${l - 6}%)`); gr.addColorStop(1, `hsl(${warm ? 28 : 212},${warm ? 7 : 6}%,${l + 4}%)`);
+        g.fillStyle = gr; g.fill();
+      }
+      g.strokeStyle = height ? '#000' : 'rgba(8,9,10,.7)'; g.lineWidth = height ? 3 : 2;
+      g.beginPath(); g.arc(x + w / 2, bot, w / 2 - 1, 0, PI); g.stroke();
+    }
+    if (!height) dots(g, s, 5000, ['#555a60', '#1a1b1d', '#6d7177'], 0.5, 1.3, 0.15, 0.4);
+  };
+  T.scale = mk((g, s) => scale(g, s, false), (g, s) => scale(g, s, true), 512, 1.9, 3.2);
+  // Фальцевый цинк: панели 0,5 м с поднятыми гребнями
+  T.zinc = mk((g, s) => {
+    g.fillStyle = '#8c98a4'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4; i++) { g.fillStyle = `hsl(208,${R(8, 12)}%,${R(56, 62)}%)`; g.fillRect(i * s / 4, 0, s / 4, s); }
+    blobs(g, s, 18, 'rgba(70,80,92,A)', 30, 120, 0.08); blobs(g, s, 14, 'rgba(210,218,226,A)', 30, 110, 0.08);
+    for (let i = 0; i < 4; i++) { const x = i * s / 4; g.fillStyle = '#c4ccd3'; g.fillRect(x - 2, 0, 3, s); g.fillStyle = 'rgba(40,48,56,.55)'; g.fillRect(x + 1, 0, 3, s); }
+  }, (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); for (let i = 0; i < 4; i++) { g.fillStyle = '#fff'; g.fillRect(i * s / 4 - 3, 0, 6, s); } }, 512, 2.0, 2.4);
+  // Рваный камень в ленточной кладке
+  const ledger = (g, s, height) => {
+    g.fillStyle = height ? '#000' : '#7c7064'; g.fillRect(0, 0, s, s);
+    let y = 0, row = 0; const px = s / 1024;
+    while (y < s) {
+      const h = Math.min(s - y, Math.round(R(18, 58) * px)); let x = -R(0, 200) * px;
+      while (x < s) {
+        const w = R(140, 520) * px, k = hash2(row, Math.round(x));
+        if (height) { const v = 120 + k * 120 | 0; g.fillStyle = `rgb(${v},${v},${v})`; }
+        else g.fillStyle = `hsl(${34 + k * 9},${14 + k * 10}%,${70 + hash2(x, row) * 17}%)`;
+        g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+        if (x + w > s) { g.fillRect(x - s + 1.5, y + 1.5, w - 3, h - 3); }
+        x += w;
+      }
+      y += h; row++;
+    }
+    if (!height) { blobs(g, s, 20, 'rgba(120,100,80,A)', 30, 120, 0.1); dots(g, s, 7000, ['#8f8473', '#e8dfcf', '#6e6558'], 0.5, 1.4, 0.15, 0.45); }
+    else dots(g, s, 7000, ['#000', '#fff'], 0.5, 1.6, 0.1, 0.3);
+  };
+  T.ledger = mk((g, s) => ledger(g, s, false), (g, s) => { seed = 4242; ledger(g, s, true); }, 1024, 1.5, 6);
+  { // одинаковый рисунок кладки на цвете и рельефе
+    seed = 4242; T.ledger.map = texOf(cnv(lite ? 512 : 1024, (g, s) => ledger(g, s, false)), 1.5);
+  }
+  // Травертин с ромбами и тёмными шнурами — плиты 1,2 × 1,2 м
+  const diamond = (g, s, height) => {
+    const n = 2, c = s / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x0 = i * c, y0 = j * c, cx = x0 + c / 2, cy = y0 + c / 2;
+      g.fillStyle = height ? '#c8c8c8' : `hsl(${R(36, 40)},${R(22, 28)}%,${R(84, 88)}%)`; g.fillRect(x0, y0, c, c);
+      g.strokeStyle = height ? '#9a9a9a' : '#6f6b66'; g.lineWidth = c * 0.045;
+      const m = c * 0.13; g.beginPath(); g.moveTo(cx, y0 + m); g.lineTo(x0 + c - m, cy); g.lineTo(cx, y0 + c - m); g.lineTo(x0 + m, cy); g.closePath(); g.stroke();
+      const q = c * 0.075; g.fillStyle = height ? '#9a9a9a' : '#66625d'; g.beginPath(); g.moveTo(cx, cy - q); g.lineTo(cx + q, cy); g.lineTo(cx, cy + q); g.lineTo(cx - q, cy); g.closePath(); g.fill();
+    }
+    if (!height) { blobs(g, s, 40, 'rgba(190,168,130,A)', 20, 90, 0.12); dots(g, s, 9000, ['#cbbda5', '#f4ecdd', '#b8a98f'], 0.4, 1.4, 0.15, 0.45); }
+    g.fillStyle = height ? '#000' : '#8d877e'; for (let k = 0; k <= n; k++) { g.fillRect(k * c - 2, 0, 4, s); g.fillRect(0, k * c - 2, s, 4); }
+  };
+  T.diamond = mk((g, s) => diamond(g, s, false), (g, s) => diamond(g, s, true), 1024, 2.4, 1.6);
+  T.granite = mk((g, s) => { g.fillStyle = '#b9b5ae'; g.fillRect(0, 0, s, s); dots(g, s, 16000, ['#e9e6e0', '#77736d', '#3c3a37', '#c9b9a5'], 0.5, 1.6, 0.35, 0.8); },
+    (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); dots(g, s, 6000, ['#000', '#fff'], 0.5, 1.4, 0.1, 0.3); }, 512, 0.8, 1.2);
+  T.asphalt = mk((g, s) => { g.fillStyle = '#545456'; g.fillRect(0, 0, s, s); blobs(g, s, 20, 'rgba(30,30,32,A)', 40, 160, 0.12); dots(g, s, 16000, ['#7a7a7c', '#3a3a3c', '#8a8680'], 0.5, 1.3, 0.25, 0.6); },
+    (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); dots(g, s, 16000, ['#000', '#fff'], 0.5, 1.3, 0.15, 0.4); }, 512, 4, 1.2);
+  // Метельчатые гортензии и белые розы: кремовые соцветия по тёмной листве
+  T.bloom = mk((g, s) => {
+    g.fillStyle = '#2f4a22'; g.fillRect(0, 0, s, s); dots(g, s, 6000, ['#3d5a2a', '#4d6c31', '#24381a'], 1, 3, 0.5, 0.9);
+    for (let i = 0; i < 260; i++) { const x = rnd() * s, y = rnd() * s, r = R(5, 13);
+      for (let k = 0; k < 22; k++) { const a = rnd() * 7, d = rnd() * r; g.fillStyle = ['#fbf7ea', '#efe8d2', '#e3dcc0', '#fffdf6'][k & 3]; g.globalAlpha = 0.95; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, R(1.2, 2.6), 0, 7); g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }, (g, s) => { g.fillStyle = '#606060'; g.fillRect(0, 0, s, s); dots(g, s, 9000, ['#000', '#fff'], 1, 3, 0.3, 0.7); }, 512, 0.8, 4);
+  // Карточка кроны: мелкие светло-зелёные листья на прозрачном фоне
+  const foliage = (hue, light) => texOf(cnv(256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 230; i++) {
+      const a = rnd() * 7, d = Math.sqrt(rnd()) * w * 0.44, x = w / 2 + Math.cos(a) * d, y = h / 2 + Math.sin(a) * d * 0.9;
+      g.save(); g.translate(x, y); g.rotate(rnd() * 7); g.beginPath(); g.ellipse(0, 0, R(3, 5.5), R(6, 10), 0, 0, 7);
+      g.fillStyle = `hsl(${hue + R(-8, 8)},${R(38, 58)}%,${light + R(-12, 10)}%)`; g.fill(); g.restore();
+    }
+    g.strokeStyle = 'rgba(70,60,45,.6)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 9; i++) { const a = rnd() * 7; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * w * 0.38, h / 2 + Math.sin(a) * h * 0.38); g.stroke(); }
+  }), 1);
+  T.foliage = foliage(72, 44); T.foliageY = foliage(64, 52);
+  for (const t of [T.foliage, T.foliageY]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); }
+  T.birch = texOf(cnv(256, (g, s) => {
+    g.fillStyle = '#ece8df'; g.fillRect(0, 0, s, s); dots(g, s, 1500, ['#d8d2c6', '#f8f6f1'], 0.5, 1.5, 0.3, 0.6);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(35,32,30,${R(0.5, 0.9)})`; g.fillRect(rnd() * s, rnd() * s, R(8, 40), R(1.5, 4)); }
+  }), 1);
+  T.birch.repeat.set(2, 3);
 }
 const gradTex = (() => {
   const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d');
@@ -424,9 +525,24 @@ function buildMaterials() {
     gardenLamp: halo(0xffb96c,.38,'pool'),
     uplight: halo(0xffc785,.94,'beam'),
     contact: halo(0x261506,.54,'ground'),
-    stucco: std({ color: 0xfff4e3, ...n(T.stone, 0.38), roughness: 0.88 }),
-    trim: std({ color: 0xeee2cc, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.78 }),
-    plinth: std({ ...n(T.stone, 0.7), color: 0xd9c9ad, roughness: 0.85 }),
+    // Гладкая штукатурка цвета слоновой кости, тяги чуть светлее, цоколь — серый гранит
+    stucco: std({ color: 0xf3ead9, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 0.86 }),
+    trim: std({ color: 0xf6efe2, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.72 }),
+    plinth: std({ ...n(T.granite, 0.5), color: 0xf2efea, roughness: 0.6 }),
+    scale: std({ ...n(T.scale, 1.15), roughness: 0.58, envMapIntensity: 0.7 }),
+    zinc: std({ ...n(T.zinc, 0.9), metalness: 0.45, roughness: 0.42, envMapIntensity: 1.0 }),
+    zincRib: std({ color: 0xc4cbd1, metalness: 0.7, roughness: 0.3 }),
+    membrane: std({ color: 0x4a4d51, roughness: 0.85 }),
+    ledger: std({ ...n(T.ledger, 1.1), roughness: 0.92 }),
+    diamond: std({ ...n(T.diamond, 0.45), roughness: 0.55, envMapIntensity: 0.6 }),
+    granite: std({ ...n(T.granite, 0.5), roughness: 0.5 }),
+    graniteD: std({ ...n(T.granite, 0.5), color: 0x7a7672, roughness: 0.5 }),
+    bronze: std({ color: 0x4a3a2c, metalness: 0.75, roughness: 0.36 }),
+    asphalt: std({ ...n(T.asphalt, 0.8), color: 0x8c8c8e, roughness: 0.95 }),
+    bloom: std({ ...n(T.bloom, 1.2), roughness: 0.9, envMapIntensity: 0.6 }),
+    foliage: std({ map: T.foliage, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.6 }),
+    foliageY: std({ map: T.foliageY, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.6 }),
+    birch: std({ map: T.birch, roughness: 0.8 }),
     marble: std({ ...n(T.marble, 0.6), roughness: 0.2, envMapIntensity: 1.2 }),
     ridge: std({color:0x393635,roughness:.65,emissive:0x131318}),
     roof: std({ ...n(T.roof, 1.12), emissiveMap:T.roof.map, emissive:0x879dbc, color: 0x9caab5, roughness: 0.65, envMapIntensity: 0.55 }),
@@ -467,7 +583,7 @@ function buildMaterials() {
     car2: std({ color: 0xe9e9e5, metalness: 0.5, roughness: 0.22 }),
     rubber: std({ color: 0x151515, roughness: 0.9 }),
     brick: std({ color: 0x9a5c45, roughness: 0.95 }),
-    garageDoor: std({ ...T.walnut, color: 0xb9a797, roughness: 0.45 }),
+    garageDoor: std({ color: 0x3a3835, metalness: 0.35, roughness: 0.45 }),
     lamp: std({ color: 0xfff4e2, emissive: 0xffd49a, emissiveIntensity: 0.5 }),
     fire: std({ color: 0x110804, emissive: 0xff7a2e, emissiveIntensity: 2.5 }),
     art0: std({ map: T.art[0], roughness: 0.9 }), art1: std({ map: T.art[1], roughness: 0.9 }),
@@ -503,7 +619,7 @@ function buildMaterials() {
     pick: new THREE.MeshBasicMaterial({ visible: false }),
   });
 }
-const NO_SHADOW = new Set(['poolLight','gardenLamp','uplight','contact','glass', 'glassIn', 'glow', 'wash', 'water', 'lamp', 'lawn', 'ground', 'paving', 'sheer', 'cove', 'coveGlow', 'downlight', 'opal', 'foam', 'poolB', 'gravel', 'rugA', 'rugB', 'rugC']);
+const NO_SHADOW = new Set(['diamond', 'asphalt', 'poolLight','gardenLamp','uplight','contact','glass', 'glassIn', 'glow', 'wash', 'water', 'lamp', 'lawn', 'ground', 'paving', 'sheer', 'cove', 'coveGlow', 'downlight', 'opal', 'foam', 'poolB', 'gravel', 'rugA', 'rugB', 'rugC']);
 
 buildTextures(); buildMaterials();
 
@@ -534,7 +650,7 @@ function add(group, mat, geo) {
   let b = buckets.get(k); if (!b) { b = { group, mat, geos: [] }; buckets.set(k, b); }
   b.geos.push(prep(geo));
 }
-const BOX_UV = new Set(['ground','garageDoor', 'floorStone', 'stucco', 'trim', 'plinth', 'marble', 'stoneW', 'wallIn', 'walnut', 'walnutD', 'oak', 'hedge', 'sage', 'boxwood', 'cypress']);
+const BOX_UV = new Set(['ground','garageDoor', 'floorStone', 'ledger', 'diamond', 'granite', 'graniteD', 'asphalt', 'bloom', 'membrane', 'stucco', 'trim', 'plinth', 'marble', 'stoneW', 'wallIn', 'walnut', 'walnutD', 'oak', 'hedge', 'sage', 'boxwood', 'cypress']);
 function boxUV(g, mat) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -650,6 +766,29 @@ function facade(def) {
   if (glass) for (const o of W.openings) if (!o.kind || o.kind === 'win') glowPlane(o, W.m, t);
   return W;
 }
+// Облицовка рваным камнем по наружной грани a→b с вырезами под проёмы (с запасом под наличник).
+// Делится по поясам этажей, чтобы прятаться вместе с этажом в разрезе.
+function clad(a, b, inside, y0, y1, ops = [], bands = MAIN_BANDS, d = 0.035) {
+  const grow = o => o.sur || o.frameW ? { ...o, s0: o.s0 - (o.frameW || .14), s1: o.s1 + (o.frameW || .14), yt: o.yt + (o.frameW || .14) } : o;
+  const W = wallFrame(a, b, inside, ops.map(grow));
+  for (const [b0, b1, group] of bands) {
+    const lo = Math.max(y0, b0), hi = Math.min(y1, b1); if (hi - lo < 0.01) continue;
+    for (const poly of piecesFor(W.L, W.openings, lo, hi)) {
+      const g = prep(new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1]))), { depth: d, bevelEnabled: false, curveSegments: 1 }));
+      g.translate(0, 0, -d); g.applyMatrix4(W.m); add(group, 'ledger', g);
+    }
+  }
+}
+// Пилястра на наружной грани: ствол, база и капитель; s — середина вдоль a→b
+function pilaster(a, b, inside, s, w, y0, y1, d = 0.11, bands = MAIN_BANDS) {
+  const W = wallFrame(a, b, inside), u = W.a === a ? s : W.L - s;
+  const at = grp => new Asm(grp, W.m.clone()).at(u, 0, -d / 2);
+  const band = y => bands.find(([b0, b1]) => y >= b0 && y < b1)[2];
+  for (const [b0, b1, grp] of bands) { const lo = Math.max(y0, b0), hi = Math.min(y1, b1); if (hi > lo) at(grp).box('stucco', w, hi - lo, d, 0, lo); }
+  const k0 = at(band(y0)), k1 = at(band(y1 - .01));
+  k0.box('trim', w + .14, .16, d + .08, 0, y0); k0.box('trim', w + .08, .07, d + .05, 0, y0 + .16);
+  k1.box('trim', w + .1, .1, d + .06, 0, y1 - .26); k1.box('trim', w + .18, .16, d + .1, 0, y1 - .16);
+}
 function openingParts(o, y0, y1, group, m, t) {
   if (o.yt <= y0 || o.yb >= y1) return;
   const w = o.s1 - o.s0, c = (o.s0 + o.s1) / 2, r = w / 2, arch = !!o.arch, ys = arch ? o.yt - r : o.yt;
@@ -689,6 +828,14 @@ function openingParts(o, y0, y1, group, m, t) {
     const top = Math.min(o.yt, y1);
     B('garageDoor', w, top - lo, 0.06, c, lo, t * 0.4);
     for (let y = lo + 0.5; y < top; y += 0.5) B('frame', w, 0.02, 0.075, c, y, t * 0.4);
+    const nv = Math.max(2, Math.round(w / 0.72));
+    for (let k = 1; k < nv; k++) B('frame', 0.02, top - lo, 0.075, o.s0 + k * w / nv, lo, t * 0.4);
+    for (let k = 0; k < nv; k++) { const g = new THREE.PlaneGeometry(w / nv - 0.16, 0.26); g.rotateY(PI); g.translate(o.s0 + (k + 0.5) * w / nv, top - 0.38, t * 0.4 - 0.032); parts.push(['tv', g]); }
+  } else if (kind === 'door') {
+    const top = Math.min(o.yt, y1);
+    B('bronze', w, top - lo, 0.06, c, lo, t * 0.5);
+    for (let u = o.s0 + .15; u < o.s1 - .1; u += .15) for (const z of [t * .5 - .035, t * .5 + .035]) B('frame', .012, top - lo - .1, .01, u, lo + .05, z);
+    for (const z of [t * .5 - .05, t * .5 + .05]) B('brassD', .03, .55, .03, c + .12, lo + .85, z);
   } else if (kind === 'grille' || kind === 'gate') {
     const top = Math.min(o.yt, y1);
     if (kind === 'gate') B('frame', w, top - lo, 0.05, c, lo, t * 0.5);
@@ -742,15 +889,18 @@ function hipRoof(x0, z0, x1, z1, yb, rise, group, mat = 'roof', soffit = true) {
   let tris;
   if (W >= D) { const h = D / 2, r1 = [x0 + h, top, (z0 + z1) / 2], r2 = [x1 - h, top, (z0 + z1) / 2]; tris = [[A, B, r2], [A, r2, r1], [B, C, r2], [C, Dd, r1], [C, r1, r2], [Dd, A, r1]]; }
   else { const h = W / 2, r1 = [(x0 + x1) / 2, top, z0 + h], r2 = [(x0 + x1) / 2, top, z1 - h]; tris = [[A, B, r1], [B, C, r2], [B, r2, r1], [C, Dd, r2], [Dd, A, r1], [Dd, r1, r2]]; }
-  if(mat==='roof'){
+  if(mat==='roof' || mat==='zinc'){
     // Накрывные элементы идут по коньку и четырём диагональным рёбрам.
+    const ribMat = mat === 'zinc' ? 'zincRib' : 'ridge';
     const rib=new Asm(group), r1=tris[0][2], r2=W>=D?tris[0][2]:tris[1][2];
     const left=W>=D?tris[1][2]:r1;
     // У стены дома конец накрывной планки отступает на свой радиус.
     const raised=p=>[(group===G.wingRoof && p[0]===16.4) ? 16.345 : p[0],p[1]+.015,p[2]];
     const ends = W>=D ? [left,r2,r2,left] : [r1,r1,r2,r2];
-    [A,B,C,Dd].forEach((p,i)=>rib.seg('ridge',raised(p),raised(ends[i]),.065,.065,8));
-    rib.seg('ridge',raised(left),raised(r2),.081,.081,8);
+    const rr = mat === 'zinc' ? .045 : .065;
+    [A,B,C,Dd].forEach((p,i)=>rib.seg(ribMat,raised(p),raised(ends[i]),rr,rr,8));
+    rib.seg(ribMat,raised(left),raised(r2),rr*1.25,rr*1.25,8);
+    if (mat === 'zinc') for (const p of [left, r2]) finial(group, p[0], p[1] + .03, p[2], .8);
   }
   const pos = [], uv = [], v3 = a => new THREE.Vector3(...a);
   for (let [p, q, s] of tris) {
@@ -765,6 +915,64 @@ function hipRoof(x0, z0, x1, z1, yb, rise, group, mat = 'roof', soffit = true) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
   add(group, mat, g);
   if (soffit) { const s = flat(rect(x0, z0, x1, z1), yb - 0.02); s.rotateX(0); const f = s.clone(); f.scale(1, 1, 1); flipDown(f); add(group, 'trim', f); }
+}
+// Мансарда: нижний скат с выкружкой у карниза по контуру плана.
+// poly — контур по свесу карниза, skip — индексы рёбер, примыкающих к стене (без ската).
+// Возвращает верхний контур, на который ложится цинковая вальма или плоская кровля.
+function mansard(poly, yb, h, inset, group, { mat = 'scale', skip = [], rings = 7, finials = true, curb = 'zincRib' } = {}) {
+  const n = poly.length, sk = new Set(skip);
+  let area = 0; for (let i = 0; i < n; i++) { const [x0, z0] = poly[i], [x1, z1] = poly[(i + 1) % n]; area += x0 * z1 - x1 * z0; }
+  const sgn = area > 0 ? 1 : -1;
+  const E = poly.map((p, i) => { const q = poly[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), dx = (q[0] - p[0]) / L, dz = (q[1] - p[1]) / L; return { p, dx, dz, L, nx: -dz * sgn, nz: dx * sgn }; });
+  const f = t => 1.6 * t - 0.6 * t * t;           // выкружка: полого у карниза, круто вверху
+  const T_ = Array.from({ length: rings }, (_, k) => { const u = k / (rings - 1); return u * u * 0.35 + u * 0.65; });
+  const ring = T_.map(t => E.map((e, i) => {
+    const a = E[(i - 1 + n) % n], b = e, da = sk.has((i - 1 + n) % n) ? 0 : inset * f(t), db = sk.has(i) ? 0 : inset * f(t);
+    const ca = a.nx * a.p[0] + a.nz * a.p[1] + da, cb = b.nx * b.p[0] + b.nz * b.p[1] + db, det = a.nx * b.nz - a.nz * b.nx;
+    if (Math.abs(det) < 1e-6) return [b.p[0] + b.nx * db, b.p[1] + b.nz * db];
+    return [(ca * b.nz - a.nz * cb) / det, (a.nx * cb - ca * b.nx) / det];
+  }));
+  const Y = T_.map(t => yb + h * t), pos = [], nor = [], uv = [];
+  const slope = [0]; for (let k = 1; k < rings; k++) slope.push(slope[k - 1] + Math.hypot(inset * (f(T_[k]) - f(T_[k - 1])), Y[k] - Y[k - 1]));
+  for (let i = 0; i < n; i++) {
+    if (sk.has(i)) continue;
+    const e = E[i], j = (i + 1) % n;
+    const N = k => { const a = Math.max(0, k - 1), b = Math.min(rings - 1, k + 1), dI = inset * (f(T_[b]) - f(T_[a])), dY = Y[b] - Y[a], l = Math.hypot(dI, dY); return [-e.nx * dY / l, dI / l, -e.nz * dY / l]; };
+    const U = q => (q[0] - e.p[0]) * e.dx + (q[1] - e.p[1]) * e.dz;
+    for (let k = 0; k < rings - 1; k++) {
+      const A = [ring[k][i], k], B = [ring[k][j], k], C = [ring[k + 1][j], k + 1], D = [ring[k + 1][i], k + 1];
+      const tri = sgn > 0 ? [[A, C, B], [A, D, C]] : [[A, B, C], [A, C, D]];
+      for (const t of tri) for (const [q, kk] of t) { pos.push(q[0], Y[kk], q[1]); nor.push(...N(kk)); uv.push(U(q), slope[kk]); }
+    }
+  }
+  // треугольники повёрнуты наружу: сверяем обход с нормалью ската
+  if (pos.length) {
+    const v = i => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    const c = new THREE.Vector3().subVectors(v(1), v(0)).cross(new THREE.Vector3().subVectors(v(2), v(0)));
+    if (c.x * nor[0] + c.y * nor[1] + c.z * nor[2] < 0) for (let t = 0; t < pos.length / 9; t++) {
+      for (const [arr, w] of [[pos, 3], [nor, 3], [uv, 2]]) for (let q = 0; q < w; q++) { const i1 = (t * 3 + 1) * w + q, i2 = (t * 3 + 2) * w + q; [arr[i1], arr[i2]] = [arr[i2], arr[i1]]; }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  add(group, mat, g);
+  const a = new Asm(group), top = ring[rings - 1], yt = Y[rings - 1];
+  for (let i = 0; i < n; i++) {
+    const pi = (i - 1 + n) % n;
+    if (!sk.has(i)) a.seg(curb, [top[i][0], yt + .02, top[i][1]], [top[(i + 1) % n][0], yt + .02, top[(i + 1) % n][1]], .045, .045, 6);
+    if (sk.has(i) || sk.has(pi)) continue;
+    // накрывной элемент по ребру мансарды
+    for (let k = 0; k < rings - 1; k++) a.seg('zincRib', [ring[k][i][0], Y[k] + .02, ring[k][i][1]], [ring[k + 1][i][0], Y[k + 1] + .02, ring[k + 1][i][1]], .035, .035, 6);
+    const convex = (E[pi].dx * E[i].dz - E[pi].dz * E[i].dx) * sgn > 0;
+    if (finials && convex) finial(group, top[i][0], yt + .03, top[i][1], 1);
+  }
+  return { top, yt };
+}
+// Шар на постаменте по углам мансарды и на концах коньков
+function finial(group, x, y, z, k = 1) {
+  const a = new Asm(group).at(x, y, z);
+  a.box('trim', .26 * k, .2 * k, .26 * k); a.box('trim', .32 * k, .05 * k, .32 * k, 0, .2 * k);
+  a.cyl('trim', .06 * k, .09 * k, .1 * k, 0, .25 * k, 0, 12); a.ball('trim', .14 * k, 0, .49 * k, 0, 2);
 }
 function flipDown(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i += 3) { const x = p.getX(i + 1), y = p.getY(i + 1), z = p.getZ(i + 1); p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, x, y, z); } g.computeVertexNormals(); }
 
@@ -1184,10 +1392,12 @@ const ROOMS = {
   ],
 };
 const YARD = [
-  { n: '1', name: 'Двор', sub: 'Газоны и мощение', eye: [3.07,1.72,22.82], look: [14.2,4.28,13.85], pin: [8.0, 1.0, 22.0] },
-  { n: '2', name: 'Парадный вход', sub: 'Арка 3,4 × 7,6 м', eye: [8.52, 1.65, 18.2], look: [16.6, 4.12, 18.2], pin: [16.0, 2.5, 18.2] },
-  { n: '3', name: 'Крытая терраса', sub: 'Вид из двора', eye: [9.62, 1.69, 15.58], look: [8.68, 2.4, 5.04], pin: [9.0, 2.4, 6.4] },
+  { n: '1', name: 'Двор', sub: 'Аллея, партеры и фонтаны', eye: [2.9, 2.4, 29.2], look: [13.5, 3.4, 13.5], pin: [7.0, 1.0, 24.0] },
+  { n: '2', name: 'Парадный вход', sub: 'Портал и два фонтана', eye: [8.0, 1.7, 18.2], look: [16.6, 4.3, 18.2], pin: [16.0, 2.5, 18.2] },
+  { n: '3', name: 'Крытая терраса', sub: 'Вид по аллее', eye: [12.0, 1.7, 20.6], look: [12.0, 2.7, 5.5], pin: [12.0, 2.4, 6.9] },
   { n: '4', name: 'Фасад с улицы', sub: 'Восточная сторона', eye: [44.5, 1.7, 25.0], look: [31.5, 6.4, 12.5], pin: [34.5, 5.0, 16.0] },
+  { n: '5', name: 'Ворота', sub: 'Павильон с бронзовыми створками', eye: [12.0, 1.7, 41.0], look: [12.0, 3.4, 29.9], pin: [12.0, 4.6, 29.9] },
+  { n: '6', name: 'Портик гаража', sub: 'Южная сторона крыла', eye: [-1.0, 1.7, 41.5], look: [-3.6, 3.0, 31.0], pin: [-3.0, 4.6, 33.0] },
 ];
 
 // ======================= ПОСТРОЕНИЕ =======================
@@ -1234,7 +1444,7 @@ function buildHouse() {
     small(zs(0.25), zs(2.0)), small(zs(2.48), zs(4.23)), small(zs(4.71), zs(6.46)),
     { s0: zs(4.8), s1: zs(5.9), yb: FL1, yt: 2.85, mull: 1 },
     tall(zs(8.01), zs(10.01)), tall(zs(10.36), zs(12.36)),
-    { s0: zs(16.51), s1: zs(19.91), yb: FL1, yt: 8.06, arch: true, mull: 3, tr: [3.25, 5.2] },
+    { s0: zs(16.51), s1: zs(19.91), yb: FL1, yt: 8.06, arch: true, mull: 3, tr: [3.4, 5.6, 6.9] },
     twoLevel(zs(24.06), zs(26.06)), twoLevel(zs(26.41), zs(28.41)),
   ] });
   // Портал из бежевого известняка
@@ -1273,10 +1483,39 @@ function buildHouse() {
   cornice([16.4, -0.25], [33.95, -0.25], HOUSE_IN, G.L2, [[4.55, 4.95, 0.12]]);
   for (const [a, b] of [[[16.4, -0.25], [16.4, 29.95]], [[16.4, -0.25], [33.95, -0.25]], [[33.95, -0.25], [33.95, 7.15]], [[33.95, 7.15], [31.75, 7.15]], [[31.75, 7.15], [31.75, 29.95]], [[31.75, 29.95], [16.4, 29.95]], [[16.05, 15.11], [16.05, 21.31]]])
     cornice(a, b, HOUSE_IN, G.L3, CORNICE);
-  // Кровля: основная вальма, вальма над гаражным блоком, вальма над порталом
-  hipRoof(15.85, -0.8, 32.3, 30.5, EAVE, RISE, G.L3);
-  hipRoof(15.85, -0.8, 34.5, 7.7, EAVE, 1.06, G.L3);
-  hipRoof(15.48, 14.54, 23.8, 21.88, EAVE+.012, 1.42, G.L3);
+  // Рваный камень и пилястры по экстерьерному проекту.
+  // Южный торец глухой: четыре каменных поля между пилястрами.
+  // (в варианте с дополнительными окнами торец и уличная ось остаются гладкими)
+  const SOUTH = [[31.75, 29.95], [16.4, 29.95]], STREET = [[31.75, 7.15], [31.75, 29.95]];
+  if (planOpenings) {
+    for (const [x0, x1] of [[17.3, 20.2], [20.85, 23.75], [24.4, 27.3], [27.95, 30.85]]) clad([x1, 29.95], [x0, 29.95], HOUSE_IN, 0.62, 8.62);
+    for (const [x, w] of [[16.85, 0.9], [20.525, 0.65], [24.075, 0.65], [27.625, 0.65], [31.3, 0.9]]) pilaster(...SOUTH, HOUSE_IN, 31.75 - x, w, 0.62, 8.7);
+    // Улица: центральная ось с большой аркой облицована камнем
+    clad([31.75, 12.95], [31.75, 22.45], HOUSE_IN, 0.62, 8.62, [{ s0: 16.01 - 12.95, s1: 19.41 - 12.95, yb: 0.6, yt: 8.2, arch: true, sur: true }]);
+    for (const z of [12.625, 22.775]) pilaster(...STREET, HOUSE_IN, z - 7.15, 0.65, 0.62, 8.7);
+  }
+  pilaster(...STREET, HOUSE_IN, 29.5 - 7.15, 0.9, 0.62, 8.7);
+  // Гаражный блок: камень, кремовая рама ворот и три арочных окна
+  clad([33.95, -0.25], [33.95, 7.15], HOUSE_IN, 0.62, 8.62, [
+    { s0: 1.2, s1: 6.2, yb: 0, yt: 3.5, frameW: .34 },
+    ...[[0.325, 2.075], [2.575, 4.325], [4.825, 6.575]].map(([a, b]) => ({ s0: a, s1: b, yb: 5.1, yt: 8.22, arch: true, sur: true })),
+  ]);
+  { const gf = new Asm(G.L1).at(34.0, 0, 3.45, PI / 2);
+    for (const sx of [-1, 1]) gf.box('trim', .3, 3.84, .12, sx * 2.67, 0); gf.box('trim', 5.64, .34, .12, 0, 3.5); gf.box('trim', 5.84, .1, .2, 0, 3.84); }
+  // Узкие каменные полосы по сторонам портала
+  for (const [z0, z1] of [[14.21, 15.11], [21.31, 22.21]]) clad([16.4, z0], [16.4, z1], HOUSE_IN, FL1, 8.62);
+  // Гранитный цоколь по уличным и глухим фасадам
+  for (const [a, b] of [[[31.75, 7.15], [31.75, 29.95]], [[31.75, 29.95], [16.4, 29.95]], [[16.4, -0.25], [33.95, -0.25]], [[33.95, 7.15], [31.75, 7.15]]]) {
+    const W = wallFrame(a, b, HOUSE_IN), g = prep(boxG(W.L + 0.1, 0.62, 0.06, W.L / 2, 0, -0.03)); g.applyMatrix4(W.m); add(G.L1, 'plinth', g);
+  }
+  for (const [s0, s1] of [[-0.05, 1.05], [6.35, 7.45]]) { const W = wallFrame([33.95, -0.25], [33.95, 7.15], HOUSE_IN), g = prep(boxG(s1 - s0, 0.62, 0.06, (s0 + s1) / 2, 0, -0.03)); g.applyMatrix4(W.m); add(G.L1, 'plinth', g); }
+  // Кровля: мансарда из чешуйчатого сланца по всему контуру, выше — фальцевый цинк:
+  // продольная вальма, поперечная по оси портала и вальма над гаражным блоком.
+  const MI = 0.78, MAIN_ROOF = [[15.85, -0.8], [34.5, -0.8], [34.5, 7.7], [32.3, 7.7], [32.3, 30.5], [15.85, 30.5], [15.85, 21.86], [15.5, 21.86], [15.5, 14.56], [15.85, 14.56]];
+  const { yt } = mansard(MAIN_ROOF, EAVE, 2.1, MI, G.L3);
+  hipRoof(15.85 + MI, -0.8 + MI, 32.3 - MI, 30.5 - MI, yt, RISE + 0.25, G.L3, 'zinc', false);
+  hipRoof(15.85 + MI, -0.8 + MI, 34.5 - MI, 7.7 - MI, yt + .004, 1.55, G.L3, 'zinc', false);
+  hipRoof(15.5 + MI, 14.56 + MI, 32.3 - MI, 21.86 - MI, yt + .008, RISE + 0.25, G.L3, 'zinc', false);
 
   // ----- Внутренние стены 1 этажа -----
   walls(G.L1, [
@@ -1377,27 +1616,40 @@ function buildWings() {
   const sky1 = rect(2.45, 1.7, 6.05, 4.1), sky2 = rect(10.6, 1.7, 14.2, 4.1);
   add(G.wingRoof, 'ceil', slab(rect(-0.2, -0.25, 16.4, 6.45), WING - 0.12, 0.42, [sky1, sky2]));
   add(G.wingRoof, 'ceil', slab(rect(-6.15, -0.25, 2.15, 29.95), WING - 0.12, 0.42));
-  hipRoof(-0.6, -0.7, 16.4, 6.95, WING + 0.3, 0.75, G.wingRoof);
-  hipRoof(-6.65, -0.7, 2.65, 30.45, WING + 0.3, 1.1, G.wingRoof);
-  for (const [x0, z0, x1, z1] of [[2.45, 1.7, 6.05, 4.1], [10.6, 1.7, 14.2, 4.1]]) {
-    add(G.wingRoof, 'trim', slab(rect(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15), WING + 0.3, 1.0, [rect(x0, z0, x1, z1)]));
-    hipRoof(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, WING + 1.3, 0.75, G.wingRoof, 'glass', false);
-    for (const x of [x0 + (x1 - x0) / 3, x0 + 2 * (x1 - x0) / 3]) add(G.wingRoof, 'frame', boxG(0.05, 0.05, z1 - z0, x, WING + 1.3, (z0 + z1) / 2));
+  // Мансардный пояс крыльев из того же сланца, за ним — плоская кровля с фонарями
+  const wr = mansard([[-6.65, -0.7], [16.4, -0.7], [16.4, 6.95], [2.65, 6.95], [2.65, 30.45], [-6.65, 30.45]], WING + 0.35, 1.3, 0.5, G.wingRoof, { skip: [1], curb: 'ridge' });
+  const SKYL = [[2.45, 1.7, 6.05, 4.1], [10.6, 1.7, 14.2, 4.1]], skyTop = wr.yt + 0.3;
+  add(G.wingRoof, 'membrane', flat(wr.top, wr.yt - 0.03, SKYL.map(([x0, z0, x1, z1]) => rect(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15))));
+  for (const [x0, z0, x1, z1] of SKYL) {
+    add(G.wingRoof, 'trim', slab(rect(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15), WING + 0.3, skyTop - WING - 0.3, [rect(x0, z0, x1, z1)]));
+    hipRoof(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, skyTop, 0.6, G.wingRoof, 'glass', false);
+    for (const x of [x0 + (x1 - x0) / 3, x0 + 2 * (x1 - x0) / 3]) add(G.wingRoof, 'frame', boxG(0.05, 0.05, z1 - z0, x, skyTop, (z0 + z1) / 2));
   }
+  // вентиляционная шахта над летней кухней
+  const vent = new Asm(G.wingRoof).at(-2.0, wr.yt - 0.03, 25.6);
+  vent.box('trim', 1.3, 0.62, 0.8); vent.box('trim', 1.46, 0.08, 0.96, 0, 0.62); vent.box('membrane', 1.36, 0.05, 0.86, 0, 0.7);
+  for (const s of [-1, 1]) vent.box('frame', 0.9, 0.3, 0.02, 0, 0.18, s * 0.405);
   // Летняя кухня с двумя казанами
   const sk = new Asm(G.L1, undefined, true);
-  F.counter(sk.at(0.45, FL1, 24.25, PI / 2), 4.5);
+  // тёмные шкафы с гранитной столешницей
+  const ctr = sk.at(0.45, FL1, 24.25, PI / 2);
+  ctr.box('panel', 4.5, .82, .62, 0, .08, 0); ctr.box('black', 4.4, .08, .56, 0, 0, -.02);
+  ctr.box('graniteD', 4.54, .05, .68, 0, .9, .015);
+  for (let i = 1; i < 6; i++) ctr.box('frame', .012, .7, .01, -2.25 + i * .75, .13, .315);
+  for (let i = 0; i < 6; i++) ctr.box('brassD', .16, .015, .02, -2.25 + (i + .5) * .75, .78, .33);
   const summer=sk.at(.006,FL1,25.55,PI/2);
-  P2.panel(summer,'stoneW',7.9,3.45);
+  P2.panel(summer,'ledger',7.9,3.45);
   for(const h of [1.6,2.18]){
-    summer.box('walnutD',4.4,.065,.37,1.36,h,.21);
-    summer.box('cove',4.26,.012,.02,1.36,h-.01,.33);
+    summer.box('walnutD',3.1,.065,.37,2.1,h,.21);
+    summer.box('cove',2.96,.012,.02,2.1,h-.01,.33);
   }
-  for(const z of [23.38,24.34,25.84]) put3d(G.L1,'ceramic_vase_03',.19,FL1+1.665/SC,z,0,{s:.83});
-  summer.box('walnutD',2.93,.62,.92,-2.62,2.47,.5);
-  summer.box('brassD',2.98,.083,.96,-2.62,2.44,.52);
-  summer.box('opal',2.7,.015,.42,-2.62,2.429,.68);
-
+  for(const z of [23.38,24.34]) put3d(G.L1,'ceramic_vase_03',.19,FL1+1.665/SC,z,0,{s:.83});
+  // кремовый колпак-«колокол» над казанами
+  const bell = new THREE.Shape([[0, 0], [.95, 0], [.95, .07], [.84, .16], [.66, .36], [.5, .62], [.42, .92], [.4, 1.25], [0, 1.25]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const hood = new THREE.ExtrudeGeometry(bell, { depth: 2.9, bevelEnabled: false, curveSegments: 1 });
+  hood.translate(0, 0, -1.45); hood.rotateY(-PI / 2); hood.translate(-2.62, 2.2, .02); summer.put('trim', hood);
+  summer.box('trim', 3.0, .08, .48, -2.62, 3.45, .24);
+  summer.box('opal', 2.7, .015, .6, -2.62, 2.185, .62);
   F.kazan(sk.at(0.75, FL1, 27.5)); F.kazan(sk.at(0.75, FL1, 28.75));
 }
 
@@ -1855,29 +2107,29 @@ function cypressG(h, r, x, z) {
 function exteriorDetail() {
   const door=new Asm(G.L1).at(16.48,FL1,18.21,-PI/2);
   for (const sign of [-1,1]) {
+    // Остеклённая стальная створка с мелкой расстекловкой
     const d=door.at(sign*.555,0,0);
-    d.box('walnutD',1.104,2.89,.145);
-    for(const side of [-1,1]) {
-      const face=d.at(0,0,side*.074,side===1?0:PI);
-      pictureRail(face,.93,.16,.74,'walnut');
-      pictureRail(face,.93,.84,2.75,'walnut');
-      face.box('brassD',.05,.96,.08,-side*sign*.419,.85,.063);
-    }
+    d.box('frame',1.1,.16,.09); d.box('frame',1.1,.11,.09,0,2.78);
+    for (const sx of [-1,1]) d.box('frame',.09,2.89,.09,sx*.505);
+    for (const y of [.62,1.16,1.7,2.24]) d.box('frame',.94,.035,.05,0,y);
+    d.box('frame',.035,2.62,.05,0,.16);
+    const gl=new THREE.PlaneGeometry(.94,2.62); gl.translate(0,1.47,0); d.put('glass',gl);
+    d.box('brassD',.03,1.05,.04,-sign*.41,.9,.075); d.box('brassD',.03,1.05,.04,-sign*.41,.9,-.075);
     const base=door.at(sign*2.15,0,.49);
     base.box('stucco',.52,3.54,.18);
     base.box('trim',.68,.22,.33);
     base.box('trim',.6,.105,.26,0,.22);
     base.box('trim',.62,.12,.28,0,3.29);
     base.box('trim',.71,.105,.32,0,3.41);
-    door.box('walnutD',.14,2.98,.39,sign*1.17,0,.02);
+    // каменная рама двери
+    door.box('trim',.2,3.06,.34,sign*1.21,0,.08);
     door.box('trim',.215,3.31,.45,sign*1.75,0,.28);
-    // Парные вазоны вне прохода.
-    const tub=new Asm(G.site,undefined,true).at(15.06,FL1,18.21+sign*2.63);
-    tub.put('garageDoor',lathe([[0,0],[.22,0],[.26,.14],[.37,.68],[.37,.72],[0,.72]],24));
-    tub.cyl('trunk',.04,.06,.38,0,.72);
-    add(G.site,'hedge',bushG(.39,15.06,FL1+1.23,18.21+sign*2.63));
+    // Парные квадратные кашпо с шарами самшита у входа
+    const tub=new Asm(G.site).at(15.06,FL1,18.21+sign*2.63);
+    tub.rbox('black',.62,.6,.62,0,0,0,.03); tub.box('soil',.54,.02,.54,0,.57);
+    add(G.site,'hedge',bushG(.36,15.06,FL1+.95,18.21+sign*2.63));
   }
-  door.box('walnutD',2.45,.16,.38,0,2.88);
+  door.box('trim',2.62,.22,.36,0,2.9,.08);
   for(const [w,h,d,y] of [[4.92,.17,.43,3.53],[5.16,.1,.54,3.70],[5.3,.09,.63,3.80]]) door.box('trim',w,h,d,0,y,.49);
   // Тонкие импосты в арочной фрамуге, архивольт и замковый камень.
   const crown=new Asm(G.L2).at(16.03,6.36,18.21,-PI/2);
@@ -1902,153 +2154,304 @@ function exteriorDetail() {
     const a=new Asm(G.L1).at(-6.15,0,z,-PI/2);
     a.box('stucco',.46,4.39,.18); a.box('trim',.56,.18,.27,0,4.16); a.box('plinth',.54,.41,.26);
   }
-  for(const x of [2.65,7,11.11,14.48,16.02]) {
-    const a=new Asm(G.site).at(x,.04,29.95);
-    a.box('stucco',.48,3.61,.3); a.box('trim',.59,.16,.42,0,3.57); a.box('plinth',.61,.3,.4);
-  }
-  for(const z of [8.05,11,14.5,18.1,21.65,25.25,28.95]) {
-    const a=new Asm(G.site).at(33.95,.04,z,PI/2);
-    a.box('stucco',.47,3.6,.19); a.box('trim',.64,.18,.34,0,3.54);
-  }
-  // Веерные пятна света на камне. Смещение на миллиметры сохраняет
-  // окклюзию простенками и исключает пересечения с подоконниками.
-  function graze(x,z,ry,y=0.07,w=1.6,h=3.1) {
-    const a=new Asm(G.glow).at(x,y,z,ry);
-    lightPatch(a,'uplight',0,h*.5,.014,w,h);
-    lightPatch(a,'gardenLamp',0,.02,.22,.77,.94,-PI/2);
-    a.cyl('lamp',.055,.065,.028,0,0,.12,8);
-  }
   for(const z of [7.03,13.46,22.96,29.36]) graze(16.17,z,-PI/2,.7,1.34,3.27);
   for(const z of [15.52,20.9]) graze(15.96,z,-PI/2,.49,1.24,2.84);
   for(const x of [2.62,5.3,8.2,10.9,13.7,16.18]) graze(x,6.47,0,FL1+.03,.87,3.36);
-  for(const z of [7.47,11.39,15.09,19.01,21.99,25.5,29.05]) graze(2.17,z,PI/2,.09,1.2,3.86);
+  for(const z of [7.47,11.39,15.09,19.01,21.99,25.5,29.05]) graze(2.17,z,PI/2,FL1+.03,1.2,3.5);
   for (const z of [3.15,7.15,11.15,15.15,19.15,23.15,27.15]) graze(-6.29,z,-PI/2,.12,1.45,3.34);
-  for (const x of [2.65,7,11.11,14.48,16.02,19,23.87,28.19,31.42]) graze(x,x<16.2?30.12:30.02,0,.09,1.34,3.1);
-  for(const z of [8.05,11,14.5,18.1,21.65,25.25,28.95]) graze(34.065,z,PI/2);
+  // южный глухой торец и уличная ось: свет на пилястры
+  if (planOpenings) {
+    for (const x of [16.85,20.525,24.075,27.625,31.3]) graze(x,30.07,0,.4,1.3,4.6);
+    for (const z of [12.625,22.775]) graze(31.87,z,PI/2,FL1+.03,1.3,4.6);
+  }
+  graze(31.87,29.5,PI/2,FL1+.03,1.3,4.6);
+}
+// Веерные пятна света на камне. Смещение на миллиметры сохраняет
+// окклюзию простенками и исключает пересечения с подоконниками.
+function graze(x,z,ry,y=0.07,w=1.6,h=3.1) {
+  const a=new Asm(G.glow).at(x,y,z,ry);
+  lightPatch(a,'uplight',0,h*.5,.014,w,h);
+  lightPatch(a,'gardenLamp',0,.02,.22,.77,.94,-PI/2);
+  a.cyl('lamp',.055,.065,.028,0,0,.12,8);
 }
 
-// Сад с одним свободным поперечным проходом к входу, изогнутыми
-// краями газона и низкой посадкой перед окнами.
-function parterre() {
-  const g=G.site, a=new Asm(g);
-  function turf(points, hole) {
-    const ring=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,0,z)),true,'centripetal');
-    const sampled=ring.getPoints(56).slice(0,-1).map(p=>[p.x,p.z]);
-    const inner=hole?[hole]:[];
-    add(g,'lawn',slab(sampled,.013,.046,inner));
-    const curb=new THREE.TubeGeometry(ring,64,.041,6,true); curb.translate(0,.055,0); add(g,'trim',curb);
+// ======================= САД И УЛИЦА ПО ЭКСТЕРЬЕРНОМУ ПРОЕКТУ =======================
+const PATH_X0 = 10.8, PATH_X1 = 13.2;          // аллея от крытой террасы к воротам-павильону
+const WALL_H = 2.7;                            // ограда: 2,7 м, столбы 3,15 м с шарами
+const cyp = (x, z, h = R(3.35, 4.9), y = 0) => { const q = cypressG(h, R(.42, .58), x, z); q.translate(0, y, 0); add(G.site, 'cypress', q); add(G.site, 'trunk', boxG(0.14, 0.6, 0.14, x, y, z)); };
+const ballBush = (x, z, r, y = .012, mat = 'hedge') => { add(G.site, mat, bushG(r, x, y + r * .82, z, mat === 'bloom' ? .2 : .08)); lightPatch(new Asm(G.site), 'contact', x, y + .006, z, 3.1 * r, 3.1 * r, -PI / 2); };
+const hydrangea = (x, z, r = R(.4, .58), y = .012) => add(G.site, 'bloom', bushG(r, x, y + r * .62, z, .24));
+// Чёрный садовый фонарь-столбик
+function lanternPost(x, z, y = .035) {
+  const a = new Asm(G.site).at(x, y, z), l = new Asm(G.glow).at(x, y, z);
+  a.box('black', .16, .07, .16); a.cyl('black', .028, .036, .72, 0, .07, 0, 8);
+  a.box('black', .17, .025, .17, 0, .79); l.box('lamp', .1, .16, .1, 0, .815);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) a.box('black', .014, .18, .014, dx * .066, .81, dz * .066);
+  a.cyl('black', .012, .11, .07, 0, .99, 0, 4); a.ball('black', .022, 0, 1.08, 0, 0);
+  lightPatch(l, 'gardenLamp', 0, .006, 0, 1.7, 1.6, -PI / 2);
+}
+// Кованый стул с кремовой подушкой (ориентирован лицом к +z)
+function ironChair(a, lounge = false) {
+  const w = lounge ? .7 : .5, d = lounge ? .74 : .5, sh = lounge ? .36 : .44, bk = lounge ? .48 : .5;
+  for (const sx of [-1, 1]) {
+    const x = sx * w / 2;
+    a.seg('black', [x, 0, d / 2 - .02], [x, sh, d / 2 - .02], .013, .013, 6);
+    a.seg('black', [x, 0, -d / 2], [x, sh, -d / 2 + .04], .013, .013, 6);
+    a.seg('black', [x, sh, -d / 2 + .04], [x, sh + bk, -d / 2 - .08], .013, .013, 6);
+    a.seg('black', [x, sh, d / 2 - .02], [x, sh + .22, d / 2 - .02], .012, .012, 6);
+    a.seg('black', [x, sh + .22, d / 2 - .02], [x, sh + .24, -d / 2 - .02], .014, .014, 6);
   }
-  turf([[3.6,10.8],[5.6,10.34],[8.2,10.5],[8.96,11.4],[8.97,16.2],[9.65,19.99],[9.12,21.15],[6.3,21.58],[3.8,20.93],[3.55,18.6],[3.54,12]],rect(4.31,11.77,8.18,19.83));
-  turf([[3.88,23.07],[7.83,22.81],[9.08,23.87],[8.54,26.23],[9.4,28.77],[6.5,29.04],[3.91,28.71]]);
-  turf([[10.43,10.63],[13.46,10.68],[13.91,14.19],[12.35,15.11],[10.23,14.16]]);
-  turf([[11.19,20.82],[13.69,21.34],[13.79,27.91],[12.83,28.94],[11.03,28.47],[10.45,25.29]]);
-  const shrub=(x,z,r,mat='hedge',base=.05)=>{
-    add(g,mat,bushG(r,x,base+r*.78,z,.21));
-    lightPatch(a,'contact',x,base+.014,z,3.3*r,3.3*r,-PI/2);
-  };
-  function spot(x,z,y=.072) {
-    const b=new Asm(G.glow).at(x,y,z);
-    b.cyl('frame',.039,.056,.14,0,0,0,8); b.cyl('lamp',.045,.045,.068,0,.14,0,8);
-    lightPatch(b,'gardenLamp',0,.006,0,1.28,1.16,-PI/2);
-  }
-  const row=(x,z,dx,dz,n,s=.32,base=.055)=>{
-    for(let i=0;i<n;i++) {
-      const u=i/(n-1), bx=x+dx*u, bz=z+dz*u;
-      shrub(bx+R(-.12,.12),bz+R(-.12,.12),s*R(.68,1.28),['hedge','sage','boxwood'][i%3],base);
-      if(!lite && i%2===0) shrub(bx+R(-.27,.28),bz+R(-.23,.23),s*R(.42,.81),'sage',base);
-      if(i%4===1) spot(bx+.34,bz+.19,base+.021);
+  a.seg('black', [-w / 2, sh, d / 2 - .02], [w / 2, sh, d / 2 - .02], .012, .012, 6);
+  a.seg('black', [-w / 2, sh + bk, -d / 2 - .08], [w / 2, sh + bk, -d / 2 - .08], .014, .014, 6);
+  a.seg('black', [-w / 2, sh + .04, -d / 2 + .03], [w / 2, sh + bk - .04, -d / 2 - .07], .009, .009, 5);
+  a.seg('black', [w / 2, sh + .04, -d / 2 + .03], [-w / 2, sh + bk - .04, -d / 2 - .07], .009, .009, 5);
+  a.rbox('linen', w - .05, .1, d - .06, 0, sh, .01, .04);
+  a.at(0, sh + .1, -d / 2 + .03, 0, -.2).rbox('linen', w - .07, bk - .1, .09, 0, 0, 0, .04);
+}
+// Круглый столик с белой скатертью и пара кованых стульев
+function bistro(x, z, y, ry = 0) {
+  const a = new Asm(G.site).at(x, y, z, ry);
+  a.cyl('linen', .44, .5, .7, 0, .02, 0, 28); a.cyl('linen', .45, .45, .035, 0, .7, 0, 28);
+  a.cyl('ceramic', .045, .035, .13, 0, .735, 0, 12); a.ball('bloom', .09, 0, .9, 0, 1);
+  for (const sx of [-1, 1]) ironChair(a.at(sx * .82, 0, 0, -sx * PI / 2));
+}
+// Берёза в несколько стволов или лёгкое дерево с мелкой светлой листвой
+function airyTree(x, z, h = 6.5, stems = 3, leaf = 'foliageY', bark = 'birch', y = .012) {
+  const a = new Asm(G.site);
+  for (let k = 0; k < stems; k++) {
+    const ang = k / stems * PI * 2 + R(-.5, .5), lean = stems > 1 ? R(.07, .13) : R(0, .03), hh = h * R(.84, 1);
+    const b0 = [x + Math.cos(ang) * .09, y, z + Math.sin(ang) * .09];
+    const b1 = [x + Math.cos(ang) * hh * lean * .45, y + hh * .45, z + Math.sin(ang) * hh * lean * .45];
+    const b2 = [x + Math.cos(ang) * hh * lean, y + hh, z + Math.sin(ang) * hh * lean];
+    const r0 = stems > 1 ? .075 : .11;
+    a.seg(bark, b0, b1, r0, r0 * .8, 8); a.seg(bark, b1, b2, r0 * .8, .018, 7);
+    const n = (lite ? 16 : 30) * (stems > 1 ? 1 : 1.6);
+    for (let i = 0; i < n; i++) {
+      const t = R(.38, 1), cy = y + hh * t, spread = (1 - Math.abs(t - .7) * 1.7) * h * (stems > 1 ? .17 : .26) + .3;
+      const cx = b0[0] + (b2[0] - b0[0]) * t, cz = b0[2] + (b2[2] - b0[2]) * t;
+      const aa = rnd() * PI * 2, rr = spread * Math.sqrt(rnd()), px = cx + Math.cos(aa) * rr, pz = cz + Math.sin(aa) * rr;
+      if (i % 3 === 0) a.seg(bark, [cx, cy - .35, cz], [px, cy, pz], .02, .007, 4);
+      const sz = R(.85, 1.3);
+      a.leaf(leaf, px, cy - sz * .5, pz, rnd() * PI * 2, R(-.6, .6), R(-.45, .45), sz, sz);
     }
-  };
-  row(3.92,11.36,0,9.12,21,.29);row(8.57,11.39,0,8.97,21,.29);
-  row(4.12,11,4.1,0,10,.31);row(4.24,20.48,4.47,0,12,.34);
-  row(4.28,28.2,4.06,0,9,.35);row(3.95,23.7,0,4.46,10);
-  row(13.45,10.98,0,3.19,8);row(13.47,21.87,0,6.23,15);
-  row(10.98,14.32,2.16,0,6,.22);
-  for(const [x,z] of [[11.9,12.4],[11.9,25.7],[6.54,25.58]]) {
-    for (let k=0;k<12;k++) {
-      const t=k*PI/6;
-      shrub(x+Math.sin(t)*.85,z+Math.cos(t)*.84,R(.21,.36),k%2?'sage':'hedge');
-      if(k%3===0)spot(x+Math.sin(t)*1.13,z+Math.cos(t)*1.13);
-    }
   }
-  for(const [x,z,dx,dz,n] of [[-7.15,-.6,0,31.3,56],[-6.3,-1.23,39.6,0,60],[1.38,30.77,11.3,0,20],[14.4,30.79,17.4,0,32],[34.93,8,0,3.95,7],[34.94,14.75,0,15.16,24]]) row(x,z,dx,dz,n,.36,.038);
-  // Общая полоса для посадок оставляет свободным въезд в южный гараж.
-  for(const [x0,z0,x1,z1] of [[1.14,30.25,13.11,31.69],[14,30.25,32,31.69],[34.34,7.45,35.8,12.05],[34.34,14.35,35.8,30.5]]) add(g,'lawn',flat(rect(x0,z0,x1,z1),.049));
+}
+// Приподнятый прямоугольный фонтан из светлого камня
+function basin(x0, z0, x1, z1, y = .035, h = .48) {
+  add(G.site, 'trim', slab(rect(x0, z0, x1, z1), y, h, [rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16)]));
+  add(G.site, 'trim', slab(rect(x0 - .06, z0 - .06, x1 + .06, z1 + .06), y + h, .07, [rect(x0 + .13, z0 + .13, x1 - .13, z1 - .13)]));
+  add(G.site, 'poolB', flat(rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16), y + .04));
+  add(G.site, 'water', flat(rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16), y + h - .08));
+  const a = new Asm(G.site), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, along = x1 - x0 > z1 - z0;
+  for (const d of [-.6, 0, .6]) a.cyl('foam', .012, .03, .24, cx + (along ? d : 0), y + h - .08, cz + (along ? 0 : d), 8);
+  lightPatch(new Asm(G.glow), 'poolLight', cx, y + h - .07, cz, (x1 - x0) * .9, (z1 - z0) * .9, -PI / 2);
+}
+// Арка с плетистыми розами поперёк дорожки (дорожка идёт вдоль x)
+function roseArch(x, z, span = 1.8) {
+  const a = new Asm(G.site).at(x, 0, z), r = span / 2, leg = 1.7;
+  for (const dx of [-.32, .32]) {
+    for (const s of [-1, 1]) a.seg('black', [dx, 0, s * r], [dx, leg, s * r], .022, .022, 6);
+    const hoop = new THREE.TorusGeometry(r, .022, 6, 26, PI); hoop.rotateY(PI / 2); hoop.translate(dx, leg, 0); a.put('black', hoop);
+  }
+  for (let i = 0; i <= 10; i++) { const t = i / 10 * PI, yy = leg + Math.sin(t) * r, zz = Math.cos(t) * r; a.seg('black', [-.32, yy, zz], [.32, yy, zz], .011, .011, 5); }
+  for (let i = 0; i < (lite ? 18 : 34); i++) {
+    const u = rnd(), side = rnd() < .5 ? -1 : 1;
+    let yy, zz; if (u < .55) { yy = R(.2, leg); zz = side * r; } else { const t = R(0, PI); yy = leg + Math.sin(t) * r; zz = Math.cos(t) * r; }
+    add(G.site, rnd() < .55 ? 'bloom' : 'hedge', bushG(R(.13, .24), x + R(-.38, .38), yy, z + zz + R(-.08, .08), .25));
+  }
+}
+// Каменная клумба вдоль улицы: кипарисы, шары самшита, белые розы, подсветка
+function planterBed(x0, z0, x1, z1, opts = {}) {
+  const H = .38, T = .14, along = x1 - x0 > z1 - z0, L = along ? x1 - x0 : z1 - z0, depth = along ? z1 - z0 : x1 - x0;
+  add(G.site, 'granite', slab(rect(x0, z0, x1, z1), 0, H, [rect(x0 + T, z0 + T, x1 - T, z1 - T)]));
+  add(G.site, 'soil', flat(rect(x0 + T, z0 + T, x1 - T, z1 - T), H - .05));
+  const at = (u, v) => along ? [x0 + u, opts.flip ? z1 - v : z0 + v] : [opts.flip ? x1 - v : x0 + v, z0 + u];
+  const n = Math.max(1, Math.round(L / (opts.step || 2.8)));
+  for (let i = 0; i < n; i++) {
+    const u = (i + .5) * L / n, [cx, cz] = at(u, depth * .42);
+    if (!opts.noCypress) cyp(cx, cz, R(3.3, 4.2), H - .05);
+    const [lx, lz] = at(u, depth * .8);
+    const sp = new Asm(G.glow).at(lx, H - .04, lz); sp.cyl('lamp', .045, .055, .04, 0, 0, 0, 8); lightPatch(sp, 'gardenLamp', 0, .012, 0, .9, .9, -PI / 2);
+    for (const du of [-.3, .3]) { const [bx, bz] = at(u + du * L / n, depth * R(.38, .5)); ballBush(bx, bz, R(.26, .34), H - .05); }
+    for (let k = 0; k < 3; k++) { const [rx, rz] = at(u + R(-.45, .45) * L / n, depth * R(.66, .78)); ballBush(rx, rz, R(.2, .27), H - .05, 'bloom'); }
+  }
+}
+// Каменный столб ограды с шаром
+function pier(x, z, h = 3.15) {
+  const a = new Asm(G.site).at(x, 0, z);
+  a.box('plinth', .74, .38, .52); a.box('stucco', .62, h - .38, .44, 0, .38);
+  a.box('trim', .7, .08, .52, 0, h - .32); a.box('trim', .76, .14, .58, 0, h - .24); a.box('trim', .7, .1, .52, 0, h - .1);
+  a.cyl('trim', .07, .11, .12, 0, h, 0, 12); a.ball('trim', .16, 0, h + .27, 0, 2);
+}
+// Оштукатуренная ограда с карнизом, цоколем и филёнками на уличной стороне
+function fenceWall(a, b, inside, t, ops = [], piers = []) {
+  const W = facade({ a, b, t, inside, bands: [[0, WALL_H, G.site, 'trim']], mat: 'stucco', inner: 'stucco', glass: true, openings: ops });
+  const cap = prep(boxG(W.L + .1, .1, t + .14, W.L / 2, WALL_H, t / 2)); cap.applyMatrix4(W.m); add(G.site, 'trim', cap);
+  const cap2 = prep(boxG(W.L + .1, .06, t + .06, W.L / 2, WALL_H + .1, t / 2)); cap2.applyMatrix4(W.m); add(G.site, 'trim', cap2);
+  const cuts = [0, ...W.openings.flatMap(o => [o.s0, o.s1]), W.L];
+  for (let i = 0; i < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > .05) for (const side of [-.03, t + .03]) {
+    const g = prep(boxG(cuts[i + 1] - cuts[i], .36, .06, (cuts[i] + cuts[i + 1]) / 2, 0, side)); g.applyMatrix4(W.m); add(G.site, 'plinth', g);
+  }
+  // филёнки между столбами на внешней стороне
+  const stops = [0, ...piers, W.L].sort((p, q) => p - q);
+  for (let i = 0; i + 1 < stops.length; i++) {
+    let s0 = stops[i] + .55, s1 = stops[i + 1] - .55;
+    if (W.openings.some(o => o.s1 > s0 - .3 && o.s0 < s1 + .3) || s1 - s0 < .8) continue;
+    const k = new Asm(G.site, W.m.clone());
+    for (const y of [.62, 2.25]) k.box('trim', s1 - s0, .045, .04, (s0 + s1) / 2, y, -.02);
+    for (const u of [s0, s1]) k.box('trim', .045, 1.675, .04, u, .62, -.02);
+  }
+  return W;
 }
 
+// Двор: аллея с ромбами, площадка с двумя фонтанами у портала,
+// поперечная ось к террасе левого крыла, партеры с самшитом и гортензиями.
+function courtyard() {
+  const g = G.site;
+  add(g, 'lawn', flat(rect(2.15, 6.45, 16.4, 29.95), .012));
+  // Подиум вдоль крытой террасы, дома и левого крыла: гранит, сверху — мощение с ромбами
+  const POD = [[2.15, 6.45], [16.4, 6.45], [16.4, 29.5], [14.4, 29.5], [14.4, 9.3], [4.15, 9.3], [4.15, 29.65], [2.15, 29.65]];
+  add(g, 'granite', slab(POD, 0, FL1 - .012)); add(g, 'diamond', flat(POD, FL1 - .01));
+  for (let i = 0; i < 3; i++) {
+    add(g, 'granite', slab(rect(13.5 + i * .3, 15.0, 14.4, 21.4), 0, .15 * (i + 1)));
+    add(g, 'granite', slab(rect(PATH_X0, 9.3 + .3 * (2 - i), PATH_X1, 9.3 + .3 * (3 - i)), 0, .15 * (i + 1)));
+    add(g, 'granite', slab(rect(4.15 + .3 * (2 - i), 17.2, 4.15 + .3 * (3 - i), 19.2), 0, .15 * (i + 1)));
+  }
+  // Аллея и площадка у портала
+  const pave = (x0, z0, x1, z1) => add(g, 'diamond', slab(rect(x0, z0, x1, z1), 0, .035));
+  pave(PATH_X0, 10.2, PATH_X1, 29.65); pave(8.2, 14.6, PATH_X0, 21.8); pave(PATH_X1, 14.6, 13.5, 21.8);
+  for (const [x0, x1] of [[PATH_X0 - .12, PATH_X0], [PATH_X1, PATH_X1 + .12]]) for (const [z0, z1] of [[10.2, 14.6], [21.8, 29.65]]) add(g, 'graniteD', boxG(x1 - x0, .045, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2));
+  for (const z of [14.6, 21.8]) add(g, 'graniteD', boxG(5.42, .045, .12, 10.85, 0, z + (z < 18 ? -.06 : .06)));
+  add(g, 'graniteD', boxG(.12, .045, 7.32, 8.14, 0, 18.2));
+  basin(8.55, 14.95, 10.65, 15.95); basin(8.55, 20.45, 10.65, 21.45);
+  // Поперечная ось: газон, шаги-камни и арка с розами
+  for (const [x, r] of [[7.75, .36], [7.0, .33], [6.25, .37], [5.5, .34]]) { const st = new THREE.CylinderGeometry(r, r * 1.05, .05, 9); st.scale(1.25, 1, .85); st.rotateY(R(-.4, .4)); st.translate(x, .03, 18.2 + R(-.08, .08)); add(g, 'plinth', st); }
+  roseArch(6.6, 18.2);
+  // Партеры: низкий бордюр из самшита, гортензии вдоль аллеи, деревья
+  const ring = (x0, z0, x1, z1) => { const t = .3, h = .38; for (const r of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]]) add(g, 'hedge', hedgeG(...r, h)); };
+  ring(4.3, 9.45, 10.3, 14.35); ring(4.3, 22.05, 10.3, 29.45);
+  for (let z = 10.0; z < 14.0; z += .78) hydrangea(9.72, z);
+  for (let z = 22.6; z < 29.0; z += .78) hydrangea(9.72, z);
+  for (let x = 5.0; x < 9.3; x += .8) { hydrangea(x, 28.85); hydrangea(x, 10.0, R(.36, .48)); }
+  for (const [x, z, r] of [[5.0, 13.6, .5], [6.7, 13.7, .42], [8.6, 11.4, .55], [5.1, 22.8, .52], [8.5, 23.0, .46], [6.6, 27.4, .4]]) ballBush(x, z, r);
+  airyTree(6.3, 11.6, 7.2, 3); airyTree(8.5, 27.7, 6.6, 3); airyTree(9.0, 10.7, 4.4, 1, 'foliage', 'trunk');
+  put3d(g, 'island_tree_02', 7.1, 0, 24.6, .6, { s: 1.05, env: 0.6 });
+  // Узкие грядки вдоль фасада: кипарисы у пилястр, гортензии, шары
+  for (const z of [13.46, 22.96, 29.0]) cyp(13.85, z, R(4.2, 4.9));
+  for (const [z0, z1] of [[10.4, 13.0], [23.5, 28.6]]) for (let z = z0; z < z1; z += .75) hydrangea(13.8, z, R(.34, .44));
+  for (const z of [14.15, 22.25]) ballBush(13.85, z, .3);
+  // Кромка поперечного газона: гортензии по углам, белые розы
+  for (const [x, z] of [[5.4, 15.0], [7.8, 15.1], [5.4, 21.4], [7.8, 21.3]]) hydrangea(x, z, .5);
+  for (const [x, z] of [[4.7, 16.3], [4.7, 20.1], [8.0, 16.5], [8.0, 19.9]]) ballBush(x, z, .28, .012, 'bloom');
+  // Фонари вдоль аллеи и по углам площадки
+  for (const z of [10.9, 13.9, 22.5, 25.5, 28.5]) { lanternPost(PATH_X0 - .3, z); lanternPost(PATH_X1 + .3, z); }
+  for (const [x, z] of [[8.35, 14.45], [8.35, 21.95]]) lanternPost(x, z, .012);
+  // Шары самшита в чёрных кашпо у ступеней
+  for (const [x, y, z] of [[PATH_X0 - .45, FL1, 8.85], [PATH_X1 + .45, FL1, 8.85], [13.95, .035, 14.85], [13.95, .035, 21.55]]) {
+    const t = new Asm(g).at(x, y, z); t.rbox('black', .56, .52, .56, 0, 0, 0, .03); t.box('soil', .48, .02, .48, 0, .5);
+    add(g, 'hedge', bushG(.32, x, y + .82, z));
+  }
+  // Мебель: стол со скатертью на террасе и шезлонги у левого крыла
+  bistro(5.6, 7.9, FL1, .15);
+  for (const z of [12.1, 13.7]) ironChair(new Asm(G.site).at(3.15, FL1, z, PI / 2), true);
+  { const t = new Asm(G.site).at(3.15, FL1, 12.9); t.cyl('black', .2, .2, .03, 0, .5, 0, 20); t.cyl('black', .015, .015, .5, 0, 0, 0, 6); t.cyl('black', .14, .14, .02, 0, 0, 0, 16); }
+}
 
 function buildGarden() {
-  const g = G.site, s = new Asm(g, undefined, true);
-  // Зеркальный бассейн с фонтаном на оси газона
-  const px0 = 4.53, px1 = 7.96, pz0 = 12.0, pz1 = 19.6, cx = (px0 + px1) / 2, cz = (pz0 + pz1) / 2;
-  add(g, 'stoneW', slab(rect(px0 - 0.25, pz0 - 0.25, px1 + 0.25, pz1 + 0.25), 0, 0.22, [rect(px0, pz0, px1, pz1)]));
-  add(g, 'poolB', flat(rect(px0, pz0, px1, pz1), 0.02));
-  add(g, 'water', flat(rect(px0, pz0, px1, pz1), 0.17));
-  const f = s.at(cx, 0.02, cz);
-  f.put('stoneW', lathe([[0, 0], [0.32, 0], [0.32, 0.12], [0.16, 0.2], [0.12, 0.6], [0.2, 0.66], [0.78, 0.72], [0.84, 0.86], [0.76, 0.88], [0.7, 0.78], [0, 0.76]], 48));
-  f.put('stoneW', lathe([[0, 0.86], [0.1, 0.86], [0.07, 1.2], [0.24, 1.26], [0.28, 1.36], [0.22, 1.37], [0, 1.3]], 32));
-  f.cyl('water', 0.69, 0.69, 0.01, 0, 0.8, 0, 40); f.cyl('water', 0.21, 0.21, 0.01, 0, 1.33, 0, 24);
-  f.cyl('foam', 0.018, 0.03, 0.42, 0, 1.33, 0, 10);
-  parterre();
-  // Оливы в круглых каменных клумбах (настоящая модель дерева)
-  for (const [x, z, ry, sc] of [[11.9, 12.4, PI, 1.22], [11.9,25.7,.4,1.18], ...(!lite ? [[6.54,25.58,-.8,1.04]] : [])]) {
-    const r = s.at(x, 0.04, z); r.put('stoneW', lathe([[1.05, 0], [1.2, 0], [1.2, 0.38], [1.05, 0.38]], 48)); r.cyl('soil', 1.06, 1.06, 0.3, 0, 0.02, 0, 40);
-    for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2; add(g, 'hedge', bushG(0.19, x + Math.cos(a) * 0.72, 0.47, z + Math.sin(a) * 0.72, 0.18)); }
-    put3d(g, 'island_tree_02', x, 0.33, z, ry, { s: sc, env: 0.6 });
-  }
-  // Шары самшита в вазонах у портала и по краю подиума террасы
-  for (const [x, yy, z] of [[13.9, 0, 14.55], [13.9, 0, 21.85], [8.05, FL1, 8.85], [10.8, FL1, 8.85], [2.75, FL1, 8.85], [14.0, FL1, 8.85]]) {
-    P2.planter(s.at(x, yy, z), 0.38, 0.62); add(g, 'hedge', bushG(0.42, x, yy + 0.6 / SC + 0.36, z));
-  }
-  // Кипарисы вдоль внешних стен (на гравийной полосе)
-  const cyp = (x, z, h = R(3.35, 4.9)) => { add(g, 'cypress', cypressG(h, R(.425,.61), x, z)); add(g, 'trunk', boxG(0.14, 0.6, 0.14, x, 0, z)); };
-  add(g, 'gravel', flat(rect(-8.2, -2.3, -6.4, 31.9), 0.035)); for (const z of [0.4, 4.2, 8.0, 11.8, 15.88, 18.18, 23.2, 27.0, 30.6]) cyp(-7.3, z);
+  const g = G.site;
+  courtyard();
+  // Кипарисы вдоль глухих наружных стен (гравийная полоса) — запад и север
+  add(g, 'gravel', flat(rect(-8.2, -2.3, -6.4, 29.9), 0.035)); for (const z of [0.4, 4.2, 8.0, 11.8, 15.88, 18.18, 23.2, 27.0]) cyp(-7.3, z);
   add(g, 'gravel', flat(rect(-6.4, -2.3, 33.95, -0.5), 0.035)); for (let x = -4.0; x < 33.5; x += 4.2) cyp(x, -1.4);
-  add(g, 'gravel', flat(rect(-6.4, 30.4, 1.9, 31.9), 0.035)); for (const x of [.63,3.54,7.05,10.2,15.54]) cyp(x, 31.15);
-  add(g, 'gravel', flat(rect(16.6, 30.4, 33.95, 31.9), 0.035)); for (const x of [18.6, 22.8, 27.0, 31.2]) cyp(x, 31.15);
-  for (const z of [-1.4, 31.15]) cyp(35.2,z,4.9);
-  for(const z of [8.22,10.85,15.64,19.86,23.72,27.54]) cyp(35.2,z,4.12);
-  // Настенные фонари: двор, портал, терраса, крыло, ограда у калитки, ворота гаража
+  // Настенные фонари: двор, портал, терраса, крыло, гараж
   const L = (x, yy, z, ry) => put3d(g, 'street_lamp_02', x, yy, z, ry, { s: 0.7, emissive: 'glass' });
   for (const z of [13.46, 22.96]) L(16.22, FL1 + 2.6, z, -PI / 2);
   for (const z of [15.75, 20.67]) L(15.86, FL1 + 2.3, z, -PI / 2);
   for (const x of [5.3, 8.2, 10.9, 13.7]) L(x, FL1 + 2.55, 6.47, 0);
   for (const z of [7.45, 11.39, 15.09, 19.0]) L(2.17, FL1 + 2.5, z, PI / 2);
-  for (const z of [12.0, 13.9]) L(33.97, 2.2, z, PI / 2);
   for (const z of [0.55, 6.55]) L(33.97, 2.6, z, PI / 2);
-  // Уличная мебель: кресла у террасы и на террасе вдоль улицы
-  put3d(g, 'ArmChair_01', 5.1, FL1, 7.9, 0.4); put3d(g, 'ArmChair_01', 7.2, FL1, 7.9, -0.4); put3d(g, 'side_table_tall_01', 6.15, FL1, 7.55, 0);
+  // павильон ворот: фонари снаружи и со стороны двора
+  for (const x of [10.86, 13.14]) { L(x, 2.3, 30.37, 0); L(x, 2.3, 29.43, PI); }
+  for (const z of [11.95, 13.95]) L(34.25, 2.1, z, PI / 2);
+  // Уличная терраса вдоль восточного фасада
   for (const zz of [8.7, 26.15]) { put3d(g, 'ArmChair_01', 32.95, FL1, zz - 0.75, -PI / 2); put3d(g, 'ArmChair_01', 32.95, FL1, zz + 0.75, -PI / 2); put3d(g, 'side_table_tall_01', 33.25, FL1, zz, 0); }
 }
 
+// Ворота-павильон в южной ограде: арка с бронзовыми створками, карниз, парапет
+function gatePavilion() {
+  const X0 = 10.55, X1 = 13.45, Z0 = 29.45, Z1 = 30.35, H = 4.05, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2;
+  const IN = [cx, Z0 - 2];
+  facade({ a: [X0, Z1], b: [X1, Z1], t: Z1 - Z0, inside: IN, bands: [[0, H, G.site, 'trim']], mat: 'stucco', inner: 'stucco', glass: true, openings: [{ s0: .6, s1: 2.3, yb: 0, yt: 3.05, arch: true, kind: 'open', sur: true }] });
+  const steps = [[.38, .42, .05, 'plinth'], [H - .46, H - .34, .07], [H - .34, H - .16, .15], [H - .16, H, .24]];
+  for (const [a, b, ins] of [[[X0, Z1], [X1, Z1], IN], [[X0, Z0], [X1, Z0], [cx, Z1 + 2]], [[X0, Z0], [X0, Z1], [X1 + 2, cz]], [[X1, Z0], [X1, Z1], [X0 - 2, cz]]]) cornice(a, b, ins, G.site, steps);
+  const k = new Asm(G.site);
+  for (const z of [Z0 - .03, Z1 + .03]) for (const [x0, x1] of [[X0 - .05, 11.15], [12.85, X1 + .05]]) k.box('plinth', x1 - x0, .38, .06, (x0 + x1) / 2, 0, z);
+  add(G.site, 'trim', slab(rect(X0 - .24, Z0 - .24, X1 + .24, Z1 + .24), H, .06));
+  add(G.site, 'stucco', slab(rect(X0 - .05, Z0 - .05, X1 + .05, Z1 + .05), H + .06, .3, [rect(X0 + .17, Z0 + .17, X1 - .17, Z1 - .17)]));
+  add(G.site, 'trim', slab(rect(X0 - .1, Z0 - .1, X1 + .1, Z1 + .1), H + .36, .06, [rect(X0 + .12, Z0 + .12, X1 - .12, Z1 - .12)]));
+  add(G.site, 'membrane', flat(rect(X0 + .17, Z0 + .17, X1 - .17, Z1 - .17), H + .1));
+  for (const z of [Z1 + .05, Z0 - .05]) k.box('trim', .34, .44, .1, cx, 2.9, z);
+  // бронзовые арочные створки
+  const sh = new THREE.Shape(); sh.moveTo(-.85, 0); sh.lineTo(.85, 0); sh.lineTo(.85, 2.2); sh.absarc(0, 2.2, .85, 0, PI, false); sh.lineTo(-.85, 0);
+  const dg = new THREE.ExtrudeGeometry(sh, { depth: .07, bevelEnabled: false, curveSegments: 20 }); dg.translate(cx, 0, cz - .035); add(G.site, 'bronze', prep(dg));
+  for (let x = -.68; x < .7; x += .17) { const top = 2.2 + Math.sqrt(Math.max(0, .85 * .85 - x * x)) - .1; for (const z of [cz - .04, cz + .04]) k.box('frame', .012, top - .1, .012, cx + x, .08, z); }
+  for (const z of [cz - .04, cz + .04]) { k.box('frame', .02, 3.0, .015, cx, .02, z); for (const s of [-1, 1]) k.box('brassD', .03, .7, .03, cx + s * .1, .85, z + Math.sign(z - cz) * .02); }
+  add(G.site, 'graniteD', boxG(1.7, .04, Z1 - Z0 + .9, cx, 0, cz + .2));
+  // кашпо с самшитом по сторонам ворот на улице
+  for (const x of [X0 + .1, X1 - .1]) { const t = new Asm(G.site).at(x, .03, Z1 + .62); t.rbox('black', .56, .56, .56, 0, 0, 0, .03); t.box('soil', .48, .02, .48, 0, .54); add(G.site, 'hedge', bushG(.34, x, .03 + .86, Z1 + .62)); }
+}
+
+// Навес-портик над южным гаражом левого крыла: квадратные колонны, антаблемент, мансарда
+function portico() {
+  const X0 = -6.15, X1 = 0.15, Z0 = 29.95, Z1 = 33.15, EH = 3.3, TOP = 4.05, a = new Asm(G.L1);
+  for (const x of [X0 + .3, X1 - .3]) {
+    const c = a.at(x, 0, Z1 - .3);
+    c.box('plinth', .68, .32, .68); c.box('trim', .6, .1, .6, 0, .32); c.box('stucco', .5, EH - .62, .5, 0, .42);
+    c.box('trim', .58, .1, .58, 0, EH - .2); c.box('trim', .66, .1, .66, 0, EH - .1);
+    const p = a.at(x, 0, Z0 + .09); p.box('plinth', .6, .32, .2); p.box('stucco', .5, EH - .32, .18, 0, .32); p.box('trim', .6, .12, .22, 0, EH - .12);
+  }
+  a.box('trim', X1 - X0, TOP - EH, .5, (X0 + X1) / 2, EH, Z1 - .3);
+  for (const x of [X0 + .3, X1 - .3]) a.box('trim', .5, TOP - EH, Z1 - Z0 - .3, x, EH, (Z0 + Z1 - .3) / 2);
+  a.box('stucco', X1 - X0 + .02, .22, .52, (X0 + X1) / 2, EH + .2, Z1 - .3);
+  const sf = flat(rect(X0 + .05, Z0, X1 - .05, Z1 - .05), EH); flipDown(sf); add(G.L1, 'trim', sf);
+  const steps = [[TOP - .2, TOP - .1, .1], [TOP - .1, TOP, .2]];
+  for (const [p, q, ins] of [[[X0 + .05, Z1 - .05], [X1 - .05, Z1 - .05], [-3, 31]], [[X0 + .05, Z0], [X0 + .05, Z1 - .05], [-3, 31]], [[X1 - .05, Z0], [X1 - .05, Z1 - .05], [-3, 31]]]) cornice(p, q, ins, G.L1, steps);
+  const pr = mansard([[X0 - .15, Z0], [X1 + .15, Z0], [X1 + .15, Z1 + .15], [X0 - .15, Z1 + .15]], TOP, .9, .42, G.wingRoof, { skip: [0], curb: 'ridge' });
+  add(G.wingRoof, 'membrane', flat(pr.top, pr.yt - .03));
+}
+
 function buildSite() {
-  const s = new Asm(G.site, undefined, true);
   // Чистая площадка без окружения: светлое покрытие, уходящее в дымку горизонта
   const gd = new THREE.CircleGeometry(950, 96); gd.rotateX(-PI / 2); gd.translate(14, -0.01, 15); add(G.site, 'ground', gd);
-  add(G.site, 'paving', slab(rect(-8.4, -2.5, 36.2, 32.2), 0, 0.03, [rect(-6.15, -0.25, 33.95, 29.95)]));
-  add(G.site, 'trim', slab(rect(-8.55, -2.65, 36.35, 32.35), 0, 0.06, [rect(-8.4, -2.5, 36.2, 32.2)]));
-  // Рассеянная тень подиума по периметру участка.
-  for (const [x,z,len,angle] of [[13.9,-2.61,44,0],[13.9,32.31,44,0],[-8.51,14.85,34,PI/2],[36.31,14.85,34,PI/2]]) {
-    const strip=new Asm(G.site).at(x,.003,z,angle);
-    for(let i=0;i<Math.floor(len/2);i++)
-      lightPatch(strip,'contact',-len/2+1+2*i,0,0,4.2,2.1,-PI/2);
+  // Тротуар вокруг участка, гранитный бордюр и асфальт на углу двух улиц
+  add(G.site, 'paving', slab(rect(-8.4, -2.5, 37.6, 33.8), 0, 0.03, [rect(-6.15, -0.25, 33.95, 29.95)]));
+  add(G.site, 'graniteD', slab(rect(-8.55, -2.65, 37.75, 33.95), 0, 0.14, [rect(-8.4, -2.5, 37.6, 33.8)]));
+  add(G.site, 'asphalt', flat([[-60, 33.95], [37.75, 33.95], [37.75, -60], [46, -60], [46, 42], [-60, 42]], 0.004));
+  for (let x = -40; x < 34; x += 4) add(G.site, 'trim', boxG(2, .006, .12, x, .004, 38.0));
+  for (let z = -40; z < 31; z += 4) add(G.site, 'trim', boxG(.12, .006, 2, 41.9, .004, z));
+  for (const [x, z, len, angle] of [[14.6, -2.61, 46, 0], [-8.51, 15.6, 36, PI / 2]]) {
+    const strip = new Asm(G.site).at(x, .003, z, angle);
+    for (let i = 0; i < Math.floor(len / 2); i++) lightPatch(strip, 'contact', -len / 2 + 1 + 2 * i, 0, 0, 4.2, 2.1, -PI / 2);
   }
-  // Двор: мощение, газоны, подиум вдоль дома и ступени к порталу
-  add(G.site, 'paving', flat(rect(2.15, 6.45, 16.4, 29.5), 0.01));
-  add(G.site, 'floorStone', slab([[2.15, 6.45], [16.4, 6.45], [16.4, 29.5], [14.4, 29.5], [14.4, 9.3], [2.15, 9.3]], 0, FL1));
-  for (let i = 0; i < 3; i++) add(G.site, 'floorStone', slab(rect(13.5 + i * 0.3, 15.0, 14.4, 21.4), 0, 0.15 * (i + 1)));
-  for (let i = 0; i < 3; i++) add(G.site, 'floorStone', slab(rect(8.4, 9.3 + 0.3 * (2 - i), 10.45, 9.3 + 0.3 * (3 - i)), 0, 0.15 * (i + 1)));
   // Терраса вдоль улицы (между домом и оградой)
   add(G.site, 'paving', slab(rect(31.75, 7.15, 33.7, 29.95), 0, FL1));
   add(G.site, 'lawn', slab(rect(32.2, 15.2, 33.6, 21.0), FL1, 0.04));
-  // Ограды: южная во двор (решётки и калитка) и уличная 3,5 м
-  const FENCE = [[0, 3.5, G.site, 'trim']];
-  facade({ a: [2.15, 29.95], b: [16.4, 29.95], inside: [9, 20], bands: FENCE, inner: 'stucco', openings: [
-    { s0: 1.2, s1: 4.4, yb: 0.6, yt: 2.9, kind: 'grille' }, { s0: 5.8, s1: 8.4, yb: 0.6, yt: 2.9, kind: 'grille' }, { s0: 9.6, s1: 11.6, yb: 0.02, yt: 2.8, kind: 'gate' },
-  ] });
-  facade({ a: [33.95, 7.15], b: [33.95, 29.95], t: 0.25, inside: [32, 15], bands: FENCE, inner: 'stucco', openings: [{ s0: 5.2, s1: 6.4, yb: 0.02, yt: 2.6, kind: 'gate' }] });
-  facade({ a: [31.75, 29.95], b: [33.95, 29.95], t: 0.25, inside: [32, 15], bands: FENCE, inner: 'stucco' });
-  for (const [a, b, ins] of [[[2.15, 29.95], [16.4, 29.95], [9, 20]], [[33.95, 7.15], [33.95, 29.95], [32, 15]]]) cornice(a, b, ins, G.site, [[3.5, 3.65, 0.08]]);
+  // Ограды: южная во двор с воротами-павильоном и уличная вдоль дома
+  const southPiers = [2.55, 6.45, 15.95];
+  fenceWall([2.15, 29.95], [16.4, 29.95], [9, 20], .3, [{ s0: 8.4, s1: 11.3, yb: 0, yt: WALL_H, kind: 'open' }], southPiers.map(x => x - 2.15));
+  for (const x of southPiers) pier(x, 29.8);
+  gatePavilion();
+  const eastPiers = [7.5, 10.4, 11.95, 13.95, 17.25, 20.55, 23.85, 27.15];
+  fenceWall([33.95, 7.15], [33.95, 29.95], [32, 15], .25, [{ s0: 5.2, s1: 6.4, yb: .02, yt: 2.45, kind: 'door' }], eastPiers.map(z => z - 7.15));
+  fenceWall([31.75, 29.95], [33.95, 29.95], [32, 15], .25);
+  for (const z of eastPiers) pier(33.825, z);
+  pier(33.825, 29.83);
+  for (const x of southPiers) graze(x, 30.08, 0, .34, 1.1, 2.6);
+  for (const z of eastPiers) graze(34.08, z, PI / 2, z > 11.7 && z < 14.2 ? .04 : .34, 1.1, 2.6);
+  // Клумбы вдоль улиц
+  planterBed(0.45, 30.12, 10.25, 31.5); planterBed(13.75, 30.12, 34.0, 31.5);
+  planterBed(34.12, 7.4, 35.5, 11.7); planterBed(34.12, 14.2, 35.5, 30.12);
+  portico();
   exteriorDetail(); buildGarden();
 }
 
@@ -2444,9 +2847,11 @@ addEventListener('keydown', e => {
 const SHOTS = [
   { vis: 'walkExt', fov: 38, dur: 9, lamps: 'ext', cap: [[0, 'Дом с патио', '983,81 м² · 2 этажа + подвал']],
     path: [[-20, 27, 62], [-7, 22, 59], [7, 18, 56], [19, 15, 53]], look: [[12, 3, 15], [12, 3.4, 15.5], [13, 3.8, 16], [14.5, 4, 16]] },
-  { vis: 'walkExt', fov: 52, dur: 8, lamps: 'ext', cap: [[0, 'Двор', 'Газоны, мощение и терраса вдоль дома']],
-    path: [[3.04,1.68,26.8],[3.18,1.68,23.22],[5.16,1.68,22.17],[8.98,1.68,22.04]], look: [[16.4, 4.4, 15.8], [16.4, 4.3, 16.8], [16.4, 4.1, 17.6], [16.4, 3.9, 18.0]] },
-  { vis: 'walkExt', fov: 56, dur: 7, lamps: 'ext', cap: [[0, 'Парадный вход', 'Портал из известняка, арка 3,4 × 7,6 м']],
+  { vis: 'walkExt', fov: 50, dur: 8, lamps: 'ext', cap: [[0, 'Въезд', 'Ворота-павильон, ограда с вазами, кипарисы']],
+    path: [[3.5, 1.7, 41.5], [7.6, 1.7, 39.6], [11.0, 1.7, 37.2], [12.0, 1.7, 35.2]], look: [[9.5, 3.2, 30.0], [11.2, 3.1, 30.0], [12.0, 2.9, 30.0], [12.0, 2.7, 30.0]] },
+  { vis: 'walkExt', fov: 54, dur: 9, lamps: 'ext', cap: [[0, 'Двор', 'Аллея с фонарями, гортензии и берёзы']],
+    path: [[12.0, 1.7, 28.9], [12.0, 1.7, 25.8], [11.7, 1.7, 22.8], [10.8, 1.7, 20.4]], look: [[12.2, 3.0, 14.0], [13.4, 3.4, 14.6], [15.6, 3.9, 16.6], [16.4, 4.0, 18.0]] },
+  { vis: 'walkExt', fov: 56, dur: 7, lamps: 'ext', cap: [[0, 'Парадный вход', 'Портал, остеклённая дверь, арка 3,4 × 7,6 м']],
     path: [[9.8, 1.65, 18.2], [11.2, 1.65, 18.2], [12.5, 1.65, 18.2]], look: [[17.4, 3.7, 18.2], [17.8, 3.5, 18.2], [18.3, 3.3, 18.2]] },
   { vis: 'walkIn', fov: 60, dur: 10, lamps: 'hall', cap: [[0, 'Холл-гостиная', '122,80 м² · двусветный зал 8 м']],
     path: [[20.0, 1.9, 18.0], [20.7, 2.0, 17.5], [21.8, 2.1, 16.6], [22.6, 2.2, 15.2]],
