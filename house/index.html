@@ -1,12 +1,11 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Дом с патио — 3D</title>
-<meta name="claude:search" content="Интерактивная 3D-модель двухэтажного дома с внутренним двором: бежевый известняковый фасад, двор с зеркальным бассейном, фонтаном, оливами и самшитом, интерьеры с настоящими 3D-моделями мебели и люстр. Кинематографичная прогулка проходит через двор, портал, двусветный холл, кухню, лестницу, галерею, спальню, террасу и лаунж-бар с бильярдом; можно открыть планы этажей в разрезе, зайти в любую комнату и переключить день и вечер. Похоже на премиальную архитектурную визуализацию.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<meta name="description" content="Интерактивная модель дома с патио. Планы двух этажей, интерьеры, двор и прогулка при разном освещении.">
 <style>
 :root{color-scheme:dark;--ink:#f6f1ea;--mut:#b9ad9f;--glass:rgba(18,15,13,.58);--line:rgba(255,236,214,.16);--acc:#e2b878;--free:#7fd49a;--held:#f0b45a;--sold:#8c8680}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -47,12 +46,15 @@ body.clean .ui>*{pointer-events:none}
 .go{width:100%;background:var(--acc);color:#1b140c;border-radius:12px;padding:11px;font-weight:700;min-height:44px}
 .go:disabled{background:rgba(255,255,255,.12);color:var(--mut);cursor:default}
 #hs{position:fixed;inset:0;pointer-events:none;transition:opacity .4s}
-.hot{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:8px;transform-origin:0 0;padding:0;will-change:transform}
-.hot i{font-style:normal;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(20,16,12,.72);border:1.5px solid rgba(255,240,220,.85);box-shadow:0 0 0 6px rgba(255,236,210,.14),0 4px 14px rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .2s,background .2s}
-.hot span{margin-top:-17px;font-size:12px;font-weight:700;background:rgba(20,16,12,.72);padding:5px 9px;border-radius:8px;white-space:nowrap;opacity:0;transform:translateX(-6px);transition:.2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hot{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;width:34px;height:34px;margin:-17px 0 0 -17px;transform-origin:0 0;padding:0;will-change:transform}
+.hot i{font-style:normal;flex:none;width:34px;height:34px;margin:0 8px 0 0;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(20,16,12,.72);border:1.5px solid rgba(255,240,220,.85);box-shadow:0 0 0 6px rgba(255,236,210,.14),0 4px 14px rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .2s,background .2s}
+.hot span{pointer-events:none;flex:none;margin-top:0;font-size:12px;font-weight:700;background:rgba(20,16,12,.72);padding:5px 9px;border-radius:8px;white-space:nowrap;opacity:0;transform:translateX(-6px);transition:.2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .hot:hover i,.hot.on i{transform:scale(1.15);background:var(--acc);color:#1b140c}
 .hot:hover span,.hot.on span{opacity:1;transform:none}
-@media (hover:none){.hot span{opacity:1;transform:none}}
+.hot:hover,.hot:focus-visible{z-index:5}
+.hot:focus-visible span{opacity:1;transform:none}
+.hot.flip span{position:absolute;right:calc(100% + 8px)}
+@media (hover:none){.hot span{display:none}}
 .room{position:absolute;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 32px));padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;transition:opacity .3s,transform .3s}
 .room[hidden]{display:grid;opacity:0;pointer-events:none;transform:translate(-50%,12px)}
 .room h2{margin:0;font-size:20px;line-height:1.15;font-weight:800}
@@ -112,7 +114,17 @@ body.walking .ui>*{pointer-events:none}
 #walkStop{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));pointer-events:none}
 body.walking #walkStop{pointer-events:auto}
 body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
-@media (max-width:760px){
+ .brand .cr{color:rgba(255,244,227,.84)}
+ @media (max-width:760px){
+ .hot span{display:none}
+ .brand .cr{font-size:9px;max-width:345px;margin-top:3px}
+ .top{gap:8px}
+ .tabs button{padding:7px 12px}
+ .btn{padding:10px 12px}
+ .room h2{padding-right:40px}
+ .room .acts{margin-top:-2px}
+ .room .acts .ib{width:38px;height:38px}
+
  .top{grid-template-columns:minmax(0,1fr) auto}
  .tabs{grid-column:1/-1;grid-row:2;justify-self:center}
  .brand b{font-size:18px}
@@ -135,6 +147,16 @@ body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
  .arr h2{font-size:20px}
  .btn .t{display:none}
 }
+@media (max-width:760px){
+ .hint{font-size:11px;width:95%;text-align:center;white-space:normal}
+ .room{padding:12px 14px;gap:4px}
+ .arr{padding:10px}
+ .arr .row{gap:6px}
+ .arr .row button{padding:7px 9px}
+ .room p{line-height:1.28}
+ .cap{max-width:calc(100vw - 120px)}
+ #tourBtn .t{display:inline}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -145,7 +167,7 @@ body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
 
 <div class="ui">
   <header class="top">
-    <div class="brand"><b>Дом с патио</b><span id="ctx">Эскизный проект · 983,81 м²</span><small class="cr">3D-модели: Poly Haven (CC0) · Wayfair, Khronos glTF Sample Assets (CC BY 4.0)</small></div>
+    <div class="brand"><b>Дом с патио</b><span id="ctx">Эскизный проект · 983,81 м²</span><small class="cr">3D-модели: Poly Haven (CC0) · Wayfair, Khronos glTF Sample Assets (CC BY 4.0) · Автомобили Mint (CC0)</small></div>
     <nav class="tabs glass" id="tabs" aria-label="Разделы">
       <button type="button" data-tab="ext" class="on">Дом</button>
       <button type="button" data-tab="f1">1 этаж</button>
@@ -191,9 +213,9 @@ body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
     </div>
     <div class="time glass" title="Время суток">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      <input type="range" id="time" min="300" max="1380" step="5" value="1020" aria-label="Время суток">
+      <input type="range" id="time" min="300" max="1380" step="5" value="1195" aria-label="Время суток">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
-      <output id="tlabel">17:00</output>
+      <output id="tlabel">19:55</output>
     </div>
     <div class="br">
       <button type="button" class="btn glass" id="cleanBtn" title="Скрыть интерфейс (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.3 7.6A17 17 0 0 0 2.5 12S6 18 12 18a9 9 0 0 0 4-.9"/></svg><span class="t">Чистый кадр</span></button>
@@ -210,7 +232,7 @@ body.clean #walkStop,body.clean .wbar{opacity:0;pointer-events:none}
 <div id="fade"></div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}
 </script>
 <script type="module" src="./app.js"></script>
 <script>
