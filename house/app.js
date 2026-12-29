@@ -12,6 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 
 const $ = s => document.querySelector(s);
 const PI = Math.PI;
@@ -52,7 +53,30 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const ANISO = Math.min(lite ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd9dfe6, 0.0021);
+// ---------- Атмосферное рассеяние: дымка гуще у земли, свет солнца рассеивается к наблюдателю ----------
+const FOG_D = 0.00088;
+scene.fog = new THREE.FogExp2(0xd9dfe6, FOG_D);
+const ATM = { atmSun: { value: new THREE.Vector3(0, 1, 0) }, atmSunCol: { value: new THREE.Color(0, 0, 0) }, atmSky: { value: new THREE.Color(0xbfd0e2) }, atmH: { value: 450 } };
+Object.assign(THREE.ShaderChunk, {
+  fog_pars_vertex: '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogRay;\n#endif',
+  fog_vertex: '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogRay = mvPosition.xyz * mat3( viewMatrix );\n#endif',
+  fog_pars_fragment: '#ifdef USE_FOG\n uniform vec3 fogColor, atmSun, atmSunCol, atmSky; uniform float fogDensity, atmH; varying float vFogDepth; varying vec3 vFogRay;\n#endif',
+  // Оптическая толща экспоненциальной атмосферы вдоль луча + рассеяние Ми вокруг солнца
+  fog_fragment: `#ifdef USE_FOG
+  { float fd = length( vFogRay ); vec3 rd = vFogRay / max( fd, 1e-4 );
+    float fk = rd.y * fd / atmH;
+    float tau = fogDensity * fd * exp( - max( cameraPosition.y, 0. ) / atmH ) * ( abs( fk ) < 1e-3 ? 1. - .5 * fk : ( 1. - exp( - fk ) ) / fk );
+    float mu = max( dot( rd, atmSun ), 0. );
+    vec3 ins = mix( atmSky, fogColor, ( .4 + .6 * mu * mu ) * ( 1. - clamp( rd.y * 2.2, 0., 1. ) ) ) + atmSunCol * ( pow( mu, 8. ) * .36 + mu * mu * .07 );
+    #ifdef TONE_MAPPING
+    ins = toneMapping( ins );
+    #endif
+    ins = linearToOutputTexel( vec4( ins, 1. ) ).rgb;
+    gl_FragColor.rgb = mix( ins, gl_FragColor.rgb, exp( - tau ) ); }
+#endif`,
+});
+// Общие параметры атмосферы подключаются к каждому материалу сцены
+THREE.Material.prototype.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, ATM); };
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 2600);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = true;
@@ -359,10 +383,39 @@ function buildTextures() {
   // Свечение скрытой подсветки потолка: ярче у краёв ниши
   T.coveGlow = (() => { const c = cnv(128, (g, s) => { const d = g.createImageData(s, s); for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const e = Math.min(x, y, s - 1 - x, s - 1 - y) / s, v = Math.exp(-e * 12) * 255, i = (y * s + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }); return new THREE.CanvasTexture(c); })();
   buildExteriorTextures();
+  buildNatureTextures();
 }
 // Фасад и сад по экстерьерному проекту: чешуйчатый сланец, фальцевый цинк,
 // рваный камень, мощение с ромбами, гранит, асфальт, цветущие кусты, листва.
 const hash2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+// Скальный известняк для склонов: слои с уступами, трещины, лишайник (рисунок и рельеф совпадают)
+function buildNatureTextures() {
+  const strata = (g, s, hgt) => {
+    seed = 515; const k = s / 512;
+    g.fillStyle = hgt ? '#7a7a7a' : '#a09684'; g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s;) {
+      const h = Math.min(s - y, R(6, 40) * k);
+      g.globalAlpha = R(.45, .9);
+      g.fillStyle = hgt ? `hsl(0,0%,${R(35, 62)}%)` : `hsl(${R(26, 40)},${R(9, 20)}%,${R(46, 70)}%)`; g.fillRect(0, y, s, h);
+      g.globalAlpha = 1;
+      g.fillStyle = hgt ? '#d8d8d8' : 'rgba(236,228,208,.45)'; g.fillRect(0, y, s, Math.max(1, h * .12));
+      g.fillStyle = hgt ? '#202020' : 'rgba(60,52,42,.35)'; g.fillRect(0, y + h - Math.max(1, h * .1), s, Math.max(1, h * .1));
+      y += h;
+    }
+    for (let i = 0; i < 80; i++) {
+      const x0 = rnd() * s, y0 = rnd() * s, len = R(30, 200) * k, w = R(.8, 2.6) * k, pts = [];
+      let x = x0, y = y0; for (let t = 0; t < len; t += 5 * k) { x += R(-2.5, 2.5) * k; y += 5 * k; pts.push([x, y]); }
+      g.strokeStyle = hgt ? 'rgba(0,0,0,.85)' : 'rgba(48,40,32,.62)'; g.lineWidth = w;
+      for (const oy of [0, -s]) { g.beginPath(); g.moveTo(x0, y0 + oy); for (const [px, py] of pts) g.lineTo(px, py + oy); g.stroke(); }
+    }
+    if (!hgt) {
+      blobs(g, s, 30, 'rgba(84,96,52,A)', 12 * k, 56 * k, .26);
+      blobs(g, s, 34, 'rgba(70,62,52,A)', 20 * k, 90 * k, .14);
+      dots(g, s, 9000, ['#7d7466', '#cbc2b0', '#5f574c', '#8d8a62'], .5, 1.8 * k, .2, .5);
+    } else dots(g, s, 7000, ['#000', '#fff'], .5, 1.8 * k, .15, .4);
+  };
+  T.rock = mk((g, s) => strata(g, s, false), (g, s) => strata(g, s, true), 1024, 22, 3);
+}
 function buildExteriorTextures() {
   // Рыбья чешуя: ряды скруглённых плиток, верхний ряд перекрывает нижний
   const scale = (g, s, height) => {
@@ -622,6 +675,13 @@ function buildMaterials() {
 const NO_SHADOW = new Set(['diamond', 'asphalt', 'poolLight','gardenLamp','uplight','contact','glass', 'glassIn', 'glow', 'wash', 'water', 'lamp', 'lawn', 'ground', 'paving', 'sheer', 'cove', 'coveGlow', 'downlight', 'opal', 'foam', 'poolB', 'gravel', 'rugA', 'rugB', 'rugC']);
 
 buildTextures(); buildMaterials();
+// Стекло по Френелю: прозрачное, когда смотришь прямо, и зеркальное под скользящим углом
+M.glass.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, ATM);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+    'diffuseColor.a = mix(diffuseColor.a, .96, pow(1. - clamp(abs(dot(normalize(vViewPosition), normal)), 0., 1.), 4.));\n#include <opaque_fragment>');
+};
+M.glass.customProgramCacheKey = () => 'glass-fresnel';
 
 // ---------- Группы сцены ----------
 const root = new THREE.Group(); root.name = 'Участок'; root.position.set(-OX * SC, 0, -OZ * SC); root.scale.setScalar(SC); scene.add(root);
@@ -683,8 +743,9 @@ function flat(pts, y, holes = []) {
   const g = new THREE.ShapeGeometry(sh); g.rotateX(-PI / 2); g.translate(0, y, 0); return g;
 }
 function slab(pts, y0, depth, holes = []) {
-  const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-  for (const h of holes) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
+  const v = pts.map(([x, z]) => new THREE.Vector2(x, -z)), cw = THREE.ShapeUtils.isClockWise(v), sh = new THREE.Shape(v);
+  // Отверстие должно идти в обратную сторону от контура, иначе его стенки вывернуты и не видны
+  for (const h of holes) { const hv = h.map(([x, z]) => new THREE.Vector2(x, -z)); if (THREE.ShapeUtils.isClockWise(hv) === cw) hv.reverse(); sh.holes.push(new THREE.Path(hv)); }
   const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-PI / 2); g.translate(0, y0, 0); return g;
 }
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -2241,9 +2302,13 @@ function basin(x0, z0, x1, z1, y = .035, h = .48) {
   add(G.site, 'trim', slab(rect(x0, z0, x1, z1), y, h, [rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16)]));
   add(G.site, 'trim', slab(rect(x0 - .06, z0 - .06, x1 + .06, z1 + .06), y + h, .07, [rect(x0 + .13, z0 + .13, x1 - .13, z1 - .13)]));
   add(G.site, 'poolB', flat(rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16), y + .04));
-  add(G.site, 'water', flat(rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16), y + h - .08));
+  // гладь, струи и пена — в блок воды (Френель, отражение, частицы)
+  WATER.y = y + h - .08; WATER.rects.push(rect(x0 + .16, z0 + .16, x1 - .16, z1 - .16));
   const a = new Asm(G.site), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, along = x1 - x0 > z1 - z0;
-  for (const d of [-.6, 0, .6]) a.cyl('foam', .012, .03, .24, cx + (along ? d : 0), y + h - .08, cz + (along ? 0 : d), 8);
+  for (const d of [-.6, 0, .6]) {
+    const jx = cx + (along ? d : 0), jz = cz + (along ? 0 : d);
+    a.cyl('bronze', .02, .03, .05, jx, WATER.y - .04, jz, 10); WATER.jets.push([jx, jz, d ? .3 : .62]);
+  }
   lightPatch(new Asm(G.glow), 'poolLight', cx, y + h - .07, cz, (x1 - x0) * .9, (z1 - z0) * .9, -PI / 2);
 }
 // Арка с плетистыми розами поперёк дорожки (дорожка идёт вдоль x)
@@ -2420,15 +2485,291 @@ function portico() {
   add(G.wingRoof, 'membrane', flat(pr.top, pr.yt - .03));
 }
 
+// ======================= ПРИРОДА: ПРОЦЕДУРНЫЙ РЕЛЬЕФ, ТРИПЛАНАРНЫЕ ТЕКСТУРЫ, ЛЕС =======================
+const NOISE = new SimplexNoise({ random: (() => { let s = 20231; return () => (s = s * 16807 % 2147483647) / 2147483647; })() });
+const fbm2 = (x, z, o = 5) => { let v = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { v += a * NOISE.noise(x * f + i * 17.3, z * f - i * 9.1); f *= 2.03; a *= .5; } return v; };
+// Гребни: 1 − |шум|, каждая октава усиливается там, где уже есть гребень
+const ridged = (x, z, o = 6) => { let v = 0, a = .55, f = 1, w = 1; for (let i = 0; i < o; i++) { let s = 1 - Math.abs(NOISE.noise(x * f + i * 3.7, z * f - i * 5.3)); s *= s * w; w = Math.min(1, s * 1.8); v += a * s; f *= 2.07; a *= .5; } return v; };
+const TERR_R = 1000;
+// Расстояние до двух улиц, уходящих к горизонту: на запад по z = 38 и на север по x = 41.9
+function roadDist(x, z) {
+  const dA = x <= 41.9 ? Math.abs(z - 38) : Math.hypot(x - 41.9, z - 38);
+  const dB = z <= 38 ? Math.abs(x - 41.9) : Math.hypot(x - 41.9, z - 38);
+  return Math.min(dA, dB);
+}
+// Высота рельефа (метры плана): ровная площадка квартала, луга, предгорья и горная гряда на севере
+function terrainH(x, z) {
+  const dx = x - 14, dz = z - 15, r = Math.hypot(dx, dz);
+  if (r < 88) return -.02;
+  const north = .5 + .5 * Math.cos(Math.atan2(dz, dx) + PI / 2);
+  let h = ss(88, 330, r) * (fbm2(x * .0047, z * .0047, 4) * .5 + .55) * 18;
+  h += ss(260, 720, r) * Math.max(0, fbm2(x * .0021 + 7, z * .0021 - 3, 5) * .5 + .5) * 85;
+  h += ss(600, 960, r) * Math.pow(ridged(x * .0013 + 3.3, z * .0013 + 1.1, 4), 1.5) * 290 * (.3 + .7 * north);
+  h += ss(800, 990, r) * 70;
+  return -.02 + h * ss(9, 34 + r * .35, roadDist(x, z));
+}
+const TERRAIN_PARS = `uniform sampler2D tGrass, tGrassN, tRock, tRockN; varying vec3 vTP; varying vec3 vTN;
+float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float tNoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(tHash(i), tHash(i + vec2(1., 0.)), u.x), mix(tHash(i + vec2(0., 1.)), tHash(i + vec2(1., 1.)), u.x), u.y); }
+vec3 triTex(sampler2D t, vec3 p, vec3 w, float s) { return texture2D(t, p.zy * s).rgb * w.x + texture2D(t, p.xz * s).rgb * w.y + texture2D(t, p.xy * s).rgb * w.z; }`;
+// Цвет: трава на пологих участках, камень (три проекции) на крутых, снег на вершинах
+const TERRAIN_COLOR = `vec3 tN0 = normalize(vTN);
+vec3 tW = pow(abs(tN0), vec3(5.)); tW /= tW.x + tW.y + tW.z;
+float tD = length(vViewPosition);
+float tMac = tNoise(vTP.xz * .011) * .62 + tNoise(vTP.xz * .057) * .38;
+vec3 tG = mix(texture2D(tGrass, vTP.xz * .45).rgb, texture2D(tGrass, vTP.xz * .055).rgb, smoothstep(18., 120., tD));
+tG *= mix(vec3(.9, 1.4, .7), vec3(1.5, 2.0, .95), tMac);
+float tDry = smoothstep(.42, .7, tNoise(vTP.xz * .0065 + 11.) * .7 + tNoise(vTP.xz * .034) * .3);
+tG = mix(tG, dot(tG, vec3(.33)) * vec3(2.1, 1.8, 1.05), tDry * .25);
+float tSl = 1. - tN0.y;
+float tRk = smoothstep(.42, .64, tSl + (tMac - .5) * .25);
+vec3 tR = mix(triTex(tRock, vTP, tW, .045), triTex(tRock, vTP, tW, .013), .3) * .62;
+float tSn = smoothstep(300., 360., vTP.y + tMac * 60.) * (1. - smoothstep(.5, .75, tSl));
+vec3 tC = mix(tG, tR, tRk);
+tC = mix(tC, tR * vec3(.9, .82, .7), (1. - tRk) * smoothstep(.15, .3, tSl) * .55);
+tC = mix(tC, vec3(.95, .96, .98), tSn);
+diffuseColor.rgb *= tC;`;
+// Рельеф поверхности: смешение карт нормалей трёх проекций (whiteout), в видовые координаты
+const TERRAIN_NORMAL = `{
+  float ks = mix(1.1, .35, smoothstep(80., 700., tD));
+  vec3 rx = (texture2D(tRockN, vTP.zy * .045).xyz * 2. - 1.) * ks;
+  vec3 ry = (texture2D(tRockN, vTP.xz * .045).xyz * 2. - 1.) * ks;
+  vec3 rz = (texture2D(tRockN, vTP.xy * .045).xyz * 2. - 1.) * ks;
+  vec3 gy = (texture2D(tGrassN, vTP.xz * .45).xyz * 2. - 1.) * ks * .6;
+  ry = mix(gy, ry, tRk);
+  vec3 wn = normalize(vec3(tN0.x, rx.y + tN0.y, rx.x + tN0.z) * tW.x + vec3(ry.x + tN0.x, tN0.y, ry.y + tN0.z) * tW.y + vec3(rz.x + tN0.x, rz.y + tN0.y, tN0.z) * tW.z);
+  normal = normalize(mat3(viewMatrix) * wn);
+}`;
+function terrainMaterial() {
+  // рельеф чуть отодвинут по глубине: дорога и мощение лежат на нём без мерцания даже у горизонта
+  const m = new THREE.MeshStandardMaterial({ roughness: .96, envMapIntensity: .45, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, ATM, { tGrass: { value: T.lawn.map }, tGrassN: { value: T.lawn.normalMap }, tRock: { value: T.rock.map }, tRockN: { value: T.rock.normalMap } });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTP; varying vec3 vTN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTP = transformed; vTN = objectNormal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + TERRAIN_PARS)
+      .replace('#include <map_fragment>', TERRAIN_COLOR)
+      .replace('#include <normal_fragment_maps>', TERRAIN_NORMAL);
+  };
+  m.customProgramCacheKey = () => 'terrain-triplanar';
+  return m;
+}
+// Полярная сетка: густо у дома, реже к горизонту
+function buildTerrain() {
+  const NR = lite ? 90 : 150, NA = lite ? 180 : 320, pos = new Float32Array(((NR + 1) * NA) * 3), idx = [];
+  for (let i = 0; i <= NR; i++) {
+    const r = i === 0 ? 0 : 60 + (TERR_R - 60) * Math.pow((i - 1) / (NR - 1), 1.35);
+    for (let j = 0; j < NA; j++) {
+      const a = j / NA * 2 * PI, x = 14 + r * Math.cos(a), z = 15 + r * Math.sin(a), k = (i * NA + j) * 3;
+      pos[k] = x; pos[k + 1] = terrainH(x, z); pos[k + 2] = z;
+    }
+  }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) {
+    const a = i * NA + j, b = i * NA + (j + 1) % NA, c = (i + 1) * NA + j, d = (i + 1) * NA + (j + 1) % NA;
+    idx.push(a, d, c, a, b, d);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // треугольники должны смотреть вверх
+  if (g.attributes.normal.getY(NA * 40) < 0) { for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, terrainMaterial()); m.name = 'Рельеф'; m.receiveShadow = true; G.site.add(m);
+}
+// Лес на склонах: два вида деревьев, тысячи экземпляров за один вызов отрисовки
+function buildForest() {
+  // вершинные цвета: низ кроны в тени, верх на свету — мягкий объём без лишних источников света
+  const shade = (g, y0, y1, dark, light, j = .08) => { const p = g.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const k = THREE.MathUtils.clamp((p.getY(i) - y0) / (y1 - y0), 0, 1), v = dark + (light - dark) * k + R(-j, j); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  const ni = g => g.index ? g.toNonIndexed() : g;
+  const trunk = () => { const g = ni(new THREE.CylinderGeometry(.025, .04, .34, 5)); g.translate(0, .17, 0); return shade(g, 0, 1, .32, .32, 0); };
+  const tier = (r, h, y) => { const g = ni(new THREE.ConeGeometry(r, h, 9, 1)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) { const k = 1 + R(-.16, .16); p.setXYZ(i, p.getX(i) * k, p.getY(i) - R(0, .05), p.getZ(i) * k); }
+    g.translate(0, y + h / 2, 0); return shade(g, y, y + h, .5, 1.12); };
+  const conifer = mergeGeometries([trunk(), tier(.3, .42, .14), tier(.26, .38, .3), tier(.2, .34, .47), tier(.14, .3, .63), tier(.08, .24, .78)]);
+  const blob = (r, x, y, z) => { const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position, ph = R(0, 9);
+    for (let i = 0; i < p.count; i++) { const k = 1 + .14 * Math.sin(p.getX(i) / r * 3.1 + ph) * Math.cos(p.getZ(i) / r * 2.7 - ph) + R(-.05, .05); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * .85, p.getZ(i) * k); }
+    g.translate(x, y, z); return shade(g, y - r, y + r, .48, 1.15); };
+  seed = 4711;
+  const leafy = mergeGeometries([trunk(), blob(.3, 0, .62, 0), blob(.22, .17, .52, .06), blob(.21, -.13, .55, -.12), blob(.2, .02, .48, .19), blob(.18, -.06, .8, .04)]);
+  const mat = new THREE.MeshStandardMaterial({ roughness: .95, envMapIntensity: .45, vertexColors: true });
+  const nC = lite ? 700 : 2000, nL = lite ? 500 : 1400;
+  const C = new THREE.InstancedMesh(conifer, mat, nC), L = new THREE.InstancedMesh(leafy, mat, nL);
+  const q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  let ic = 0, il = 0; seed = 9001;
+  for (let k = 0; k < 60000 && (ic < nC || il < nL); k++) {
+    const r = Math.sqrt(100 * 100 + rnd() * (960 * 960 - 100 * 100)), a = rnd() * 2 * PI, x = 14 + r * Math.cos(a), z = 15 + r * Math.sin(a);
+    if (roadDist(x, z) < 24) continue;
+    if (fbm2(x * .0065 + 40, z * .0065 - 20, 3) < .04 + rnd() * .14) continue;   // рощи и опушки
+    const h = terrainH(x, z), sl = Math.hypot(terrainH(x + 2, z) - h, terrainH(x, z + 2) - h) / 2;
+    if (sl > .8 || h > 300) continue;
+    const isC = h > 50 + rnd() * 80 || rnd() < .3;
+    if (isC ? ic >= nC : il >= nL) continue;
+    const H = isC ? R(9, 20) : R(7, 13);
+    q.setFromAxisAngle(up, rnd() * 2 * PI); v.set(x, h - .4, z); s.set(H * R(.8, 1.2), H, H * R(.8, 1.2));
+    m4.compose(v, q, s);
+    col.setHSL(isC ? R(.27, .34) : R(.19, .29), R(.25, .45), isC ? R(.1, .17) : R(.17, .28));
+    if (isC) { C.setMatrixAt(ic, m4); C.setColorAt(ic++, col); } else { L.setMatrixAt(il, m4); L.setColorAt(il++, col); }
+  }
+  C.count = ic; L.count = il;
+  for (const im of [C, L]) { im.name = 'Лес'; im.castShadow = im.receiveShadow = false; G.site.add(im); }
+}
+
+// ======================= ВОДА: ФРЕНЕЛЬ, ЗЕРКАЛЬНОЕ ОТРАЖЕНИЕ, GPU-БРЫЗГИ И ПЕНА =======================
+const WATER = { rects: [], jets: [], y: .435, mesh: null, box: new THREE.Box3(), c: new THREE.Vector3() };
+const fxU = { uT: { value: 0 } };
+const waterU = {
+  uT: fxU.uT, uRefl: { value: null }, uTexM: { value: new THREE.Matrix4() }, uUseR: { value: 0 },
+  uJets: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+  uSunDir: skyU.sunDir, uSunCol: skyU.sunCol, uSunAmt: skyU.sunAmt, uTop: skyU.top, uHor: skyU.hor,
+  uAmb: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 0 },
+};
+const sprayU = { uT: fxU.uT, uScale: { value: 800 }, uLight: { value: new THREE.Color(1, 1, 1) }, uGlowC: { value: new THREE.Color(0, 0, 0) } };
+const WATER_VS = `uniform mat4 uTexM; varying vec3 vP; varying vec3 vW; varying vec4 vR;
+void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vR = uTexM * w; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const WATER_FS = `uniform float uT, uUseR, uSunAmt, uGlow; uniform sampler2D uRefl; uniform vec4 uJets[6];
+uniform vec3 uSunDir, uSunCol, uTop, uHor, uAmb; varying vec3 vP; varying vec3 vW; varying vec4 vR;
+float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1., 0.)), u.x), mix(wHash(i + vec2(0., 1.)), wHash(i + vec2(1., 1.)), u.x), u.y); }
+void main() {
+  vec2 p = vP.xz, g = vec2(0.);
+  // мелкая рябь от ветра: наклон поверхности как сумма бегущих волн
+  g += vec2(.8, .6) * cos(dot(p, vec2(.8, .6)) * 21. - uT * 3.1) * .05;
+  g += vec2(-.5, .87) * cos(dot(p, vec2(-.5, .87)) * 33. - uT * 4.3) * .035;
+  g += vec2(.95, -.3) * cos(dot(p, vec2(.95, -.3)) * 57. - uT * 6.2) * .02;
+  float foam = 0.;
+  for (int i = 0; i < 6; i++) {
+    vec4 J = uJets[i]; if (J.z <= 0.) continue;
+    vec2 d = p - J.xy; float r = length(d) + 1e-4;
+    g += d / r * cos(r * 46. - uT * 11. + float(i)) * .16 * J.z * exp(-r * 3.2);     // кольца от падающих капель
+    float ring = exp(-pow((r - J.w) / (J.w * .7 + .02), 2.)) + exp(-r * r * 900.);
+    float n = wNoise(p * 31. + vec2(uT * 2.1, -uT * 1.6) + float(i) * 7.) * .7 + wNoise(p * 77. - uT * 3.) * .5;
+    foam += J.z * ring * smoothstep(.45, .9, n);                                       // пена в месте падения струи
+  }
+  vec3 N = normalize(vec3(-g.x, 1., -g.y));
+  vec3 V = normalize(cameraPosition - vW);
+  float F = .02 + .98 * pow(1. - clamp(dot(N, V), 0., 1.), 5.);                        // Френель (Шлик), F0 воды = 0.02
+  vec3 Rd = reflect(-V, N);
+  vec3 refl = mix(uHor, uTop, pow(clamp(Rd.y, 0., 1.), .55));
+  if (uUseR > .5) refl = texture2D(uRefl, vR.xy / vR.w + N.xz * .05).rgb;
+  float glint = pow(max(dot(Rd, normalize(uSunDir)), 0.), 700.) * 9. * uSunAmt;
+  vec3 body = vec3(.05, .16, .17) * uAmb + vec3(1., .72, .42) * uGlow * .22;
+  vec3 col = mix(body, refl, F) + uSunCol * glint;
+  foam = clamp(foam, 0., 1.);
+  col = mix(col, uAmb * .95 + vec3(1., .78, .5) * uGlow * .35, foam * .8);
+  gl_FragColor = vec4(col, clamp(mix(.55, 1., F) + foam * .6, 0., 1.));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// Частицы: положение каждой капли считается в шейдере по баллистике от времени — без пересчёта на процессоре
+const SPRAY_VS = `uniform float uT, uScale; attribute vec4 aRand; attribute vec2 aK; varying float vA; varying float vKind;
+void main() {
+  float kind = aK.x, H = aK.y, v = sqrt(19.62 * H), fl = 2. * v / 9.81;
+  vec3 p = position; float a = 0., size = .02;
+  float ang = aRand.y * 6.2832, sp = (.04 + .55 * aRand.z * aRand.z) * .32 * (H > .5 ? 1. : .7);
+  if (kind < .5) {                                     // струя: подъём и падение обратно в чашу
+    float t = fract(uT / fl + aRand.x) * fl;
+    p += vec3(cos(ang) * sp * t, v * (.94 + .06 * aRand.w) * t - 4.905 * t * t, sin(ang) * sp * t);
+    a = step(position.y - .005, p.y) * (.55 + .45 * smoothstep(0., .2, t));
+    size = mix(.016, .03, aRand.z);
+  } else if (kind < 1.5) {                             // брызги в месте падения
+    float life = .42, t = fract(uT / life + aRand.x) * life, rr = sp * fl + aRand.w * .04;
+    p += vec3(cos(ang) * (rr + .25 * aRand.w * t), (.6 + .9 * aRand.z) * t - 4.905 * t * t, sin(ang) * (rr + .25 * aRand.w * t));
+    a = step(position.y, p.y) * (1. - t / life);
+    size = .01 + .012 * aRand.w;
+  } else {                                             // водяная пыль у верха струи
+    float life = 2.6, t = fract(uT / life + aRand.x) * life, k = t / life, rr = .04 + .3 * aRand.z * k;
+    p += vec3(cos(ang) * rr, H * (.3 + .7 * aRand.w) + .22 * k, sin(ang) * rr);
+    a = sin(3.1416 * k) * .2;
+    size = .08 + .12 * k;
+  }
+  vec4 mv = modelViewMatrix * vec4(p, 1.);
+  gl_Position = projectionMatrix * mv;
+  float px = size * uScale / -mv.z, cap = kind > 1.5 ? 90. : 9.;
+  gl_PointSize = clamp(px, 1., cap);
+  a *= kind > 1.5 ? 1. : min(1., cap / max(px, 1.)) * .6 + .4;   // вблизи капли мельче и прозрачнее, струя читается потоком
+  vA = a; vKind = kind;
+}`;
+const SPRAY_FS = `uniform vec3 uLight, uGlowC; varying float vA; varying float vKind;
+void main() {
+  float d = length(gl_PointCoord - .5); if (d > .5 || vA < .01) discard;
+  float s = vKind > 1.5 ? 1. - smoothstep(0., .5, d) : smoothstep(.5, .12, d);
+  gl_FragColor = vec4(uLight * (.82 + .4 * (1. - 2. * d)) + uGlowC, s * vA);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+function buildWater() {
+  if (!WATER.rects.length) return;
+  const geo = mergeGeometries(WATER.rects.map(r => flat(r, WATER.y)));
+  WATER.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: waterU, vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthWrite: false }));
+  WATER.mesh.name = 'Вода фонтанов'; WATER.mesh.renderOrder = 2; G.site.add(WATER.mesh);
+  WATER.jets.slice(0, 6).forEach(([x, z, H], i) => waterU.uJets.value[i].set(x, z, H > .5 ? 1 : .6, H > .5 ? .11 : .07));
+  const pos = [], rand = [], kk = [], k = lite ? .5 : 1;
+  for (const [x, z, H] of WATER.jets) {
+    const big = H > .5;
+    for (const [kind, n] of [[0, big ? 480 : 240], [1, big ? 160 : 70], [2, big ? 26 : 10]])
+      for (let i = 0; i < Math.round(n * k); i++) { pos.push(x, WATER.y, z); rand.push(rnd(), rnd(), rnd(), rnd()); kk.push(kind, H); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aRand', new THREE.Float32BufferAttribute(rand, 4));
+  g.setAttribute('aK', new THREE.Float32BufferAttribute(kk, 2));
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: sprayU, vertexShader: SPRAY_VS, fragmentShader: SPRAY_FS, transparent: true, depthWrite: false }));
+  pts.name = 'Брызги фонтанов'; pts.frustumCulled = false; pts.renderOrder = 3; G.site.add(pts);
+  const corners = WATER.rects.flat();
+  WATER.box.setFromPoints([...corners.map(([x, z]) => P(x, 0, z)), ...corners.map(([x, z]) => P(x, 1.4, z))]); WATER.box.getCenter(WATER.c);
+}
+// Зеркальное отражение для воды: сцена из камеры, отражённой относительно глади, с косой плоскостью отсечения
+const RF = lite ? null : {
+  rt: new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(),
+  n: new THREE.Vector3(0, 1, 0), p: new THREE.Vector3(), c: new THREE.Vector3(), v: new THREE.Vector3(), t: new THREE.Vector3(), look: new THREE.Vector3(),
+  rot: new THREE.Matrix4(), plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(),
+};
+if (RF) waterU.uRefl.value = RF.rt.texture;
+function renderReflection() {
+  const { cam, n, p, c, v, t, look, rot, plane, clip, q } = RF;
+  c.setFromMatrixPosition(camera.matrixWorld);
+  const Y = WATER.y * SC; if (c.y <= Y + .02) return false;
+  p.set(c.x, Y, c.z);
+  v.subVectors(p, c).reflect(n).negate().add(p);
+  rot.extractRotation(camera.matrixWorld);
+  look.set(0, 0, -1).applyMatrix4(rot).add(c);
+  t.subVectors(p, look).reflect(n).negate().add(p);
+  cam.position.copy(v); cam.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); cam.lookAt(t);
+  cam.near = camera.near; cam.far = camera.far; cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix);
+  waterU.uTexM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  plane.setFromNormalAndCoplanarPoint(n, p).applyMatrix4(cam.matrixWorldInverse);
+  clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+  const e = cam.projectionMatrix.elements;
+  q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+  clip.multiplyScalar(2 / clip.dot(q));
+  e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - .003; e[14] = clip.w;
+  WATER.mesh.visible = false; sky.position.copy(cam.position);
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(RF.rt); renderer.clear(); renderer.render(scene, cam);
+  renderer.setRenderTarget(prev); WATER.mesh.visible = true; sky.position.copy(camera.position);
+  return true;
+}
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
+// Анимация воды идёт, только когда фонтаны в кадре
+function fxActive() {
+  if (!WATER.mesh || !G.site.visible || state.mode === 'room' || state.mode === 'walkIn') return false;
+  if (camera.position.distanceTo(WATER.c) > 48) return false;   // с общего плана струи — пара пикселей
+  _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return _fr.intersectsBox(WATER.box);
+}
+
 function buildSite() {
-  // Чистая площадка без окружения: светлое покрытие, уходящее в дымку горизонта
-  const gd = new THREE.CircleGeometry(950, 96); gd.rotateX(-PI / 2); gd.translate(14, -0.01, 15); add(G.site, 'ground', gd);
+  // Процедурный рельеф вокруг квартала: луга, предгорья, горная гряда; лес на склонах
+  buildTerrain(); buildForest();
   // Тротуар вокруг участка, гранитный бордюр и асфальт на углу двух улиц
   add(G.site, 'paving', slab(rect(-8.4, -2.5, 37.6, 33.8), 0, 0.03, [rect(-6.15, -0.25, 33.95, 29.95)]));
   add(G.site, 'graniteD', slab(rect(-8.55, -2.65, 37.75, 33.95), 0, 0.14, [rect(-8.4, -2.5, 37.6, 33.8)]));
-  add(G.site, 'asphalt', flat([[-60, 33.95], [37.75, 33.95], [37.75, -60], [46, -60], [46, 42], [-60, 42]], 0.004));
-  for (let x = -40; x < 34; x += 4) add(G.site, 'trim', boxG(2, .006, .12, x, .004, 38.0));
-  for (let z = -40; z < 31; z += 4) add(G.site, 'trim', boxG(.12, .006, 2, 41.9, .004, z));
+  add(G.site, 'asphalt', flat([[-1000, 33.95], [37.75, 33.95], [37.75, -1000], [46, -1000], [46, 42], [-1000, 42]], 0.004));
+  for (let x = -980; x < 34; x += 4) add(G.site, 'trim', boxG(2, .006, .12, x, .004, 38.0));
+  for (let z = -980; z < 31; z += 4) add(G.site, 'trim', boxG(.12, .006, 2, 41.9, .004, z));
   for (const [x, z, len, angle] of [[14.6, -2.61, 46, 0], [-8.51, 15.6, 36, PI / 2]]) {
     const strip = new Asm(G.site).at(x, .003, z, angle);
     for (let i = 0; i < Math.floor(len / 2); i++) lightPatch(strip, 'contact', -len / 2 + 1 + 2 * i, 0, 0, 4.2, 2.1, -PI / 2);
@@ -2452,7 +2793,7 @@ function buildSite() {
   planterBed(0.45, 30.12, 10.25, 31.5); planterBed(13.75, 30.12, 34.0, 31.5);
   planterBed(34.12, 7.4, 35.5, 11.7); planterBed(34.12, 14.2, 35.5, 30.12);
   portico();
-  exteriorDetail(); buildGarden();
+  exteriorDetail(); buildGarden(); buildWater();
 }
 
 // Объёмы этажей для наведения
@@ -2494,7 +2835,10 @@ function setTime(min) {
   skyU.cLit.value.set(0x2a3150).lerp(new THREE.Color(0xffc9a0), ss(-6, 2, elev)).lerp(new THREE.Color(0xffffff), ss(4, 20, elev));
   skyU.cShade.value.set(0x161b2e).lerp(new THREE.Color(0x9a8da0), ss(-6, 3, elev)).lerp(new THREE.Color(0xb9c3d2), ss(6, 25, elev));
   skyU.cAmt.value = 0.55 + 0.45 * day;
-  const nt = 1 - ss(-5, 9, elev), fogC = hor.clone().lerp(top, 0.12 + 0.38 * nt); scene.fog.color.copy(fogC); skyU.gnd.value.copy(fogC.clone().multiplyScalar(0.75));
+  const nt = 1 - ss(-5, 9, elev), fogC = hor.clone().lerp(top, 0.12 + 0.38 * nt); scene.fog.color.copy(fogC); skyU.gnd.value.copy(fogC.clone().multiplyScalar(0.95));
+  // рассеяние: золотая дымка к солнцу, сильнее у горизонта
+  ATM.atmSun.value.copy(sunDir); ATM.atmSky.value.copy(top).lerp(hor, .55);
+  ATM.atmSunCol.value.copy(sc).multiplyScalar(ss(-5, 2, elev) * (.35 + .65 * (1 - ss(6, 35, elev))));
   sun.color.copy(sc); sun.intensity = 3.75 * ss(-1.5, 15, elev);
   sun.position.copy(sunDir).multiplyScalar(140); sun.target.position.set(0, 0, 0);
   dayK = ss(-8, 20, elev);
@@ -2507,6 +2851,10 @@ function setTime(min) {
   M.glass.envMapIntensity=1.26-.6*win;
   M.uplight.opacity=1.33*win; M.gardenLamp.opacity=.69*win;
   M.poolLight.opacity=.21+.10*win;
+  // вода и брызги: свет неба днём, тёплая подсветка чаш вечером
+  const amb = hor.clone().lerp(top, .35).multiplyScalar(.5 + .5 * day).add(sc.clone().multiplyScalar(.35 * ss(-2, 20, elev)));
+  waterU.uAmb.value.copy(amb); waterU.uGlow.value = win;
+  sprayU.uLight.value.copy(amb).multiplyScalar(1.05); sprayU.uGlowC.value.setRGB(1, .72, .42).multiplyScalar(.55 * win);
   M.lamp.emissiveIntensity = 0.4 + 3 * win; M.fire.emissiveIntensity = 2 + 2 * night;
   lampK = 0.35 + 1.6 * win; for (const lm of LAMP_MATS) lm.emissiveIntensity = lampK*lm.userData.e0;
   M.shade.emissiveIntensity = .76 + .78 * win; M.opal.emissiveIntensity = 0.45 + 1.6 * win; M.cove.emissiveIntensity = 0.9 + 1.8 * win;
@@ -2646,6 +2994,7 @@ function setVis(cut = state.mode === 'plan' ? state.floor : 0) {
   G.L3.visible = !cut;
   G.wingRoof.visible = cut !== 1;
   G.glow.visible = !cut && (m === 'ext' || m === 'yard' || m === 'walkExt');
+  scene.fog.density = m === 'room' || m === 'walkIn' ? FOG_D * .15 : FOG_D;
   hl.visible = false;
   renderer.shadowMap.needsUpdate = true;
   updateLamps();
@@ -2945,12 +3294,13 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(PR); renderer.setSize(w, h, false);
   composer.setPixelRatio(PR); composer.setSize(w, h);
+  if (RF) RF.rt.setSize(Math.max(2, Math.round(w * PR * .5)), Math.max(2, Math.round(h * PR * .5)));
   camera.aspect = aspect();
   if (state.mode==='room' && !flight) camera.fov=wfov(ROOMS[state.floor][state.room].fov||62);
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
-let last = performance.now(), slow = 0, fast = 0;
+let last = performance.now(), slow = 0, fast = 0, fxLast = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (shot) updateShot(now);
@@ -2971,7 +3321,13 @@ function loop(now) {
   // При неподвижной камере WebGL оставляет предыдущий кадр на экране.
   const changed = !lastView.equals(camera.matrixWorld) || camera.fov!==lastFov;
   if (pins.length && (changed || dirty || flight || camera.fov!==lastFov)) placePins();
-  if (changed || dirty || envDirty || renderer.shadowMap.needsUpdate || shot || flight) {
+  // вода и брызги живые, пока фонтаны в кадре (без движения камеры — 30 кадров/с)
+  const fx = fxActive();
+  if (fx && !reduced) fxU.uT.value = now / 1000;
+  const fxDue = fx && !reduced && now - fxLast > 33;
+  if (changed || dirty || envDirty || renderer.shadowMap.needsUpdate || shot || flight || fxDue) {
+    if (fx) { fxLast = now; sprayU.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360)); waterU.uUseR.value = RF && camera.position.distanceTo(WATER.c) < 32 && renderReflection() ? 1 : 0; }
+    else waterU.uUseR.value = 0;
     composer.render(dt);
     lastView.copy(camera.matrixWorld); lastFov=camera.fov; dirty=false;
   }
@@ -3002,5 +3358,5 @@ function loop(now) {
   requestAnimationFrame(loop);
   progress(100); setTimeout(() => $('#load').classList.add('out'), 250);
   goExterior(lite ? 1.15 : 2.6);
-  window.__house = { THREE, extView, sun, hemi, bloom, scene, camera, controls, state, openFloor, openRoom, openYard, goExterior, setTime, renderer, walk, stopWalk, SHOTS, peekShot, gtao, composer, get shot() { return shot; } };
+  window.__house = { THREE, extView, sun, hemi, bloom, scene, camera, controls, state, openFloor, openRoom, openYard, goExterior, setTime, renderer, walk, stopWalk, SHOTS, peekShot, gtao, composer, RF, WATER, waterU, sprayU, ATM, get shot() { return shot; } };
 })();
