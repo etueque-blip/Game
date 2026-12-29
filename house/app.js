@@ -578,15 +578,15 @@ function buildMaterials() {
     gardenLamp: halo(0xffb96c,.38,'pool'),
     uplight: halo(0xffc785,.94,'beam'),
     contact: halo(0x261506,.54,'ground'),
-    // Гладкая штукатурка цвета слоновой кости, тяги чуть светлее, цоколь — серый гранит
-    stucco: std({ color: 0xf3ead9, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 0.86 }),
-    trim: std({ color: 0xf6efe2, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.72 }),
-    plinth: std({ ...n(T.granite, 0.5), color: 0xf2efea, roughness: 0.6 }),
+    // Бежевый известняк: стены — кладка с тонкими швами, тяги и пилястры — гладкий камень того же тона, цоколь чуть темнее
+    stucco: std({ ...n(T.stone, 0.3), color: 0xf0e8dc, roughness: 0.86 }),
+    trim: std({ color: 0xdfd0b6, normalMap: T.stucco.normalMap, normalScale: new THREE.Vector2(0.25, 0.25), roughness: 0.74 }),
+    plinth: std({ ...n(T.granite, 0.5), color: 0xcdbb9d, roughness: 0.6 }),
     scale: std({ ...n(T.scale, 1.15), roughness: 0.58, envMapIntensity: 0.7 }),
     zinc: std({ ...n(T.zinc, 0.9), metalness: 0.45, roughness: 0.42, envMapIntensity: 1.0 }),
     zincRib: std({ color: 0xc4cbd1, metalness: 0.7, roughness: 0.3 }),
     membrane: std({ color: 0x4a4d51, roughness: 0.85 }),
-    ledger: std({ ...n(T.ledger, 1.1), roughness: 0.92 }),
+    ledger: std({ ...n(T.ledger, 1.1), color: 0xf3dfbf, roughness: 0.92 }),   // рваный камень в тон известняку
     diamond: std({ ...n(T.diamond, 0.45), roughness: 0.55, envMapIntensity: 0.6 }),
     granite: std({ ...n(T.granite, 0.5), roughness: 0.5 }),
     graniteD: std({ ...n(T.granite, 0.5), color: 0x7a7672, roughness: 0.5 }),
